@@ -61,8 +61,19 @@ def side_from_group(r, fallback):
     if r is None:
         return {'year': s(fallback.get('year')), 'org': s(fallback.get('org')), 'title': s(fallback.get('title')), 'desc': s(fallback.get('desc'))[:600], 'focal': None, 'found': False}
     y = i(r['year']); t = trans.get((i(r['pindex2']), i(r['index']))) if y == 2026 else None
+    SRC = [('A', 'Survey'), ('B', 'Administrative data'), ('C', 'Census'), ('D', 'Data integration'), ('E', 'Non-traditional'), ('F', 'Strategy'), ('G', 'Guidance/toolkit'), ('H', 'Workshop/training'), ('X', 'Other')]
+    yrv = lambda v: '' if i(v) is None else ('open-ended' if i(v) >= 9998 else str(i(v)))
+    LEAD = {1: 'Country-led', 2: 'Institution-led', 3: 'CSO-led or other'}; LEVEL = {1: 'Global', 2: 'Regional', 3: 'Country', 8: "Don't know"}
+    USE = {1: 'Yes', 2: 'No', 8: "Don't know", 9: 'No response'}
+    srcs = [lab for k, lab in SRC if i(r.get('PRO08B.' + k)) == 1]
     d = {'year': str(y), 'index': i(r['index']), 'org': s(r.get('morganization')), 'country': s(r.get('mcountry')),
-         'title': s(r.get('PRO02A')), 'desc': s(r.get('PRO13'))[:600], 'focal': focal(main_by.get(i(r['pindex2']))), 'found': True}
+         'title': s(r.get('PRO02A')), 'desc': (s(r.get('PRO13')) or s(fallback.get('desc')))[:900], 'focal': focal(main_by.get(i(r['pindex2']))), 'found': True,
+         # request 30 Nov: the example itself, to judge duplicates on substance
+         'src_main': s(r.get('PRO08_label')) or s(r.get('PRO08')), 'src_all': ', '.join(srcs) or s(r.get('PRO08B')),
+         'start': yrv(r.get('PRO04_year')), 'end': yrv(r.get('PRO05_year')), 'phase': s(r.get('phase')).capitalize(), 'pops': s(r.get('PRO07')),
+         'lead': LEAD.get(i(r.get('g_conled')), ''), 'level': LEVEL.get(i(r.get('PRO03B')), ''),
+         'uses_recs': USE.get(i(r.get('PRO09')), ''), 'recs': s(r.get('PRO10')) or s(r.get('recommendations')),
+         'partners': s(r.get('PRO18')).replace('\n', ', ')[:300], 'results_link': s(r.get('PRO14A'))[:200], 'qre_link': s(r.get('PRO16'))[:200]}
     if t and t.get('PRO13_lang') not in ('en', None, ''):
         d['desc_en'] = s(t.get('PRO13_en'))[:600]; d['lang'] = t.get('PRO13_lang')
     return d
