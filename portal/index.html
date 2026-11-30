@@ -253,6 +253,8 @@ details.backup[open] { display: grid; gap: 6px; }
 .fqxs { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11px; white-space: nowrap; background: var(--band); color: var(--ink-2); } .fqxs-d { background: var(--todo-bg); color: var(--todo); } .fqxs-g { background: var(--reply-bg); color: var(--reply); } .fqxs-n { background: var(--wait-bg); color: var(--wait); } .fqxs-e { color: var(--ink-3); }
 .fqqc { margin: 4px 0 8px; font-size: var(--fs-s); line-height: 1.45; }
 .kfp { font-size: 12px; color: var(--ink-2); margin: 3px 0; display: flex; flex-wrap: wrap; gap: 2px 6px; } .rvmerge { margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--wait); border-radius: var(--r-s); background: var(--wait-bg); font-size: var(--fs-s); } .rvmerge .kfb { margin-top: 6px; }
+.kflag { margin: 4px 0; padding: 3px 8px; border-radius: var(--r-s); background: #fff4d6; color: #7a5200; font-size: 12px; font-weight: 600; } .btn.on-f { background: #fff4d6; border-color: #e0a800; color: #7a5200; }
+.rvflag { margin: 10px 0; padding: 10px 12px; border: 1px dashed #e0a800; border-radius: var(--r-s); background: #fffaf0; font-size: var(--fs-s); display: grid; gap: 6px; } .rvflag.on { background: #fff4d6; } .rvflag textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-s); }
 .fqask { margin: 2px 0 8px; } .fqrm { align-items: center; justify-content: center; background: rgba(10,25,50,.45); } .fqrbox { width: min(760px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; display: grid; gap: 10px; }
 .fqrh { display: flex; justify-content: space-between; align-items: center; } .fqrbox h3 { margin: 0; font-size: 16px; } .fqrbox pre { white-space: pre-wrap; font-size: 12px; background: var(--band); padding: 8px 10px; border-radius: var(--r-s); max-height: 200px; overflow: auto; margin: 6px 0 0; }
 .fqrbox textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); } .fqrrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -536,6 +538,8 @@ details.backup[open] { display: grid; gap: 6px; }
         S.db.collection('cleaning_x').doc(id).onSnapshot(function (d) { var o = d.exists ? (d.data().items || {}) : {}; Object.keys(o).forEach(function (k2) { S.rv.x[k2] = o[k2]; }); if (S.tab === 'rev') renderRev(); }, function () {});
       })('x_' + k);
     }, function () {});
+    S.rv.flags = {};
+    S.db.collection('cleaning_flag').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.rv.flags = o; if (S.tab === 'rev') renderRev(); }, function () {});
     S.db.collection('cleaning_dec').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.rv.dec = o; if (S.tab === 'rev') renderRev(); }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
     // one listener per tracker doc (a whole-collection listener stalls once the data is large)
     var trkRaw = {}, trkRows = {}, rowSubs = {}, trkSeen = S.trkSeen = {};
@@ -842,6 +846,12 @@ details.backup[open] { display: grid; gap: 6px; }
       row('Results link', function (x) { return x.results_link; }) + row('Questionnaire link', function (x) { return x.qre_link; }) + row('Examples in form', function (x) { return x.examples; }) +
       '</tbody></table>';
   }
+  function rvFlagBox(it) {
+    var f = rvFlag(it);
+    return '<div class="rvflag' + (f ? ' on' : '') + '"><b>\u2691 Discussion with colleagues</b> <span class="c">' + (f ? 'flagged' + (f.at ? ' on ' + esc(String(f.at).slice(0, 10)) : '') : 'not flagged') + '. A flag does not move the card or change its decision.</span>' +
+      '<textarea id="rvflagnote" rows="2" placeholder="What to discuss or ask (e.g. ask Natalia whether service-delivery data counts in GAIN)">' + esc(f && f.note || '') + '</textarea>' +
+      '<div class="kfb"><button class="btn primary" data-rvflagsave="' + esc(it.id) + '">' + (f ? 'Save note' : 'Flag for discussion') + '</button>' + (f ? '<button class="btn" data-rvflag="' + esc(it.id) + '">Remove flag</button>' : '') + '</div></div>';
+  }
   function rvMergeBar(it) {
     var X = rvX(it); if (!X || !X.sides || X.sides.length < 2 || it.kind === 'threshold') return '';
     var d = S.rv.dec[it.id] || {}, sd = X.sides;
@@ -855,6 +865,13 @@ details.backup[open] { display: grid; gap: 6px; }
     S.db.collection('cleaning_dec').doc(id).set({ decision: 'merge', keep: keep, keep_year: String(k.year), keep_index: String(k.index), drop_year: String(dr.year), drop_index: String(dr.index), kind: it.kind, at: new Date().toISOString(), by: S.me || '' })
       .catch(function (e) { note('Not saved (' + e.code + '). Try again.'); });
   }
+  function rvFlag(it) { var f = (S.rv.flags || {})[it.id]; return f && f.flag ? f : null; }
+  function rvFlagSet(id, on, note) {
+    var ref = S.db.collection('cleaning_flag').doc(id), cur = (S.rv.flags || {})[id];
+    var p = on ? ref.set({ flag: true, note: note != null ? note : ((cur && cur.note) || ''), at: new Date().toISOString(), by: S.me || '' }) : ref.delete();
+    return p.catch(function (e) { noteMsg('Not saved (' + (e && e.code) + '). Try again.'); });
+  }
+  function noteMsg(m) { try { note(m); } catch (x) {} }
   function rvCard(it) {
     var v = rvVerdict(it), vl = VLAB[v] || VLAB.unsure, en = rvEn(it), d = rvDec(it), t = en.title || it.title || '';
     var reason = (it.assess && it.assess.reason) || it.why || '';
@@ -863,12 +880,13 @@ details.backup[open] { display: grid; gap: 6px; }
       '<button class="kt" data-rvfocus="' + esc(it.id) + '">' + esc(t.length > 150 ? t.slice(0, 147) + '…' : t) + '</button>' +
       (en.title && en.title !== it.title ? '<div class="korig" title="' + esc(it.title) + '">Original: ' + esc(String(it.title).slice(0, 90)) + '</div>' : '') +
       (it.kind === 'dup_all' && it.other ? '<div class="korig" title="' + esc(it.other.title) + '">vs GAIN ' + esc(it.other.year) + ': ' + esc(String(it.other.title).slice(0, 90)) + '</div>' : '') +
+      (rvFlag(it) ? '<div class="kflag">\u2691 For discussion' + (rvFlag(it).note ? ': ' + esc(String(rvFlag(it).note).slice(0, 140)) : '') + '</div>' : '') +
       rvFocalLine(it) + (d === 'merge' ? '<div class="kr"><span class="oc" style="--c:var(--wait);--cb:var(--wait-bg)">Merge: keeps ' + esc(it2lab((rvX(it) || { sides: [] }).sides[(S.rv.dec[it.id] || {}).keep] || {})) + '</span></div>' : '') +
       '<div class="kr"><span class="oc" style="--c:' + vl[1] + ';--cb:' + vl[2] + '">Claude: ' + esc(vl[0]) + '</span> <span class="c">' + esc(KLAB[it.kind] || '') + (it.kind === 'threshold' && RTR[it.reason] ? ' · ' + esc(RTR[it.reason]) : '') + '</span></div>' +
       '<div class="kw">' + esc(reason) + '</div>' +
       '<div class="kb2">' + (d !== 'keep' ? '<button class="btn mini" data-rvmove="' + esc(it.id) + '|' + (d === 'exclude' ? 'todo' : 'keep') + '" title="Move left">←</button>' : '') +
       (d !== 'exclude' ? '<button class="btn mini" data-rvmove="' + esc(it.id) + '|' + (d === 'keep' ? 'todo' : 'exclude') + '" title="Move right">→</button>' : '') +
-      '<button class="btn mini ghost" data-rvfocus="' + esc(it.id) + '">Details</button></div></article>';
+      '<button class="btn mini ghost' + (rvFlag(it) ? ' on-f' : '') + '" data-rvflag="' + esc(it.id) + '" title="' + (rvFlag(it) ? 'Remove the discussion flag' : 'Flag for discussion with colleagues') + '" aria-pressed="' + !!rvFlag(it) + '">\u2691</button><button class="btn mini ghost" data-rvfocus="' + esc(it.id) + '">Details</button></div></article>';
   }
   function rvFocus(it) {
     var v = rvVerdict(it), vl = VLAB[v] || VLAB.unsure, en = rvEn(it), d = rvDec(it);
@@ -878,7 +896,7 @@ details.backup[open] { display: grid; gap: 6px; }
       (it.assess && it.why ? '<div class="c">First pass: ' + esc(it.proposal) + ' · ' + esc(it.why) + '</div>' : '') +
       (en.desc ? '<div class="kdesc"><b>Description (English):</b> ' + esc(en.desc) + '</div>' : '') + '</div>' +
       '<div class="kfb"><button class="btn' + (d === 'keep' ? ' on-k' : '') + '" data-rvmove="' + esc(it.id) + '|keep">Include in GAIN</button><button class="btn' + (!d ? ' on-t' : '') + '" data-rvmove="' + esc(it.id) + '|todo">To decide</button>' +
-      '<button class="btn' + (d === 'exclude' ? ' on-x' : '') + '" data-rvmove="' + esc(it.id) + '|exclude">Exclude</button><button class="btn ghost" data-rvfocus="">Close</button></div></div>' + rvMergeBar(it) + rvCompare(it) + rvDetail(it) + '</div>';
+      '<button class="btn' + (d === 'exclude' ? ' on-x' : '') + '" data-rvmove="' + esc(it.id) + '|exclude">Exclude</button><button class="btn ghost" data-rvfocus="">Close</button></div></div>' + rvFlagBox(it) + rvMergeBar(it) + rvCompare(it) + rvDetail(it) + '</div>';
   }
   function rvMove(id, col) {
     var ref = S.db.collection('cleaning_dec').doc(id), cur = S.rv.dec[id] && S.rv.dec[id].decision;
@@ -1219,15 +1237,16 @@ details.backup[open] { display: grid; gap: 6px; }
     var el = $('view-rev'), R = S.rv;
     if (R.err) { el.innerHTML = '<div class="empty"><b>The data review didn’t load (' + esc(R.err) + ').</b><span>Reload the page.</span></div>'; return; }
     if (!R.loaded) { el.innerHTML = '<div class="empty"><b>Loading the data review…</b></div>'; return; }
-    var all = rvAll(), inK = all.filter(function (it) { return !R.kind || it.kind === R.kind; });
+    var all = rvAll(), inK = all.filter(function (it) { return R.kind === '__flag' ? !!rvFlag(it) : (!R.kind || it.kind === R.kind); });
     var dn = all.filter(function (it) { return rvDec(it); }).length;
     var h = '<details class="how"><summary>How this board works</summary><ol><li>Every card is one <b>example</b> from Claude’s review: an example that may be below the GAIN threshold, a duplicate example (within 2026 or across 2021–2026), or a repeat of an example reported in an earlier round. Duplicates are about examples only, so nothing is counted twice; respondent forms are never removed, so respondent results (such as the visibility of EGRISS publications) keep every respondent.</li>' +
       '<li>Each card shows <b>Claude’s verdict</b> (include, lean include, lean exclude, exclude) and why. Titles in other languages are shown in English, with the original below.</li>' +
       '<li><b>Drag</b> a card to <b>Include in GAIN</b> or <b>Exclude</b>, or use the ← → buttons. Drag it back to <b>To decide</b> to undo. Every move is saved at once.</li>' +
       '<li>Click a title to open the full details: the example, earlier GAIN examples of the same kind, or the side-by-side comparison.</li>' +
       '<li>Nothing is deleted from Kobo. Your columns decide what the cleaning script keeps: <b>a card you have not moved stays in GAIN</b>. Only cards you put in Exclude are left out of the tables.</li></ol></details>';
-    var cntK = function (k) { return all.filter(function (it) { return !k || it.kind === k; }).length; }, todoK = function (k) { return all.filter(function (it) { return (!k || it.kind === k) && !rvDec(it); }).length; };
-    h += '<div class="thead"><div class="seg" role="group" aria-label="Review">' + RK.map(function (k) { return '<button data-rk="' + k[0] + '" aria-pressed="' + (R.kind === k[0]) + '">' + esc(k[1]) + '<span class="n">' + todoK(k[0]) + ' / ' + cntK(k[0]) + '</span></button>'; }).join('') + '</div>' +
+    var inKk = function (it, k) { return k === '__flag' ? !!rvFlag(it) : (!k || it.kind === k); };
+    var cntK = function (k) { return all.filter(function (it) { return inKk(it, k); }).length; }, todoK = function (k) { return all.filter(function (it) { return inKk(it, k) && !rvDec(it); }).length; };
+    h += '<div class="thead"><div class="seg" role="group" aria-label="Review">' + RK.concat([['__flag', '\u2691 Flagged for discussion']]).map(function (k) { return '<button data-rk="' + k[0] + '" aria-pressed="' + (R.kind === k[0]) + '">' + esc(k[1]) + '<span class="n">' + todoK(k[0]) + ' / ' + cntK(k[0]) + '</span></button>'; }).join('') + '</div>' +
       '<input type="search" id="rq" placeholder="Search organisation, country, title" aria-label="Search the review" value="' + esc(R.q) + '"></div>';
     var VF = [['', 'All verdicts'], ['include', 'Claude: include'], ['lean include', 'Lean include'], ['lean exclude', 'Lean exclude'], ['exclude', 'Claude: exclude']];
     var vc = function (v) { return inK.filter(function (it) { return !v || rvVerdict(it) === v; }).length; };
@@ -1463,6 +1482,8 @@ details.backup[open] { display: grid; gap: 6px; }
     if (b.id === 'gtYes') { S.gt.confirm = false; S.db.collection('jobs').doc('tables').set(Object.assign({}, S.gt.job || {}, { status: 'requested', requested_at: new Date().toISOString(), requested_by: (S.me && S.names[S.me]) || '' })).catch(function (e) { note('Request not saved (' + e.code + ').'); }); copyTxt('Recompute the GAIN tables'); return; }
     if (b.dataset.rk != null) { S.rv.kind = b.dataset.rk; S.rv.reason = ''; S.rv.confirmBulk = false; renderRev(); return; }
     if (b.dataset.rf != null) { S.rv.f = b.dataset.rf; S.rv.confirmBulk = false; renderRev(); return; }
+    if (b.dataset.rvflag) { var fid = b.dataset.rvflag; rvFlagSet(fid, !(S.rv.flags || {})[fid]); return; }
+    if (b.dataset.rvflagsave) { var nt = $('rvflagnote'); rvFlagSet(b.dataset.rvflagsave, true, nt ? nt.value.trim() : ''); noteMsg('Flag saved.'); return; }
     if (b.dataset.rvmerge) { var mg = b.dataset.rvmerge.split('|'); rvMerge(mg[0], Number(mg[1])); return; }
     if (b.dataset.rvmove) { var mv = b.dataset.rvmove.split('|'); rvMove(mv[0], mv[1]); return; }
     if (b.dataset.rvfocus != null) { S.rv.focus = b.dataset.rvfocus && S.rv.focus !== b.dataset.rvfocus ? b.dataset.rvfocus : ''; renderRev(); if (S.rv.focus) { var fp = document.querySelector('.kfocus'); if (fp) fp.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
