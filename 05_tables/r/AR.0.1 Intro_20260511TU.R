@@ -202,10 +202,13 @@ source(file.path(scripts_dir, "AR.2.8 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.9 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.10 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.11 Uses_2026_20261130.R"))   # new in 2026
-source(file.path(scripts_dir, "AR.2.12 Uses_Updates_2026_20261130.R"))        # new in 2026
+source(file.path(scripts_dir, "AR.2.12.a Uses_Updates_2026_20261130.R"))      # new in 2026
+source(file.path(scripts_dir, "AR.2.12.b Uses_All_2026_20261130.R"))          # new in 2026 (replaces the draft 2.12)
 source(file.path(scripts_dir, "AR.2.13 Updates_Status_2026_20261130.R"))       # new in 2026
 source(file.path(scripts_dir, "AR.2.14.a Partnerships_2026_20261130.R"))       # new in 2026
+source(file.path(scripts_dir, "AR.2.14.0 Partner_Map_2026_20261130.R"))       # new in 2026: shared partner names for 2.14.b and 2.14.c (no table)
 source(file.path(scripts_dir, "AR.2.14.b Financial_Partners_2026_20261130.R")) # new in 2026
+source(file.path(scripts_dir, "AR.2.14.c Technical_Partners_2026_20261130.R")) # new in 2026
 source(file.path(scripts_dir, "AR.2.15 Financing_2026_20261130.R"))            # new in 2026
 
 # Methodological files

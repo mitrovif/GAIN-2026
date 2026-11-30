@@ -1,71 +1,12 @@
 # ============================================================================================================
 # AR.2.14.b: Partners Most Often Named as Providing Financial Support in [YEAR] (Not in AR)
 # New in GAIN 2026 (30 Nov 2026). For each 2026 example, the partners PRO18_p1..p8 whose PRO18_fin{k} == 1.
-# Partner names are free text in several languages, so they are harmonised with the visible mapping below
-# (case-insensitive regular expressions). A cell that names several known partners counts for each of them;
-# a cell that matches none of them counts under "Other partners". Each example counts once per partner.
+# Partner names are harmonised with partner_map14 / harmonise14 in AR.2.14.0 Partner_Map_2026_20261130.R
+# (shared with Table 2.14.c and sourced by AR.0.1). Each example counts once per partner.
 # ============================================================================================================
-
-library(stringr)
 
 fin_roster <- read.xlsx(file.path(working_dir, "analysis_ready_group_roster.xlsx")) %>%
   filter(year == survey_year)
-
-# ---- Name harmonisation: partner shown in the table = pattern (case-insensitive) ---------------------------
-# Order matters only for the JDC: its text ("World Bank-UNHCR Joint Data Center") is removed before the
-# World Bank and UNHCR patterns are tried, so it is not also counted under them.
-# \u escapes keep accented and Arabic letters independent of the R locale.
-partner_map14 <- c(
-  "Joint Data Center on Forced Displacement (JDC)" =
-    "(world bank\\s*[-–/]?\\s*unhcr\\s*)?joint data cent(er|re)[a-z ]*|\\bJDC\\b",
-  "World Bank" =
-    "world bank|word bank|banque mondiale|banco mundial|\\bWB\\b|\\(BM\\)",
-  "European Union (EU)" =
-    "european union|unión europea|union européenne|union europeenne|\\bEU\\b|\\bUE\\b",
-  "United Nations High Commissioner for Refugees (UNHCR)" =
-    "unhcr|acnur|\\bHCR\\b|un refugee agency|high commissioner for refugees",
-  "International Organization for Migration (IOM)" =
-    "\\bIOM\\b|\\bOIM\\b|international organi[sz]ation for migration",
-  "United Nations Population Fund (UNFPA)" =
-    paste0("unfpa|fnuap|united nations population fund|fondo de poblaci(ó|o)n de las naciones unidas|",
-           "صندوق الامم المتحدة للسكان"),
-  "International Labour Organization (ILO)" =
-    "\\bILO\\b|\\bOIT\\b|international labou?r organi[sz]ation",
-  "United Nations Development Programme (UNDP)" =
-    "\\bUNDP\\b|\\bPNUD\\b|united nations development programme",
-  "United Nations Children's Fund (UNICEF)" =
-    "unicef|fondo de las naciones unidas para la infancia",
-  "Statistics Sweden" =
-    "stat[a-z]*stics swe+den|\\bSCB\\b",
-  "World Food Programme (WFP)" =
-    "\\bWFP\\b|\\bPAM\\b|world food programme|programme alimentaire mondial",
-  "Economic and Social Commission for Asia and the Pacific (ESCAP)" =
-    "\\bESCAP\\b",
-  "Deutsche Gesellschaft für Internationale Zusammenarbeit (GIZ)" =
-    "\\bGIZ\\b"
-)
-lab_other14b <- "Other partners"
-
-harmonise14 <- function(txt) {
-  hits <- character(0)
-  rest <- txt
-  for (nm in names(partner_map14)) {
-    rx <- regex(partner_map14[[nm]], ignore_case = TRUE)
-    if (str_detect(rest, rx)) {
-      hits <- c(hits, nm)
-      if (grepl("JDC", nm)) rest <- str_remove_all(rest, rx)
-    }
-  }
-  hits
-}
-
-# Normalised text of unmatched names, to count distinct other partners
-norm_other14 <- function(x) {
-  x <- tolower(str_squish(x))
-  x <- str_remove(x, "^[-0-9.)\\s]+")
-  x <- str_remove(x, "^the ")
-  str_squish(x)
-}
 
 fin_long <- bind_rows(lapply(1:8, function(k) {
   tibble(
@@ -112,10 +53,6 @@ other_row14 <- tibble(
 
 # Partners outside the top 10 with the same count as the 10th (ties at the cut-off), named in the note
 tied14 <- if (nrow(top14) == 10) rest14 %>% filter(Total == top14$Total[10]) else rest14[0, ]
-short14 <- function(x) ifelse(grepl("\\(([A-Z]+)\\)$", x), sub(".*\\(([A-Z]+)\\)$", "\\1", x), x)
-num_words14 <- c("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
-in_words14 <- function(n) ifelse(n >= 1 & n <= 9, num_words14[pmax(n, 1)], as.character(n))
-and_list14 <- function(x) if (length(x) <= 1) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
 note_tie14 <- if (nrow(tied14) > 0) paste0(
   "Ties are ranked by the number of country-led examples. ", tools::toTitleCase(in_words14(nrow(tied14))), " further partner",
   if (nrow(tied14) > 1) "s were" else " was", " also named in ", in_words14(top14$Total[10]), " examples each (",

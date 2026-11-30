@@ -1067,7 +1067,7 @@ def t_2_11(t):
     return key, paras
 
 
-# ---- New in 2026 (30 Nov 2026): Tables 2.12-2.15, built from the data like 2.11 ---------------------------
+# ---- New in 2026 (30 Nov 2026): Tables 2.12.a-2.15, built from the data like 2.11 (2.14.b/c from the table) ---------------------------
 def _is1(r, col):
     return str(r.get(col, "")).strip() in ("1", "1.0")
 
@@ -1120,41 +1120,104 @@ def _used(r, pre):
     return any(_is1(r, f"{pre}.{k}") for k, _ in USES)
 
 
-def t_2_12(t):
+def _new_rows():
+    return [r for r in G.get("rows", []) if any(str(r.get(f"PRO14B_use.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXYZ")]
+
+
+def _upd_rows():
+    return [r for r in _updates() if any(str(r.get(f"UPD04.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXYZ")]
+
+
+def _rank_uses(rs, pre):
+    return sorted([(lab_, sum(1 for r in rs if _is1(r, f"{pre}.{k}"))) for k, lab_ in USES], key=lambda x: -x[1])
+
+
+def t_2_12_a(t):
     L = G["L"]
-    new = [r for r in G.get("rows", []) if any(str(r.get(f"PRO14B_use.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXYZ")]
-    upd = _updates()
+    upd = _upd_rows()
+    if not upd:
+        raise LookupError("no UPD04 answers")
+    U = len(upd)
+    v = lambda r, c: str(r.get(c, "")).strip()
+    ys = sorted({int(v(r, "ref_year")) for r in upd if v(r, "ref_year").isdigit()})
+    uu = [r for r in upd if _used(r, "UPD04")]
+    ru = _rank_uses(upd, "UPD04")
+    key = (f"Of the {N(U)} updates given in {L} on examples first reported from {ys[0]} to {ys[-1]}, {N(len(uu))} ({pc(len(uu), U)}) "
+           f"reported at least one official use of the results, most often {ru[0][0]} ({N(ru[0][1])}), "
+           f"followed by {ru[1][0]} ({N(ru[1][1])}).")
+    # by round
+    by, tops = [], []
+    for i, y in enumerate(ys):
+        rs = [r for r in upd if v(r, "ref_year") == str(y)]
+        u = [r for r in rs if _used(r, "UPD04")]
+        by.append(f"{N(len(u))} of {N(len(rs))} " + ("updates on examples" if i == 0 else "on those") + f" from {y} ({pc(len(u), len(rs))})")
+        tops.append((y, _rank_uses(rs, "UPD04")[0]))
+    s1 = [f"By the round in which the example was first reported, an official use was reported in {join(by)}",
+          f"Most updates concerned examples first reported in {ys[-1]}, and for these {tops[-1][1][0]} was the leading use ({N(tops[-1][1][1])})"]
+    # by lead
+    s2, sh = [], {}
+    for ld, name in LEADS:
+        rs = [r for r in upd if _lead(r) == ld]
+        if not rs:
+            continue
+        u = [r for r in rs if _used(r, "UPD04")]
+        rr = _rank_uses(rs, "UPD04")
+        sh[ld] = (rs, u)
+        s2.append(f"Of the {N(len(rs))} updates on {name} examples, {N(len(u))} ({pc(len(u), len(rs))}) reported an official use, led by {rr[0][0]} ({N(rr[0][1])})")
+    if "country" in sh and "institution" in sh:
+        dc = sum(1 for r in sh["country"][0] if _is1(r, "UPD04.D"))
+        di = sum(1 for r in sh["institution"][0] if _is1(r, "UPD04.D"))
+        s2.append(f"Reporting to international bodies was more common for country-led examples ({pc(dc, len(sh['country'][0]))}) than for institution-led examples ({pc(di, len(sh['institution'][0]))})"
+                  if dc / len(sh["country"][0]) > di / len(sh["institution"][0]) else
+                  f"Reporting to international bodies was cited for {pc(dc, len(sh['country'][0]))} of updates on country-led examples and {pc(di, len(sh['institution'][0]))} on institution-led examples")
+    if not any(_lead(r) == "cso" for r in upd):
+        s2.append("No updates were given on CSO-led or other examples")
+    y_, z_ = sum(1 for r in upd if _is1(r, "UPD04.Y")), sum(1 for r in upd if _is1(r, "UPD04.Z"))
+    n_ex = len({v(r, "proj_code") for r in upd})
+    s3 = [f"No official use was reported in {N(y_)} updates, and in {N(z_)} the respondent did not know how the results were used",
+          f"The {N(U)} updates cover {N(n_ex)} distinct examples, as more than one respondent can update the same example, and several uses can be selected"]
+    return key, [para(*s1), para(*s2), para(*s3)]
+
+
+def t_2_12_b(t):
+    L = G["L"]
+    new, upd = _new_rows(), _upd_rows()
     if not new or not upd:
         raise LookupError("no PRO14B_use or UPD04 answers")
     T, U = len(new), len(upd)
-    ys = sorted({int(r["ref_year"]) for r in upd if r.get("ref_year", "").isdigit()})
-    cnt = lambda rs, pre, k: sum(1 for r in rs if _is1(r, f"{pre}.{k}"))
+    A = T + U
+    v = lambda r, c: str(r.get(c, "")).strip()
+    ys = sorted({int(v(r, "ref_year")) for r in upd if v(r, "ref_year").isdigit()})
     un = [r for r in new if _used(r, "PRO14B_use")]
     uu = [r for r in upd if _used(r, "UPD04")]
-    rn = sorted([(lab, cnt(new, "PRO14B_use", k)) for k, lab in USES], key=lambda x: -x[1])
-    ru = sorted([(lab, cnt(upd, "UPD04", k)) for k, lab in USES], key=lambda x: -x[1])
-    key = (f"In {L}, the results of {of(len(un), T, 'new examples')} had at least one official use, most often {rn[0][0]}. "
-           f"Updates on examples first reported from {ys[0]} to {ys[-1]} showed a similar share: {N(len(uu))} of {N(U)} ({pc(len(uu), U)}).")
-    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
-    p1 = para(f"For new examples, {rn[0][0]} ({N(rn[0][1])}) was followed by {rn[1][0]} ({N(rn[1][1])}) and {rn[2][0]} ({N(rn[2][1])})",
-              f"For updates, {ru[0][0]} ({N(ru[0][1])}) was followed by {ru[1][0]} ({N(ru[1][1])}) and {ru[2][0]} ({N(ru[2][1])})")
-    # the use whose share differs most between updates and new examples
-    sh = [(lab, cnt(new, "PRO14B_use", k) / T, cnt(upd, "UPD04", k) / U, cnt(new, "PRO14B_use", k), cnt(upd, "UPD04", k)) for k, lab in USES]
+    cnt = {k: (sum(1 for r in new if _is1(r, f"PRO14B_use.{k}")), sum(1 for r in upd if _is1(r, f"UPD04.{k}"))) for k in "ABCDEXYZ"}
+    comb = sorted([(lab_, sum(cnt[k])) for k, lab_ in USES], key=lambda x: -x[1])
+    key = (f"Taking together the {N(T)} examples reported in {L} and the {N(U)} updates on examples from {ys[0]} to {ys[-1]}, "
+           f"{N(len(un) + len(uu))} of {N(A)} ({pc(len(un) + len(uu), A)}) had at least one official use, "
+           f"with {pc(len(un), T)} for new examples and {pc(len(uu), U)} for updates.")
+    rn, ru = _rank_uses(new, "PRO14B_use"), _rank_uses(upd, "UPD04")
+    s1 = [f"{cap(rn[0][0])} was the leading use for both new examples ({N(rn[0][1])}) and updates ({N(ru[0][1])})" if rn[0][0] == ru[0][0] else
+          f"The leading use was {rn[0][0]} for new examples ({N(rn[0][1])}) and {ru[0][0]} for updates ({N(ru[0][1])})"]
+    sh = [(lab_, cnt[k][0] / T, cnt[k][1] / U, cnt[k][0], cnt[k][1]) for k, lab_ in USES]
     d = max(sh, key=lambda x: abs(x[2] - x[1]))
-    p2 = [f"The largest difference concerns {d[0]}, reported for {pc(d[4], U)} of updates and {pc(d[3], T)} of new examples"]
+    s1.append(f"The largest difference concerns {d[0]}, reported for {pc(d[4], U)} of updates and {pc(d[3], T)} of new examples")
+    zn, zu = cnt["Z"][0] / T, cnt["Z"][1] / U
+    s1.append(f"Don't know answers were given for a similar share of new examples ({pc(cnt['Z'][0], T)}) and updates ({pc(cnt['Z'][1], U)})"
+              if abs(zn - zu) < 0.03 else
+              f"Don't know answers were {'more' if zn > zu else 'less'} frequent among new examples ({pc(cnt['Z'][0], T)}) than among updates ({pc(cnt['Z'][1], U)})")
+    s2 = [f"Combined, the most frequent uses were {comb[0][0]} ({N(comb[0][1])}), {comb[1][0]} ({N(comb[1][1])}) and {comb[2][0]} ({N(comb[2][1])})"]
     bl = []
     for ld, name in LEADS:
-        rs = [r for r in upd if _lead(r) == ld]
-        if rs:
-            u = [r for r in rs if _used(r, "UPD04")]
-            bl.append(f"{N(len(u))} of {N(len(rs))} updates on {name} examples ({pc(len(u), len(rs))})")
-    p2.append("At least one official use was reported in " + join(bl))
-    yn, zn, yu, zu = cnt(new, "PRO14B_use", "Y"), cnt(new, "PRO14B_use", "Z"), cnt(upd, "UPD04", "Y"), cnt(upd, "UPD04", "Z")
-    n_ex = len({r.get("proj_code", "") for r in upd})
-    p3 = para(f"No official use was reported for {N(yn)} new examples and {N(yu)} updates, and respondents did not know how the results were used for {N(zn)} new examples and {N(zu)} updates",
-              f"The {N(U)} updates cover {N(n_ex)} distinct examples, as more than one respondent can update the same example",
-              "Several uses can be selected")
-    return key, [p1, para(*p2), p3]
+        rs_n = [r for r in new if _lead(r) == ld]
+        rs_u = [r for r in upd if _lead(r) == ld]
+        n_ = len(rs_n) + len(rs_u)
+        if n_:
+            u_ = sum(1 for r in rs_n if _used(r, "PRO14B_use")) + sum(1 for r in rs_u if _used(r, "UPD04"))
+            what = f"{name} examples and updates" if rs_u else f"{name} examples"
+            bl.append(f"{N(u_)} of {N(n_)} {what} ({pc(u_, n_)}{'' if rs_u else ', all new'})")
+    s2.append("By lead, at least one official use was reported for " + join(bl))
+    s2.append("The two sources cover different examples, so the totals can be added; an earlier example updated by several respondents is counted once per update")
+    return key, [para(*s1), para(*s2)]
 
 
 STATUS = [("1", "in design or planning"), ("2", "in implementation"), ("3", "completed"), ("4", "ongoing or recurring"), ("6", "other"), ("8", "don't know")]
@@ -1238,7 +1301,7 @@ def _org(s):
     k = s.lower().strip()
     if k in TX:
         return TX[k]
-    if re.search(r"\([A-Z]+\)$", s) and re.match(r"(United|European|International|World|Joint|Economic|Deutsche)", s):
+    if re.search(r"\([A-Z]+\)$", s) and re.match(r"(United|European|International|World|Joint|Economic|Deutsche|Expert|Food|Office|African)", s):
         return "the " + s
     return s
 
@@ -1263,6 +1326,35 @@ def t_2_14_b(t):
          if V(t, top, cl) > V(t, top, il) else
          f"Support from {_org(lab(top))} went mostly to institution-led examples ({N(V(t, top, il))} of {N(V(t, top, 'Total'))})",
          "Partner names were harmonised across languages and acronyms"]
+    return key, [para(*s)]
+
+
+def t_2_14_c(t):
+    L = G["L"]
+    rs = [r for r in rows(t) if not re.match(r"(other partners|examples with)", lab(r).lower())]
+    base = find(t, ["examples with technical support"])
+    cur = [(lab(r), V(t, r, "Total")) for r in rs]
+    if len(cur) < 3:
+        raise LookupError("fewer than three partners")
+    gs = groups_of([(_org(a), b) for a, b in cur])
+    head = gs[0]
+    verb = "was the partner" if len(head[0]) == 1 else "were the partners"
+    cl = next(c for c in t.cols if "country" in c.lower())
+    il = next(c for c in t.cols if "institution" in c.lower())
+    key = (f"{cap(join(head[0]))} {verb} most often named as providing technical support to examples in {L} "
+           f"({N(head[1])} examples{' each' if len(head[0]) > 1 else ''}), followed by {gphr(gs[1])}"
+           + (f", and by {gphr(gs[2])}." if len(gs) > 2 else "."))
+    ol = next(c for c in t.cols if "cso" in c.lower())
+    top = rs[0]
+    s = [f"Of the {N(V(t, base, 'Total'))} examples with technical support from at least one partner, {N(V(t, base, cl))} were country-led, {N(V(t, base, il))} institution-led and {N(V(t, base, ol))} CSO-led or other",
+         f"Support from {_org(lab(top))} went mostly to " + ("country-led" if V(t, top, cl) > V(t, top, il) else "institution-led")
+         + f" examples ({N(max(V(t, top, cl), V(t, top, il)))} of {N(V(t, top, 'Total'))})"]
+    if len(gs) > 3:
+        s.insert(1, "After the partners above, the most often named were " + join([gphr(g) for g in gs[3:5]]))
+    oth = next((r for r in rows(t) if lab(r).lower().startswith("other partners")), None)
+    m = re.search(r"\((\d+)\)", lab(oth)) if oth is not None else None
+    if m:
+        s.append(f"A further {N(int(m.group(1)))} partner names were given, in {N(V(t, oth, 'Total'))} examples")
     return key, [para(*s)]
 
 
@@ -1297,7 +1389,7 @@ def t_2_15(t):
 
 
 TEXT = {k[2:].replace("_", "."): v for k, v in list(globals().items()) if k.startswith("t_") and callable(v)}
-SHORT = {"2.9", "2.14.b", "3.1", "4.1", "5.1", "5.2"}
+SHORT = {"2.9", "2.14.b", "2.14.c", "3.1", "4.1", "5.1", "5.2"}
 
 
 # ============================================================================
@@ -1306,7 +1398,7 @@ SHORT = {"2.9", "2.14.b", "3.1", "4.1", "5.1", "5.2"}
 REF25 = {"1.1": "Figure 2, pg. 25", "1.2": "Figure 3, pg. 26", "1.3": "pg. 25", "1.4.a": "Figure 5, pg. 28",
          "1.6": "Figure 4, pg. 26", "2.1": "pg. 30", "2.3": "pg. 30", "2.5": "pg. 28", "2.6": "Figure 6, pg. 29",
          "2.8": "pg. 29", "2.9": "pg. 29", "6.1": "Figure 7, pg. 31"}
-NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c", "2.12", "2.13", "2.14.a", "2.14.b", "2.15"}
+NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c", "2.12.a", "2.12.b", "2.13", "2.14.a", "2.14.b", "2.14.c", "2.15"}
 SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", "3": "Methodological Developments",
              "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
 CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1"}
