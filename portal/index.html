@@ -243,6 +243,7 @@ details.backup[open] { display: grid; gap: 6px; }
 .fqb { padding: 4px 12px 12px; overflow-x: auto; } .fqflag { margin: 4px 0 8px; font-size: var(--fs-s); line-height: 1.45; }
 .fqt { border-collapse: collapse; font-size: var(--fs-s); margin: 6px 0; font-variant-numeric: tabular-nums; } .fqt th, .fqt td { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: right; } .fqt th[scope=row] { text-align: left; font-weight: 500; max-width: 420px; } .fqt tr:first-child th { color: var(--ink-3); font-weight: 600; } .fqt .fqn td, .fqt .fqn th { color: var(--ink-3); } .fqt td.fqall { color: var(--reply); font-weight: 700; }
 .fqcode { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--teal); } .fqqt { color: var(--ink); } .fqqfull { margin: 4px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); } .fqqfull p { margin: 4px 0 0; font-size: var(--fs-s); line-height: 1.45; }
+.fqsnip { margin-top: 10px; } .fqt td.fqsv { text-align: left; max-width: 520px; white-space: normal; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .fqask { margin: 2px 0 8px; } .fqrm { align-items: center; justify-content: center; background: rgba(10,25,50,.45); } .fqrbox { width: min(760px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; display: grid; gap: 10px; }
 .fqrh { display: flex; justify-content: space-between; align-items: center; } .fqrbox h3 { margin: 0; font-size: 16px; } .fqrbox pre { white-space: pre-wrap; font-size: 12px; background: var(--band); padding: 8px 10px; border-radius: var(--r-s); max-height: 200px; overflow: auto; margin: 6px 0 0; }
 .fqrbox textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); } .fqrrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -908,6 +909,9 @@ details.backup[open] { display: grid; gap: 6px; }
         '<p class="c">' + num(t.distinct) + ' distinct answers' + (t.placeholder_n ? ' · ' + t.placeholder_n + ' placeholder answers (NA, N/A, --)' : '') + '</p>' +
         (t.top5 && t.top5.length ? '<p class="c">Most repeated:</p><ul class="fqtop">' + t.top5.map(function (x) { return '<li>' + esc(x.v) + ' <span class="c">×' + x.n + '</span></li>'; }).join('') + '</ul>' : '');
     } else if (!v.stats) h += '<table class="fqt">' + head + nrow + '</table>';
+    if (v.sample && v.sample.length) h += '<div class="fqsnip"><p class="c"><b>Data snippet</b>: the first rows with an answer, from 2026 and the latest earlier year (values as stored in the analysis-ready file)</p><table class="fqt"><tr><th scope="col">Year</th><th scope="col">Example</th><th scope="col">Value</th></tr>' +
+      v.sample.map(function (x) { return '<tr><td>' + esc(x.y) + '</td><th scope="row">' + esc(x.ex || '\u2013') + '</th><td class="fqsv">' + esc(x.v) + '</td></tr>'; }).join('') + '</table></div>';
+    else if (v.type === 'personal') h += '<p class="c">No data snippet: personal data.</p>';
     return h;
   }
   function renderFQ() {

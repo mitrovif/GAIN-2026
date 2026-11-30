@@ -202,6 +202,11 @@ source(file.path(scripts_dir, "AR.2.8 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.9 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.10 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.11 Uses_2026_20261130.R"))   # new in 2026
+source(file.path(scripts_dir, "AR.2.12 Uses_Updates_2026_20261130.R"))        # new in 2026
+source(file.path(scripts_dir, "AR.2.13 Updates_Status_2026_20261130.R"))       # new in 2026
+source(file.path(scripts_dir, "AR.2.14.a Partnerships_2026_20261130.R"))       # new in 2026
+source(file.path(scripts_dir, "AR.2.14.b Financial_Partners_2026_20261130.R")) # new in 2026
+source(file.path(scripts_dir, "AR.2.15 Financing_2026_20261130.R"))            # new in 2026
 
 # Methodological files
 # REMOVED: AR.3.1 Methodological_20251219huae.R never existed in this folder and would cause a runtime error

@@ -54,12 +54,16 @@ rec_map <- c("None of these were used in this example" = "NONE OF THESE WERE USE
              "\u0625\u064a\u0631\u0633" = "IRIS")
 rec26 <- function(x) { x <- str_squish(x); for (k in names(rec_map)) x <- str_replace_all(x, fixed(k), rec_map[[k]]); x }
 dummy <- function(d, stem, opt) num(pick(d, paste0(stem, ".*/", opt, "$")))
+# option column with the most answers when Kobo exported two versions of the same option (an older form version left an empty copy)
+dummy_best <- function(d, stem, opt) { i <- which(str_detect(attr(d, "lab"), paste0(stem, ".*/", opt, "$"))); if (!length(i)) return(rep(NA_real_, nrow(d)))
+  num(d[[i[which.max(sapply(i, function(j) sum(!is.na(d[[j]]))))]]]) }
 
 # ---------- read ----------
 main_raw  <- read_sheet(1)
 group_raw <- read_sheet("group_roster")
 g2_raw    <- read_sheet("group_roster2")
 rep_raw   <- read_sheet("repeat_PRO11_PRO12")
+upd_raw   <- read_sheet("repeat_prev_projects")   # 2026 updates on examples reported in earlier rounds
 dec <- read.csv(decisions_f, stringsAsFactors = FALSE, na.strings = c("", "NA"), colClasses = "character")
 message(nrow(main_raw), " forms, ", nrow(group_raw), " examples, ", nrow(dec), " review decisions")
 
@@ -226,6 +230,31 @@ grp <- tibble(
 )
 p20 <- c(A = "non-response bias", B = "sampling errors", C = "identification of popu", D = "data confidentiality", E = "resource constraints", F = "political issues",
          G = "safety concerns", H = "timeliness and data qu", I = "limited technical capa", J = "lack of accessible gui", K = "no suitable sampling f", X = "other", Z = "don't know")
+# ---- request 30 Nov: financing and partner support (new 2026 questions), for the new financing and partnership tables
+fin_opts <- c(A = "national government budget", B = "organization's own core budget", C = "international donor or organization",
+              D = "private, ngo or foundation funding", E = "in-kind contributions", X = "other", Z = "don't know")
+grp$PRO16A <- str_to_upper(str_squish(pick(G, "^what sources of financing were used for the x\\?$")))
+for (k in names(fin_opts)) grp[[paste0("PRO16A.", k)]] <- dummy_best(G, "what sources of financing were used for the x\\?", fin_opts[[k]])
+grp$PRO16A_other <- pick(G, "^please specify the other source of financing")
+grp$PRO18B <- pick(G, "please name any donors or funding institutions that financed")
+raw_names <- names(G)
+sup_col <- function(k, what) { i <- which(str_detect(raw_names, paste0("_PRO18_p", k, "\\}(</span>)?/", what, "$"))); if (!length(i)) return(rep(NA_real_, nrow(G)))
+  num(G[[i[which.max(sapply(i, function(j) sum(!is.na(G[[j]]))))]]]) }
+split_partners <- function(x) lapply(str_split(coalesce(x, ""), "\\s*[,;\u060c\n]\\s*"), function(v) v[v != ""])   # Kobo asks to separate partners with commas
+pl <- split_partners(grp$PRO18)
+for (k in 1:8) {
+  kp <- paste0("_PRO18_p", k)   # Kobo's own split of the partner list (comma-separated), as shown to the respondent
+  grp[[paste0("PRO18_p", k)]]    <- if (kp %in% raw_names) na_if(str_squish(G[[kp]]), "") else vapply(pl, function(v) if (length(v) >= k) v[k] else NA_character_, "")
+  grp[[paste0("PRO18_tech", k)]] <- sup_col(k, "Technical support")
+  grp[[paste0("PRO18_fin", k)]]  <- sup_col(k, "Financial support")
+}
+grp$PRO18_n       <- ifelse(grp$PRO17 %in% 1, pmin(lengths(pl), 8), NA)
+grp$PRO18_n_tech  <- rowSums(as.data.frame(grp[paste0("PRO18_tech", 1:8)]) == 1, na.rm = TRUE)
+grp$PRO18_n_fin   <- rowSums(as.data.frame(grp[paste0("PRO18_fin", 1:8)]) == 1, na.rm = TRUE)
+answered_sup      <- rowSums(!is.na(as.data.frame(grp[c(paste0("PRO18_tech", 1:8), paste0("PRO18_fin", 1:8))]))) > 0
+grp$PRO18_any_tech <- ifelse(answered_sup, as.numeric(grp$PRO18_n_tech > 0), NA)
+grp$PRO18_any_fin  <- ifelse(answered_sup, as.numeric(grp$PRO18_n_fin > 0), NA)
+grp$PRO18_n_tech[!answered_sup] <- NA; grp$PRO18_n_fin[!answered_sup] <- NA
 for (k in names(p20)) grp[[paste0("PRO20.", k)]] <- num(pick(G, paste0("challenges you have faced with the x\\?/", p20[[k]])))
 p22 <- strip(names(G))[str_detect(strip(names(G)), "^what challenges did your organization face when implementing the recommendations in x\\?/")]
 p22_letters <- c("A", "B", "C", "D", "E", "F")[seq_len(min(6, length(p22) - 1))]
@@ -366,6 +395,7 @@ req_fix <- function(d) {
     d$PRO08_label[d$PRO08_label %in% "OTHERS"] <- "OTHER"
   }
   if ("PRO13" %in% names(d)) d$PRO13[str_to_upper(str_squish(d$PRO13)) %in% c("NA", "N/A", "NA.", "--", "-", "NO", "NONE", "N.A.")] <- NA   # placeholders are not descriptions
+  for (v in intersect(c("PRO02A", "PRO03"), names(d))) { plus <- !is.na(d[[v]]) & str_detect(d[[v]], "\\+") & !str_detect(str_trim(d[[v]]), " "); d[[v]][plus] <- str_replace_all(d[[v]][plus], "\\+", " ") }   # titles that came through URL-encoded ("General+Population+...")
   if (all(c("project", "PRO03") %in% names(d))) d$project <- coalesce(d$project, d$PRO03)   # project = the example's title (as 2021-2023), filled the same way for later years
   d
 }   # one spelling per country across 2021-2026
@@ -441,6 +471,29 @@ r2out <- bind_cols(r2out, extra)
 stopifnot(identical(names(r2out)[seq_along(n25)], n25))
 write.xlsx(r2out, file.path(out_dir, "analysis_ready_group_roster2.xlsx"), overwrite = TRUE)
 message("Future examples (planned for ", survey_year + 1, "): ", nrow(r2), " (2025 file had ", nrow(h2), " for ", survey_year, ")")
+
+# ---------- request 30 Nov: updates on examples reported in earlier rounds (repeat_prev_projects), 2026 only ----------
+U <- upd_raw
+use_opts <- c(A = "national or sub-national strategy, plan or policy", B = "law or regulation", C = "decisions on budget or funding", D = "reporting to international bodies.*",
+              E = "humanitarian or development response plan or programme", X = "other official purpose", Y = "not used for any official purpose.*", Z = "don't know")
+upd <- tibble(`_index` = U[["_index"]], `_parent_index` = num(U[["_parent_index"]]), proj_code = U[["_proj_code"]], project = U[["_project"]], pull_phase = U[["pull_phase"]],
+  UPD01A = yn(pick(U, "^has there been any progress on x when it was in x\\?$")),
+  UPD02_lab = pick(U, "^what is the current status of the x\\?$"),
+  UPD02A = pick(U, "^please elaborate on the other phase of implementation"),
+  UPD03 = yn(pick(U, "^were there any changes in the year when x is intended to finish\\?$")),
+  UPD03A = yr(pick(U, "^what is the new estimated year for finishing x\\?$")),
+  UPD04 = str_to_upper(str_squish(pick(U, "been used, or are they planned to be used, for any of the following\\?$"))),
+  UPD04_other = pick(U, "^please specify the other official purpose")) %>%
+  mutate(UPD02 = case_when(UPD02_lab == "Design/planning" ~ 1, UPD02_lab == "Implementation" ~ 2, UPD02_lab == "Completed" ~ 3,
+                           str_detect(UPD02_lab, "^Ongoing") ~ 4, UPD02_lab == "Other" ~ 6, UPD02_lab == "Don't know" ~ 8, TRUE ~ NA_real_),
+         year = survey_year, ref_year = num(str_extract(proj_code, "20[0-9]{2}")))   # ref_year: round the example was first reported in (from its code)
+for (k in names(use_opts)) upd[[paste0("UPD04.", k)]] <- dummy_best(U, "for any of the following\\?", use_opts[[k]])
+upd <- upd %>% left_join(main %>% select(`_parent_index` = index, LOC01, morganization, mcountry), by = "_parent_index") %>%
+  mutate(g_conled = case_when(LOC01 == 1 ~ 1, LOC01 == 2 ~ 2, LOC01 == 3 ~ 3, TRUE ~ NA_real_)) %>%   # no PRO03D for updates: lead follows the respondent
+  left_join(regions %>% select(any_of(c("mcountry", "egriss_region"))), by = "mcountry") %>% mutate(egriss_region = ifelse(is.na(egriss_region), "Other", egriss_region)) %>%
+  filter(!`_parent_index` %in% c(drop_forms, consent_no)) %>% select(-UPD02_lab)
+write.xlsx(upd, file.path(out_dir, "analysis_ready_updates_2026.xlsx"), overwrite = TRUE)
+message("Updates on earlier examples: ", nrow(upd))
 
 # ---------- components used (repeat PRO11/PRO12), 2025 + 2026 ----------
 hr <- read.xlsx(file.path(hist_dir, "analysis_ready_repeat_PRO11_PRO12.xlsx"), check.names = FALSE)

@@ -108,6 +108,16 @@ def option(qb, L):
     return {'code': qb, 'text': form[qb]['text'], 'option': f'{L}: {lab}' if lab else f'option {L}', 'source': '2026 Kobo form'}
 
 def lookup(v):
+    m = re.fullmatch(r'PRO18_(tech|fin|p)([1-8])', v)
+    if m:
+        kind, k = m.group(1), m.group(2)
+        if kind == 'p' and 'PRO18' in form: return {'code': 'PRO18', 'text': form['PRO18']['text'], 'option': f'partner {k} (the list split at commas, as Kobo shows it)', 'source': '2026 Kobo form'}
+        q = form.get('PRO18_support_q') or {'text': 'Did these partners provide technical or financial support to [the example]?'}
+        return {'code': 'PRO18_support', 'text': q['text'], 'option': f"partner {k}: {'technical' if kind == 'tech' else 'financial'} support", 'source': '2026 Kobo form (new in 2026)'}
+    PD = {'PRO18_n': 'Derived: number of partners listed (up to eight)', 'PRO18_n_tech': 'Derived: number of partners that gave technical support',
+          'PRO18_n_fin': 'Derived: number of partners that gave financial support', 'PRO18_any_tech': 'Derived: at least one partner gave technical support',
+          'PRO18_any_fin': 'Derived: at least one partner gave financial support'}
+    if v in PD: return {'code': 'PRO18_support', 'text': PD[v], 'option': '', 'source': 'derived in cleaning from PRO18_support (new in 2026)'}
     m = re.fullmatch(r'PRO14B_use\.([A-Z])', v)
     if m and 'PRO14B' in form and form['PRO14B']['list']: q = option('PRO14B', m.group(1)); q['source'] += ' (2026 multi-select; new variable)'; return q
     if v == 'PRO14B_use' and 'PRO14B' in form: return {'code': 'PRO14B', 'text': form['PRO14B']['text'], 'option': 'all uses ticked (2026 multi-select)', 'source': '2026 Kobo form'}

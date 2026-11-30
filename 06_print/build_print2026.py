@@ -1067,8 +1067,237 @@ def t_2_11(t):
     return key, paras
 
 
+# ---- New in 2026 (30 Nov 2026): Tables 2.12-2.15, built from the data like 2.11 ---------------------------
+def _is1(r, col):
+    return str(r.get(col, "")).strip() in ("1", "1.0")
+
+
+def _num(r, col):
+    v = str(r.get(col, "")).strip()
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def _lead(r):
+    return {"1": "country", "2": "institution", "3": "cso"}.get(str(r.get("g_conled", "")).strip().split(".")[0], "")
+
+
+LEADS = (("country", "country-led"), ("institution", "institution-led"), ("cso", "CSO-led or other"))
+
+
+def _updates():
+    """Rows of analysis_ready_updates_2026.xlsx (same folder as the roster CSV), as dicts of strings."""
+    if "updates" in G:
+        return G["updates"]
+    import openpyxl
+    p = os.path.join(os.path.dirname(G["csv"]), "analysis_ready_updates_2026.xlsx")
+    wb = openpyxl.load_workbook(p, read_only=True)
+    ws = wb.active
+    ws.reset_dimensions()  # files written by openxlsx carry no usable sheet dimensions
+    it = ws.iter_rows(values_only=True)
+    head = [str(h) for h in next(it)]
+    out = []
+    for vals in it:
+        if not any(v is not None for v in vals):
+            continue
+        d = {}
+        for h, v in zip(head, vals):
+            if v is None:
+                d[h] = ""
+            elif isinstance(v, float) and v.is_integer():
+                d[h] = str(int(v))
+            else:
+                d[h] = str(v)
+        out.append(d)
+    wb.close()
+    G["updates"] = out
+    return out
+
+
+def _used(r, pre):
+    return any(_is1(r, f"{pre}.{k}") for k, _ in USES)
+
+
+def t_2_12(t):
+    L = G["L"]
+    new = [r for r in G.get("rows", []) if any(str(r.get(f"PRO14B_use.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXYZ")]
+    upd = _updates()
+    if not new or not upd:
+        raise LookupError("no PRO14B_use or UPD04 answers")
+    T, U = len(new), len(upd)
+    ys = sorted({int(r["ref_year"]) for r in upd if r.get("ref_year", "").isdigit()})
+    cnt = lambda rs, pre, k: sum(1 for r in rs if _is1(r, f"{pre}.{k}"))
+    un = [r for r in new if _used(r, "PRO14B_use")]
+    uu = [r for r in upd if _used(r, "UPD04")]
+    rn = sorted([(lab, cnt(new, "PRO14B_use", k)) for k, lab in USES], key=lambda x: -x[1])
+    ru = sorted([(lab, cnt(upd, "UPD04", k)) for k, lab in USES], key=lambda x: -x[1])
+    key = (f"In {L}, the results of {of(len(un), T, 'new examples')} had at least one official use, most often {rn[0][0]}. "
+           f"Updates on examples first reported from {ys[0]} to {ys[-1]} showed a similar share: {N(len(uu))} of {N(U)} ({pc(len(uu), U)}).")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    p1 = para(f"For new examples, {rn[0][0]} ({N(rn[0][1])}) was followed by {rn[1][0]} ({N(rn[1][1])}) and {rn[2][0]} ({N(rn[2][1])})",
+              f"For updates, {ru[0][0]} ({N(ru[0][1])}) was followed by {ru[1][0]} ({N(ru[1][1])}) and {ru[2][0]} ({N(ru[2][1])})")
+    # the use whose share differs most between updates and new examples
+    sh = [(lab, cnt(new, "PRO14B_use", k) / T, cnt(upd, "UPD04", k) / U, cnt(new, "PRO14B_use", k), cnt(upd, "UPD04", k)) for k, lab in USES]
+    d = max(sh, key=lambda x: abs(x[2] - x[1]))
+    p2 = [f"The largest difference concerns {d[0]}, reported for {pc(d[4], U)} of updates and {pc(d[3], T)} of new examples"]
+    bl = []
+    for ld, name in LEADS:
+        rs = [r for r in upd if _lead(r) == ld]
+        if rs:
+            u = [r for r in rs if _used(r, "UPD04")]
+            bl.append(f"{N(len(u))} of {N(len(rs))} updates on {name} examples ({pc(len(u), len(rs))})")
+    p2.append("At least one official use was reported in " + join(bl))
+    yn, zn, yu, zu = cnt(new, "PRO14B_use", "Y"), cnt(new, "PRO14B_use", "Z"), cnt(upd, "UPD04", "Y"), cnt(upd, "UPD04", "Z")
+    n_ex = len({r.get("proj_code", "") for r in upd})
+    p3 = para(f"No official use was reported for {N(yn)} new examples and {N(yu)} updates, and respondents did not know how the results were used for {N(zn)} new examples and {N(zu)} updates",
+              f"The {N(U)} updates cover {N(n_ex)} distinct examples, as more than one respondent can update the same example",
+              "Several uses can be selected")
+    return key, [p1, para(*p2), p3]
+
+
+STATUS = [("1", "in design or planning"), ("2", "in implementation"), ("3", "completed"), ("4", "ongoing or recurring"), ("6", "other"), ("8", "don't know")]
+
+
+def t_2_13(t):
+    L = G["L"]
+    upd = _updates()
+    if not upd:
+        raise LookupError("no updates")
+    U = len(upd)
+    ys = sorted({int(r["ref_year"]) for r in upd if r.get("ref_year", "").isdigit()})
+    v = lambda r, c: str(r.get(c, "")).strip()
+    prog = [r for r in upd if v(r, "UPD01A") == "1"]
+    st = {k: sum(1 for r in prog if v(r, "UPD02") == k) for k, _ in STATUS}
+    key = (f"Of the {N(U)} updates given in {L} on examples first reported from {ys[0]} to {ys[-1]}, {N(len(prog))} ({pc(len(prog), U)}) reported progress since the last report. "
+           f"Among these, {N(st['3'])} reported the example as completed, {N(st['4'])} as ongoing or recurring and {N(st['2'])} as in implementation.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    s1 = []
+    by = []
+    for i, y in enumerate(ys):
+        rs = [r for r in upd if v(r, "ref_year") == str(y)]
+        p = [r for r in rs if v(r, "UPD01A") == "1"]
+        by.append(f"{N(len(p))} of {N(len(rs))} updates on examples first reported in {y}" if i == 0 else f"{N(len(p))} of {N(len(rs))} on those from {y}")
+    s1.append(f"By round, progress was reported in {join(by)}")
+    for ld, name in LEADS[:2]:
+        rs = [r for r in upd if _lead(r) == ld]
+        if rs:
+            p = [r for r in rs if v(r, "UPD01A") == "1"]
+            c = sum(1 for r in p if v(r, "UPD02") == "3")
+            s1.append(f"For {name} examples, {N(len(p))} of {N(len(rs))} updates ({pc(len(p), len(rs))}) reported progress, and {N(c)} of these reported the example as completed")
+    no = sum(1 for r in upd if v(r, "UPD01A") == "2")
+    dk = U - len(prog) - no
+    asked = [r for r in upd if v(r, "UPD03") != ""]
+    chg_ = sum(1 for r in asked if v(r, "UPD03") == "1")
+    later = sorted({v(r, "UPD03A") for r in asked if v(r, "UPD03") == "1" and v(r, "UPD03A")})
+    s2 = [f"No progress was reported in {N(no)} updates, and in {N(dk)} the respondent did not know or did not answer",
+          f"Of the {N(len(asked))} updates on examples not yet completed, {N(chg_)} ({pc(chg_, len(asked))}) reported a change of end year"
+          + (f", most often to {max(later, key=lambda y: sum(1 for r in asked if v(r, 'UPD03A') == y))}" if later else ""),
+          f"The updates cover {N(len({v(r, 'proj_code') for r in upd}))} distinct examples, as more than one respondent can update the same example"]
+    return key, [para(*s1), para(*s2)]
+
+
+def t_2_14_a(t):
+    L = G["L"]
+    rs = G.get("rows", [])
+    if not rs or not any(str(r.get("PRO17", "")).strip() for r in rs):
+        raise LookupError("no PRO17 answers")
+    T = len(rs)
+    wp = [r for r in rs if _is1(r, "PRO17")]
+    named_ = int(sum(_num(r, "PRO18_n") or 0 for r in rs))
+    ans = [r for r in rs if str(r.get("PRO18_any_tech", "")).strip() not in ("", "NA") or str(r.get("PRO18_any_fin", "")).strip() not in ("", "NA")]
+    tech = sum(1 for r in ans if _is1(r, "PRO18_any_tech"))
+    finn = sum(1 for r in ans if _is1(r, "PRO18_any_fin"))
+    nt = int(sum(_num(r, "PRO18_n_tech") or 0 for r in rs))
+    nf = int(sum(_num(r, "PRO18_n_fin") or 0 for r in rs))
+    key = (f"Partners were involved in {of(len(wp), T, 'examples')} reported in {L}, which named {N(named_)} partners in all. "
+           f"Of the {N(len(ans))} examples that described the support received, {of(tech, len(ans))} had technical support and {of(finn, len(ans))} had financial support from at least one partner.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    s1 = []
+    parts = []
+    for ld, name in LEADS:
+        g = [r for r in rs if _lead(r) == ld]
+        if g:
+            parts.append(f"{of(sum(1 for r in g if _is1(r, 'PRO17')), len(g), name + ' examples')}")
+    s1.append("Partnerships were reported in " + join(parts))
+    us = [r for r in rs if _is1(r, "PRO09")]
+    nu = [r for r in rs if not _is1(r, "PRO09")]
+    s1.append(f"Examples using the Recommendations reported partners more often ({pc(sum(1 for r in us if _is1(r, 'PRO17')), len(us))}) than other examples ({pc(sum(1 for r in nu if _is1(r, 'PRO17')), len(nu))})"
+              if sum(1 for r in us if _is1(r, 'PRO17')) / len(us) > sum(1 for r in nu if _is1(r, 'PRO17')) / len(nu)
+              else f"Examples using the Recommendations reported partners in {pc(sum(1 for r in us if _is1(r, 'PRO17')), len(us))} of cases, compared with {pc(sum(1 for r in nu if _is1(r, 'PRO17')), len(nu))} for other examples")
+    avg = named_ / len(wp)
+    s2 = [f"Examples with partners named {avg:.1f} partners on average",
+          f"Technical support was by far the most common type: {N(nt)} partner mentions included technical support and {N(nf)} included financial support",
+          f"A partner can give both types of support, so an example can be counted under both",
+          f"The remaining {N(len(wp) - len(ans))} examples with partners did not describe the type of support"]
+    return key, [para(*s1), para(*s2)]
+
+
+def _org(s):
+    k = s.lower().strip()
+    if k in TX:
+        return TX[k]
+    if re.search(r"\([A-Z]+\)$", s) and re.match(r"(United|European|International|World|Joint|Economic|Deutsche)", s):
+        return "the " + s
+    return s
+
+
+def t_2_14_b(t):
+    L = G["L"]
+    rs = [r for r in rows(t) if not re.match(r"(other partners|examples with)", lab(r).lower())]
+    base = find(t, ["examples with financial support"])
+    cur = [(lab(r), V(t, r, "Total")) for r in rs]
+    if len(cur) < 3:
+        raise LookupError("fewer than three partners")
+    gs = groups_of([(_org(a), b) for a, b in cur])
+    head = gs[0]
+    verb = "was the partner" if len(head[0]) == 1 else "were the partners"
+    key = (f"{cap(join(head[0]))} {verb} most often named as providing financial support to examples in {L} "
+           f"({N(head[1])} examples{' each' if len(head[0]) > 1 else ''}), followed by {gphr(gs[1])}" + (f", and by {gphr(gs[2])}." if len(gs) > 2 else "."))
+    cl = next(c for c in t.cols if "country" in c.lower())
+    il = next(c for c in t.cols if "institution" in c.lower())
+    top = rs[0]
+    s = [f"Of the {N(V(t, base, 'Total'))} examples with financial support from at least one partner, {N(V(t, base, cl))} were country-led and {N(V(t, base, il))} institution-led",
+         f"Support from {_org(lab(top))} went mostly to country-led examples ({N(V(t, top, cl))} of {N(V(t, top, 'Total'))})"
+         if V(t, top, cl) > V(t, top, il) else
+         f"Support from {_org(lab(top))} went mostly to institution-led examples ({N(V(t, top, il))} of {N(V(t, top, 'Total'))})",
+         "Partner names were harmonised across languages and acronyms"]
+    return key, [para(*s)]
+
+
+FIN = [("A", "national government budgets"), ("B", "organizations' own core budgets"), ("C", "international donors or organizations"),
+       ("D", "private, NGO or foundation funding"), ("E", "in-kind contributions"), ("X", "other sources")]
+
+
+def t_2_15(t):
+    L = G["L"]
+    rs = [r for r in G.get("rows", []) if any(str(r.get(f"PRO16A.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXZ")]
+    if not rs:
+        raise LookupError("no PRO16A answers")
+    T = len(rs)
+    cnt = lambda g, k: sum(1 for r in g if _is1(r, f"PRO16A.{k}"))
+    rk = sorted([(lab_, cnt(rs, k)) for k, lab_ in FIN], key=lambda x: -x[1])
+    key = (f"{cap(rk[0][0])} were the most frequently reported source of financing for examples in {L}, cited for {of(rk[0][1], T, 'examples')}, "
+           f"followed by {rk[1][0]} ({N(rk[1][1])}) and {rk[2][0]} ({N(rk[2][1])}).")
+    s1 = []
+    for ld, name in LEADS:
+        g = [r for r in rs if _lead(r) == ld]
+        if not g:
+            continue
+        r2 = sorted([(lab_, cnt(g, k)) for k, lab_ in FIN], key=lambda x: -x[1])
+        s1.append(f"For {name} examples, the most common source was {r2[0][0]}, cited for {of(r2[0][1], len(g))}, followed by {r2[1][0]} ({N(r2[1][1])})")
+    multi = sum(1 for r in rs if sum(1 for k, _ in FIN if _is1(r, f"PRO16A.{k}")) > 1)
+    us = [r for r in rs if _is1(r, "PRO09")]
+    donors = sum(1 for r in G.get("rows", []) if str(r.get("PRO18B", "")).strip() not in ("", "NA"))
+    s2 = [f"{of(multi, T, 'examples')} reported more than one source, so the sources add up to more than the number of examples",
+          f"Among examples using the Recommendations, {of(cnt(us, 'C'), len(us))} were financed by international donors or organizations",
+          f"Respondents did not know the source of financing for {N(cnt(rs, 'Z'))} examples, and {N(donors)} examples answered the open question on the donors or funding institutions involved"]
+    return key, [para(*s1), para(*s2)]
+
+
 TEXT = {k[2:].replace("_", "."): v for k, v in list(globals().items()) if k.startswith("t_") and callable(v)}
-SHORT = {"2.9", "3.1", "4.1", "5.1", "5.2"}
+SHORT = {"2.9", "2.14.b", "3.1", "4.1", "5.1", "5.2"}
 
 
 # ============================================================================
@@ -1077,7 +1306,7 @@ SHORT = {"2.9", "3.1", "4.1", "5.1", "5.2"}
 REF25 = {"1.1": "Figure 2, pg. 25", "1.2": "Figure 3, pg. 26", "1.3": "pg. 25", "1.4.a": "Figure 5, pg. 28",
          "1.6": "Figure 4, pg. 26", "2.1": "pg. 30", "2.3": "pg. 30", "2.5": "pg. 28", "2.6": "Figure 6, pg. 29",
          "2.8": "pg. 29", "2.9": "pg. 29", "6.1": "Figure 7, pg. 31"}
-NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c"}
+NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c", "2.12", "2.13", "2.14.a", "2.14.b", "2.15"}
 SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", "3": "Methodological Developments",
              "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
 CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1"}
@@ -1916,7 +2145,7 @@ def main():
     idx = json.load(open(os.path.join(tdir, "index.json"), encoding="utf-8"))
     roster = [r for r in csv.DictReader(open(csvp, encoding="utf-8-sig")) if r.get("g_exclude", "0") != "1"]
     yrs = sorted({int(r["year"]) for r in roster if r.get("year", "").isdigit()})
-    G.update(L=yrs[-1], F=yrs[0])
+    G.update(L=yrs[-1], F=yrs[0], csv=csvp)
     L = G["L"]
     rl = [r for r in roster if r["year"] == str(L)]
     G["rows"] = rl   # current-year examples, for tables built straight from the data (2.11)
