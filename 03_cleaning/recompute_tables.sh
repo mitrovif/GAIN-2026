@@ -19,7 +19,7 @@ cd "$WORK/scripts" && RSTUDIO_PANDOC=/Applications/RStudio.app/Contents/Resource
   Rscript -e 'source("AR.0.1 Intro_20260511TU.R")' > "$WORK/tables.log" 2>&1
 rm -f "$DESK/tables/"ar.*.html; cp "$Y/08 Output/13 Export Tables/"ar.*.html "$DESK/tables/"
 N=$(python3 -c "import csv;print(sum(1 for r in csv.DictReader(open('$B/06 Data Cleaning/01 Input/GAIN_2026_review_decisions.csv')) if r['source']=='Filip'))")
-python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_tables_index.py" "$DESK/tables" "$WORK/clean.log" "your Data review decisions ($N decided by you; the rest follow Claude's verdicts)"
+python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_tables_index.py" "$DESK/tables" "$WORK/clean.log" "your Data review decisions ($N decided by you; every example you have not moved to Exclude stays in)"
 python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_all_tables.py" "$DESK/tables"
 # variable frequencies for the desk's Frequencies tab (counts only; personal fields withheld)
 mkdir -p "$DESK/freq" && python3 -I "$B/06 Data Cleaning/11 Script/build_freq.py" "$Y/10 Data/01 Analysis Ready Files" "$DESK/freq" > "$WORK/freq.log" 2>&1 || echo "frequencies failed (see $WORK/freq.log)"
