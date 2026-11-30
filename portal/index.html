@@ -772,9 +772,10 @@ details.backup[open] { display: grid; gap: 6px; }
     h += '<div class="tsrc">From the feed behind egrisstats.github.io/GAIN-story/dashboard, latest submission ' + esc(fmt(K.feed_latest)) + '. Loaded into the desk ' + esc(ago2(K.built_at)) + '; each Outlook sync refreshes it.</div>';
     return h;
   }
-  var RK = [['threshold', 'Below GAIN threshold'], ['dup_submission', 'Duplicate forms'], ['dup_example', 'Duplicate examples 2026'], ['repeat', 'Repeats of earlier rounds'], ['dup_all', 'Duplicates 2021–2026'], ['', 'All']];
+  var RK = [['threshold', 'Below GAIN threshold'], ['dup_example', 'Duplicate examples 2026'], ['repeat', 'Repeats of earlier rounds'], ['dup_all', 'Duplicate examples 2021–2026'], ['', 'All']];   // forms are not deduplicated (Filip, 30 Nov)
   var RTR = { T1: 'Service delivery', T2: 'Own operational data', T3: 'Not displacement', T4: 'Policy or planning', T5: 'Research or event', T6: 'No 2026 work', T7: 'Too little information' };
-  function rvAll() { var a = []; for (var k = 1; k <= (S.rv.n || 3); k++) a = a.concat(S.rv.items['items_' + k] || []); for (var j = 1; j <= (S.rv.dn || 0); j++) a = a.concat(S.rv.items['dupall_' + j] || []); return a; }
+  function rvAll() { return rvAll0().filter(function (it) { return it.kind !== 'dup_submission'; }); }
+  function rvAll0() { var a = []; for (var k = 1; k <= (S.rv.n || 3); k++) a = a.concat(S.rv.items['items_' + k] || []); for (var j = 1; j <= (S.rv.dn || 0); j++) a = a.concat(S.rv.items['dupall_' + j] || []); return a; }
   function rvDec(it) { var d = S.rv.dec[it.id]; return d && d.decision || ''; }
   function rvCall(p) { return p === 'Exclude' ? ['Exclude', 'var(--reply)', 'var(--reply-bg)'] : p === 'Keep' ? ['Keep', 'var(--done)', 'var(--done-bg)'] : ['Check', 'var(--todo)', 'var(--todo-bg)']; }
   var RVF = [['title_en', 'Title (English)'], ['org', 'Organisation'], ['otype', 'Type of organisation'], ['country', 'Country'], ['lead', 'Lead'], ['level', 'Level'], ['start', 'Start'], ['end', 'End'], ['phase', 'Phase'],
@@ -1220,7 +1221,7 @@ details.backup[open] { display: grid; gap: 6px; }
     if (!R.loaded) { el.innerHTML = '<div class="empty"><b>Loading the data review…</b></div>'; return; }
     var all = rvAll(), inK = all.filter(function (it) { return !R.kind || it.kind === R.kind; });
     var dn = all.filter(function (it) { return rvDec(it); }).length;
-    var h = '<details class="how"><summary>How this board works</summary><ol><li>Every card is one item from Claude’s review of the GAIN 2026 Kobo export: an example that may be below the GAIN threshold, a duplicate, a repeat of an earlier round, or a duplicate questionnaire.</li>' +
+    var h = '<details class="how"><summary>How this board works</summary><ol><li>Every card is one <b>example</b> from Claude’s review: an example that may be below the GAIN threshold, a duplicate example (within 2026 or across 2021–2026), or a repeat of an example reported in an earlier round. Duplicates are about examples only, so nothing is counted twice; respondent forms are never removed, so respondent results (such as the visibility of EGRISS publications) keep every respondent.</li>' +
       '<li>Each card shows <b>Claude’s verdict</b> (include, lean include, lean exclude, exclude) and why. Titles in other languages are shown in English, with the original below.</li>' +
       '<li><b>Drag</b> a card to <b>Include in GAIN</b> or <b>Exclude</b>, or use the ← → buttons. Drag it back to <b>To decide</b> to undo. Every move is saved at once.</li>' +
       '<li>Click a title to open the full details: the example, earlier GAIN examples of the same kind, or the side-by-side comparison.</li>' +

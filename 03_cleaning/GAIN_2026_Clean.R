@@ -358,7 +358,9 @@ grp <- grp %>% mutate(
 # request 30 Nov: merge of duplicate forms (decision "merge" on the review board): fill the kept form's empty fields from the other form,
 # move the other form's examples to the kept form, then drop the other form, so nothing is lost
 fill_from <- function(keep_row, drop_row) { for (v in names(keep_row)) if (v %in% names(drop_row) && is.na(keep_row[[v]][1]) && !is.na(drop_row[[v]][1])) keep_row[[v]] <- drop_row[[v]]; keep_row }
-fm <- if ("keep_index" %in% names(dec)) dec %>% filter(final == "merge", kind == "dup_submission", keep_index != "", drop_index != "") else dec[0, ]
+# Filip, 30 Nov: duplicates are about EXAMPLES only. Respondent forms are never deduplicated or merged (that would change respondent-level
+# results such as the visibility of EGRISS publications), so decisions on "dup_submission" cards are ignored here.
+fm <- dec[0, ]
 for (j in seq_len(nrow(fm))) {
   k <- as.numeric(fm$keep_index[j]); dr <- as.numeric(fm$drop_index[j]); ik <- which(main$index == k); id <- which(main$index == dr)
   if (!length(ik) || !length(id)) { message("Form merge skipped (not found): ", k, " <- ", dr); next }
@@ -366,7 +368,7 @@ for (j in seq_len(nrow(fm))) {
   moved <- grp$parent_index == dr; grp$parent_index[moved] <- k; grp$pindex1[moved] <- k; grp$pindex2[moved] <- as.numeric(sprintf("%d%04d", survey_year, k))
   main <- main[-id, ]; message("Form merge: kept form ", k, ", filled from form ", dr, "; ", sum(moved), " example(s) moved")
 }
-drop_forms <- dec %>% filter(kind == "dup_submission", final == "exclude") %>% pull(index) %>% as.numeric()
+drop_forms <- numeric(0)   # no form is dropped as a duplicate (see above); examples are deduplicated through dup_example / dup_all / repeat
 consent_no <- main$index[main$INT02 %in% "No"]
 grp <- grp %>% mutate(g_dup = ifelse(parent_index %in% drop_forms, 1, g_dup),
                       g_exclude = as.numeric(g_dup == 1 | g_repeat == 1 | g_threshold == 1 | parent_index %in% consent_no))
