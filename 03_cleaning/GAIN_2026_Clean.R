@@ -47,7 +47,11 @@ rec_map <- c("None of these were used in this example" = "NONE OF THESE WERE USE
              "Aucune de ces recommandations n'a \u00e9t\u00e9 utilis\u00e9e dans cet exemple" = "NONE OF THESE WERE USED IN THIS EXAMPLE",
              "\u041d\u0438 \u043e\u0434\u043d\u0430 \u0438\u0437 \u043d\u0438\u0445 \u043d\u0435 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043b\u0430\u0441\u044c \u0432 \u044d\u0442\u043e\u043c \u043f\u0440\u0438\u043c\u0435\u0440\u0435" = "NONE OF THESE WERE USED IN THIS EXAMPLE",
              "\u0627\u0644\u062a\u0648\u0635\u064a\u0627\u062a \u0627\u0644\u062f\u0648\u0644\u064a\u0629 \u0628\u0634\u0623\u0646 \u0625\u062d\u0635\u0627\u0621\u0627\u062a \u0627\u0644\u0644\u0627\u062c\u0626\u064a\u0646" = "IRRS",
-             "Don't know" = "DON'T KNOW", "NO SABE" = "DON'T KNOW", "No sabe" = "DON'T KNOW", "NE SAIT PAS" = "DON'T KNOW", "Ne sait pas" = "DON'T KNOW")
+             "Don't know" = "DON'T KNOW", "NO SABE" = "DON'T KNOW", "No sabe" = "DON'T KNOW", "NE SAIT PAS" = "DON'T KNOW", "Ne sait pas" = "DON'T KNOW",
+             # fix request 30 Nov: every "don't know" in one code whatever the language; Arabic IRIS label
+             "Je ne sais pas" = "DON'T KNOW", "JE NE SAIS PAS" = "DON'T KNOW", "No lo s\u00e9" = "DON'T KNOW", "NO LO S\u00c9" = "DON'T KNOW", "No s\u00e9" = "DON'T KNOW",
+             "\u041d\u0435 \u0437\u043d\u0430\u044e" = "DON'T KNOW", "\u041d\u0415 \u0417\u041d\u0410\u042e" = "DON'T KNOW", "\u0644\u0627 \u0623\u0639\u0631\u0641" = "DON'T KNOW",
+             "\u0625\u064a\u0631\u0633" = "IRIS")
 rec26 <- function(x) { x <- str_squish(x); for (k in names(rec_map)) x <- str_replace_all(x, fixed(k), rec_map[[k]]); x }
 dummy <- function(d, stem, opt) num(pick(d, paste0(stem, ".*/", opt, "$")))
 
@@ -195,6 +199,16 @@ grp <- tibble(
   PRO14 = yn(pick(G, "^are results \\(complete or partial\\) of the x publicly available")),
   PRO14A = pick(G, "^please share a link to the result of the x"),
   PRO14B_lab = pick(G, "have the results of the x been used, or are they planned to be used, for any of the following\\?$"),
+  # fix request 30 Nov: in 2026 this is a multi-select of the uses (2025 asked yes/no plus an open PRO14C); kept as new 2026 variables for separate analysis
+  PRO14B_use   = str_to_upper(str_squish(pick(G, "have the results of the x been used, or are they planned to be used, for any of the following\\?$"))),
+  PRO14B_use.A = dummy(G, "for any of the following\\?", "national or sub-national strategy, plan or policy"),
+  PRO14B_use.B = dummy(G, "for any of the following\\?", "law or regulation"),
+  PRO14B_use.C = dummy(G, "for any of the following\\?", "decisions on budget or funding"),
+  PRO14B_use.D = dummy(G, "for any of the following\\?", "reporting to international bodies.*"),
+  PRO14B_use.E = dummy(G, "for any of the following\\?", "humanitarian or development response plan or programme"),
+  PRO14B_use.X = dummy(G, "for any of the following\\?", "other official purpose"),
+  PRO14B_use.Y = dummy(G, "for any of the following\\?", "not used for any official purpose.*"),
+  PRO14B_use.Z = num(pick(G, "for any of the following\\?/don't know$", nth = 2)),   # the 1st "don't know" column belongs to an earlier yes/no version of the question
   PRO14C = pick(G, "^please provide a short description of how the results of this example are being used"),
   PRO15 = yn(pick(G, "^is the questionnaire for the x available")),
   PRO16 = pick(G, "^please share a link to the questionnaire used for the x"),
@@ -278,15 +292,16 @@ if ("inst_code_errata" %in% excel_sheets(clean_wb)) {
 # country names and regions (2025 steps 36-37)
 rename_cty <- c("United Kingdom of Great Britain and Northern Ireland" = "United Kingdom", "Côte d’Ivoire" = "Côte d'Ivoire", "Palestinian Territories" = "State of Palestine",
                 "Turkey" = "Turkiye", "Türkiye" = "Turkiye", "Rep. of Chad" = "Chad", "Moldova" = "Republic of Moldova", "Congo - Kinshasa" = "Democratic Republic of the Congo",
-                "Congo - Brazzaville" = "Republic of the Congo", "Netherlands" = "Netherlands (Kingdom of the)", "Cape Verde" = "Cabo Verde")
+                "Congo - Brazzaville" = "Republic of the Congo", "Netherlands" = "Netherlands (Kingdom of the)", "Cape Verde" = "Cabo Verde",
+                "Kosovo*" = "Kosovo")   # fix request 30 Nov: one spelling; the UN footnote for Kosovo belongs in table notes, not in the key
 fix_cty <- function(x) ifelse(x %in% names(rename_cty), unname(rename_cty[x]), x)
 grp$mcountry <- fix_cty(grp$mcountry); main$mcountry <- fix_cty(main$mcountry); grp$PRO03C <- fix_cty(grp$PRO03C)
 regions <- read_excel(clean_wb, sheet = "country_name") %>% distinct(mcountry, .keep_all = TRUE)
 # countries new in 2026 (not in the 2025 country_name sheet); add them to that sheet next year
 regions <- bind_rows(regions, tibble(
-  mcountry      = c("Solomon Islands", "Dominican Republic", "Cabo Verde", "United Republic of Tanzania", "Monaco"),
-  egriss_region = c("Oceania", "North America", "Africa", "Africa", "Europe"),
-  unhcr_region  = c("Asia and the Pacific", "Americas", "West and Central Africa", "Eastern and Southern Africa", "Europe"))) %>%
+  mcountry      = c("Solomon Islands", "Dominican Republic", "Cabo Verde", "United Republic of Tanzania", "Monaco", "Kosovo"),
+  egriss_region = c("Oceania", "North America", "Africa", "Africa", "Europe", "Europe"),
+  unhcr_region  = c("Asia and the Pacific", "Americas", "West and Central Africa", "Eastern and Southern Africa", "Europe", "Europe"))) %>%
   mutate(egriss_region = str_replace_all(egriss_region, "\u00a0", " ")) %>% distinct(mcountry, .keep_all = TRUE)
 grp <- grp %>% left_join(regions %>% select(any_of(c("mcountry", "egriss_region", "unhcr_region"))), by = "mcountry") %>%
   mutate(egriss_region = ifelse(is.na(egriss_region), "Other", egriss_region))
@@ -330,8 +345,38 @@ if (nrow(hist_drop)) {
 group_all <- align(grp_keep, hist_g %>% filter(year != survey_year)) %>%
   mutate(across(any_of(c("egriss_region", "unhcr_region", "region")), ~ str_replace_all(.x, "\u00a0", " ")))   # history used non-breaking spaces ("North\u00a0America")
 main_all  <- align(main_keep %>% select(-ends_with("_lab")), hist_m %>% filter(year != survey_year))
-hist_fix <- function(d) { for (v in intersect(c("mcountry", "PRO03C", "LOC03"), names(d))) d[[v]] <- fix_cty(d[[v]]); if ("recommendations" %in% names(d)) d$recommendations[d$recommendations %in% "undefined"] <- NA; d }   # one spelling per country across 2021-2026
-group_all <- hist_fix(group_all); main_all <- hist_fix(main_all)
+hist_fix <- function(d) { for (v in intersect(c("mcountry", "PRO03C", "LOC03"), names(d))) d[[v]] <- fix_cty(d[[v]]); if ("recommendations" %in% names(d)) d$recommendations[d$recommendations %in% "undefined"] <- NA; d }
+# fix requests 30 Nov (Filip), applied to every year:
+fix_text <- function(x) {   # repair encoding damage: "<U+00E9>" escapes and UTF-8 read as Latin-1 ("Ã©")
+  x <- str_replace_all(x, "<U\\+([0-9A-Fa-f]{4})>", function(m) vapply(m, function(z) intToUtf8(strtoi(str_sub(z, 4, 7), 16L)), ""))
+  cp1252 <- c("\u00e2\u20ac\u0153" = "\u201c", "\u00e2\u20ac\u009d" = "\u201d", "\u00e2\u20ac\u2122" = "\u2019", "\u00e2\u20ac\u02dc" = "\u2018",
+              "\u00e2\u20ac\u201d" = "\u2014", "\u00e2\u20ac\u201c" = "\u2013", "\u00e2\u20ac\u00a2" = "\u2022", "\u00e2\u20ac\u2019" = "\u2012",
+              "\u00e2\u20ac\u00a6" = "\u2026", "\u00e2\u20ac\u017d" = "", "\u00c2\u00a0" = " ", "\u00c2 " = " ")   # UTF-8 read as Windows-1252
+  for (k in names(cp1252)) x <- str_replace_all(x, fixed(k), cp1252[[k]])
+  bad <- !is.na(x) & str_detect(x, "\u00c3|\u00c2|\u00e2\u20ac")
+  if (any(bad)) { y <- iconv(x[bad], "UTF-8", "latin1"); Encoding(y) <- "UTF-8"; ok <- !is.na(y) & validUTF8(y); x[bad][ok] <- y[ok] }
+  str_replace_all(x, "\u00a0", " ")
+}
+req_fix <- function(d) {
+  for (v in names(d)) if (is.character(d[[v]])) d[[v]] <- fix_text(d[[v]])
+  for (v in intersect(c("recommendations", "PRO10", "_recommendation"), names(d))) d[[v]] <- rec26(d[[v]])   # "don't know" in one code, whatever the language
+  if (all(c("PRO08_label", "PRO08") %in% names(d))) {   # main source label: the coded English source where the label was a translation (INVESTIGATION, Scanning, OTHERS)
+    ok <- c("SURVEY", "ADMINISTRATIVE DATA", "CENSUS", "DATA INTEGRATION", "NON-TRADITIONAL", "STRATEGY", "GUIDANCE/TOOLKIT", "WORKSHOP/TRAINING", "OTHER")
+    d$PRO08_label <- ifelse(!is.na(d$PRO08_label) & !d$PRO08_label %in% ok & d$PRO08 %in% ok, d$PRO08, d$PRO08_label)
+    d$PRO08_label[d$PRO08_label %in% "OTHERS"] <- "OTHER"
+  }
+  if ("PRO13" %in% names(d)) d$PRO13[str_to_upper(str_squish(d$PRO13)) %in% c("NA", "N/A", "NA.", "--", "-", "NO", "NONE", "N.A.")] <- NA   # placeholders are not descriptions
+  if (all(c("project", "PRO03") %in% names(d))) d$project <- coalesce(d$project, d$PRO03)   # project = the example's title (as 2021-2023), filled the same way for later years
+  d
+}   # one spelling per country across 2021-2026
+group_all <- req_fix(hist_fix(group_all)); main_all <- req_fix(hist_fix(main_all))
+# 2026 descriptions in English and all five survey languages (translations prepared outside R; English is the default reading)
+tr_f <- file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_PRO13_translations.csv")
+if (file.exists(tr_f)) {
+  tr <- readr::read_csv(tr_f, show_col_types = FALSE, col_types = readr::cols(.default = "c")) %>% mutate(pindex2 = as.numeric(pindex2), index = as.numeric(index))
+  group_all <- group_all %>% left_join(tr %>% select(pindex2, index, any_of(c("PRO13_lang", "PRO13_en", "PRO13_fr", "PRO13_es", "PRO13_ru", "PRO13_ar"))), by = c("pindex2", "index"))
+  message("PRO13 translations joined for ", sum(!is.na(group_all$PRO13_en)), " examples")
+}
 write.xlsx(group_all, file.path(out_dir, "analysis_ready_group_roster.xlsx"), overwrite = TRUE)
 write.xlsx(main_all,  file.path(out_dir, "analysis_ready_main_roster.xlsx"),  overwrite = TRUE)
 readr::write_excel_csv(group_all, file.path(out_dir, "analysis_ready_group_roster.csv"), na = "")   # UTF-8 with BOM: accents, Arabic, Cyrillic open cleanly in Excel
@@ -423,7 +468,7 @@ rr <- rr %>% mutate(year = survey_year) %>%
                            gPRO04 = PRO04, gPRO05 = PRO05), by = "_parent_index") %>%   # 2026 align: parent example's start/end (2025 step 42)
   filter(coalesce(g_exclude, 0) == 0) %>% select(-g_exclude, -ex_parent) %>%
   mutate(region = egriss_region)   # 2026 align: 2025 region = parent example's egriss_region
-rep_all <- align(rr, hr %>% filter(year != survey_year)) %>%
+rep_all <- req_fix(align(rr, hr %>% filter(year != survey_year))) %>%
   mutate(across(any_of(c("egriss_region", "region")), ~ str_replace_all(.x, "\u00a0", " ")))   # 2026 align: one spelling of regions, as in the group roster
 write.xlsx(rep_all, file.path(out_dir, "analysis_ready_repeat_PRO11_PRO12.xlsx"), overwrite = TRUE)
 

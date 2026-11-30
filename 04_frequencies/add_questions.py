@@ -108,6 +108,13 @@ def option(qb, L):
     return {'code': qb, 'text': form[qb]['text'], 'option': f'{L}: {lab}' if lab else f'option {L}', 'source': '2026 Kobo form'}
 
 def lookup(v):
+    m = re.fullmatch(r'PRO14B_use\.([A-Z])', v)
+    if m and 'PRO14B' in form and form['PRO14B']['list']: q = option('PRO14B', m.group(1)); q['source'] += ' (2026 multi-select; new variable)'; return q
+    if v == 'PRO14B_use' and 'PRO14B' in form: return {'code': 'PRO14B', 'text': form['PRO14B']['text'], 'option': 'all uses ticked (2026 multi-select)', 'source': '2026 Kobo form'}
+    m = re.fullmatch(r'PRO13_(lang|en|fr|es|ru|ar)', v)
+    if m and 'PRO13' in form:
+        lab = {'lang': 'language of the original answer', 'en': 'English (default reading)', 'fr': 'French translation', 'es': 'Spanish translation', 'ru': 'Russian translation', 'ar': 'Arabic translation'}[m.group(1)]
+        return {'code': 'PRO13', 'text': form['PRO13']['text'], 'option': lab, 'source': '2026 Kobo form; translations prepared in cleaning'}
     if v.lstrip().startswith('<span') and '${' in v: return {'code': '', 'text': 'Section note in the form (not a question)', 'option': '', 'source': 'Kobo'}
     if v in DERIVED_MORE: return {'code': v if re.match(r'^[A-Z]{3}[0-9]{2}', v) else '', 'text': DERIVED_MORE[v], 'option': '', 'source': 'derived or Kobo field'}
     m = re.match(r'^([A-Z]{3}[0-9]{2}[A-Z]?(?:_other)?)\.\s*(.+?)(?:/([^/?]+(?:/[^/?]+)?))?$', v, re.S)   # 2025-layout columns named with the question text itself

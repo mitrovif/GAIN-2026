@@ -38,7 +38,7 @@ center_table <- function(ft) {
 
 table_names <- c(
   "ar.1.1", "ar.1.2", "ar.1.3", "ar.1.4.a", "ar.1.4.b", "ar.1.5", "ar.1.6", "ar.1.7.a", "ar.1.7.b", "ar.1.7.c",
-  "ar.2.1", "ar.2.2", "ar.2.3", "ar.2.4", "ar.2.5", "ar.2.6", "ar.2.7", "ar.2.8", "ar.2.9", "ar.2.10",
+  "ar.2.1", "ar.2.2", "ar.2.3", "ar.2.4", "ar.2.5", "ar.2.6", "ar.2.7", "ar.2.8", "ar.2.9", "ar.2.10", "ar.2.11",
   "ar.3.1", "ar.3.2",
   "ar.4.1", "ar.4.2",
   "ar.5.1", "ar.5.2",
@@ -157,6 +157,7 @@ list_items <- c(
   glue("    Table 2.8: Overview of country-led examples with implementation partnerships in {survey_year} (AR: {ar_refs['2.8']})"),
   glue("    Table 2.9: Mentions of partnership organizations in country-led examples in {survey_year} (AR: {ar_refs['2.9']})"),
   glue("    Table 2.10: Expected length of time for implementation of examples reported in {survey_year} (Not in AR)"),
+  glue("    Table 2.11: Uses of the results of IRRS, IRIS and IROSS implementation examples in {survey_year} (Not in AR)"),
   "",
   "Section 3: Methodological developments:",
   glue("    Table 3.1: Analysis of GAIN respondents by position and coverage of migration statistics in {survey_year} (Not in AR)"),
@@ -322,6 +323,11 @@ word_doc <- body_end_section_portrait(word_doc)
 word_doc <- add_table_header(word_doc, "2.10",
                              glue("Expected length of time for implementation of examples reported in {survey_year}"))
 word_doc <- body_add_flextable(word_doc, ar.2.10)
+word_doc <- body_add_break(word_doc)
+
+word_doc <- add_table_header(word_doc, "2.11",
+                             glue("Uses of the results of IRRS, IRIS and IROSS implementation examples in {survey_year}"))
+word_doc <- body_add_flextable(word_doc, ar.2.11)
 word_doc <- body_add_break(word_doc)
 
 # ==========================================================

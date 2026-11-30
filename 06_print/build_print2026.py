@@ -1035,6 +1035,38 @@ def t_6_2(t):
     return key, [p]
 
 
+USES = [("A", "a national or sub-national strategy, plan or policy"), ("B", "a law or regulation"), ("C", "decisions on budget or funding"),
+        ("D", "reporting to international bodies"), ("E", "a humanitarian or development response plan or programme"), ("X", "another official purpose")]
+
+
+def t_2_11(t):
+    L = G["L"]
+    rows = [r for r in G.get("rows", []) if any(str(r.get(f"PRO14B_use.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXYZ")]
+    if not rows:
+        raise LookupError("no PRO14B_use answers in the roster")
+    one = lambda r, k: str(r.get(f"PRO14B_use.{k}", "")).strip() in ("1", "1.0")
+    lead = lambda r: {"1": "country", "1.0": "country", "2": "institution", "2.0": "institution", "3": "cso", "3.0": "cso"}.get(str(r.get("g_conled", "")).strip(), "")
+    T = len(rows)
+    used = [r for r in rows if any(one(r, k) for k, _ in USES)]
+    cnt = lambda rs, k: sum(1 for r in rs if one(r, k))
+    rk = sorted([(lab, cnt(rows, k)) for k, lab in USES], key=lambda x: -x[1])
+    key = (f"Results of {of(len(used), T, 'examples')} reported in {L} were used, or are planned to be used, for at least one official purpose, "
+           f"most often for {rk[0][0]} ({N(rk[0][1])} examples), followed by {rk[1][0]} ({N(rk[1][1])}).")
+    p1 = para(f"Further uses were {join([f'{a} ({N(b)})' for a, b in rk[2:]])}",
+              f"An example can be used for several purposes, so the uses add up to more than the number of examples")
+    paras = [p1]
+    for ld, name in (("country", "country-led"), ("institution", "institution-led")):
+        rs = [r for r in rows if lead(r) == ld]
+        if not rs: continue
+        u = [r for r in rs if any(one(r, k) for k, _ in USES)]
+        rr = sorted([(lab, cnt(rs, k)) for k, lab in USES], key=lambda x: -x[1])
+        paras.append(para(f"Among {N(len(rs))} {name} examples, the results of {of(len(u), len(rs))} had at least one official use, led by {rr[0][0]} ({N(rr[0][1])}) and {rr[1][0]} ({N(rr[1][1])})"))
+    y, z = cnt(rows, "Y"), cnt(rows, "Z")
+    paras.append(para(f"Respondents reported no official use for {N(y)} examples and did not know how the results were used for {N(z)}",
+                      f"This question was asked in this form for the first time in {L}, so there is no comparison with earlier years"))
+    return key, paras
+
+
 TEXT = {k[2:].replace("_", "."): v for k, v in list(globals().items()) if k.startswith("t_") and callable(v)}
 SHORT = {"2.9", "3.1", "4.1", "5.1", "5.2"}
 
@@ -1887,6 +1919,7 @@ def main():
     G.update(L=yrs[-1], F=yrs[0])
     L = G["L"]
     rl = [r for r in roster if r["year"] == str(L)]
+    G["rows"] = rl   # current-year examples, for tables built straight from the data (2.11)
     n_cty = len({r["mcountry"] for r in rl if r["mcountry"].strip()})
 
     # --- tables -------------------------------------------------------------
