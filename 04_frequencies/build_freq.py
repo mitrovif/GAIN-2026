@@ -695,6 +695,7 @@ FILES = [("analysis_ready_group_roster.csv", "Examples 2021-2026 (one row per ex
          ("analysis_ready_main_roster.csv", "Respondents / questionnaires 2021-2026", YEARS, True),
          ("analysis_ready_group_roster2.xlsx", "Future examples reported in 2026 (planned for 2027)", ["2026"], False),
          ("analysis_ready_repeat_PRO11_PRO12.xlsx", "Components of the recommendations used, 2025-2026", ["2025", "2026"], True),
+         ("analysis_ready_updates_2026.xlsx", "Updates on examples reported in earlier rounds, 2026", ["2026"], False),
          ("audit_2026_examples.xlsx", "Audit: every 2026 example including excluded ones", ["2026"], False)]
 datasets, fobjs, files = {}, {}, []
 for fname, flabel, years, multi in FILES:

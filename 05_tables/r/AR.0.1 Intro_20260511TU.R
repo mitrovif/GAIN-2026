@@ -204,6 +204,8 @@ source(file.path(scripts_dir, "AR.2.10 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.11 Uses_2026_20261130.R"))   # new in 2026
 source(file.path(scripts_dir, "AR.2.12.a Uses_Updates_2026_20261130.R"))      # new in 2026
 source(file.path(scripts_dir, "AR.2.12.b Uses_All_2026_20261130.R"))          # new in 2026 (replaces the draft 2.12)
+source(file.path(scripts_dir, "AR.2.12.c Uses_Other_Themes_2026_20261130.R"))  # new in 2026: other official purposes, by theme
+source(file.path(scripts_dir, "AR.2.12.d Uses_Other_Answers_2026_20261130.R")) # new in 2026: listing of the answers (needs 2.12.c)
 source(file.path(scripts_dir, "AR.2.13 Updates_Status_2026_20261130.R"))       # new in 2026
 source(file.path(scripts_dir, "AR.2.14.a Partnerships_2026_20261130.R"))       # new in 2026
 source(file.path(scripts_dir, "AR.2.14.0 Partner_Map_2026_20261130.R"))       # new in 2026: shared partner names for 2.14.b and 2.14.c (no table)

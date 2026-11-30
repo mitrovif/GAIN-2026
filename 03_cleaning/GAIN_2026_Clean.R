@@ -51,7 +51,7 @@ rec_map <- c("None of these were used in this example" = "NONE OF THESE WERE USE
              # fix request 30 Nov: every "don't know" in one code whatever the language; Arabic IRIS label
              "Je ne sais pas" = "DON'T KNOW", "JE NE SAIS PAS" = "DON'T KNOW", "No lo s\u00e9" = "DON'T KNOW", "NO LO S\u00c9" = "DON'T KNOW", "No s\u00e9" = "DON'T KNOW",
              "\u041d\u0435 \u0437\u043d\u0430\u044e" = "DON'T KNOW", "\u041d\u0415 \u0417\u041d\u0410\u042e" = "DON'T KNOW", "\u0644\u0627 \u0623\u0639\u0631\u0641" = "DON'T KNOW",
-             "\u0625\u064a\u0631\u0633" = "IRIS")
+             "\u0625\u064a\u0631\u0633" = "IRIS", "DON\u2019T KNOW" = "DON'T KNOW", "Don\u2019t know" = "DON'T KNOW")   # one apostrophe for "don't know" in every year
 rec26 <- function(x) { x <- str_squish(x); for (k in names(rec_map)) x <- str_replace_all(x, fixed(k), rec_map[[k]]); x }
 dummy <- function(d, stem, opt) num(pick(d, paste0(stem, ".*/", opt, "$")))
 # option column with the most answers when Kobo exported two versions of the same option (an older form version left an empty copy)
@@ -212,7 +212,8 @@ grp <- tibble(
   PRO14B_use.E = dummy(G, "for any of the following\\?", "humanitarian or development response plan or programme"),
   PRO14B_use.X = dummy(G, "for any of the following\\?", "other official purpose"),
   PRO14B_use.Y = dummy(G, "for any of the following\\?", "not used for any official purpose.*"),
-  PRO14B_use.Z = num(pick(G, "for any of the following\\?/don't know$", nth = 2)),   # the 1st "don't know" column belongs to an earlier yes/no version of the question
+  PRO14B_use.Z = num(pick(G, "for any of the following\\?/don't know$", nth = 2)),
+  PRO14B_other = pick(G, "^please specify the other official purpose"),   # request 30 Nov: how the results were used (open text, other purpose)   # the 1st "don't know" column belongs to an earlier yes/no version of the question
   PRO14C = pick(G, "^please provide a short description of how the results of this example are being used"),
   PRO15 = yn(pick(G, "^is the questionnaire for the x available")),
   PRO16 = pick(G, "^please share a link to the questionnaire used for the x"),
@@ -230,6 +231,14 @@ grp <- tibble(
 )
 p20 <- c(A = "non-response bias", B = "sampling errors", C = "identification of popu", D = "data confidentiality", E = "resource constraints", F = "political issues",
          G = "safety concerns", H = "timeliness and data qu", I = "limited technical capa", J = "lack of accessible gui", K = "no suitable sampling f", X = "other", Z = "don't know")
+# ---- request 30 Nov: theme of each "other official purpose" answer (coded by hand in 01 Input; English given where the answer is not)
+use_code_f <- file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_other_official_use_coding.csv")
+use_code <- if (file.exists(use_code_f)) readr::read_csv(use_code_f, show_col_types = FALSE, col_types = readr::cols(.default = "c")) %>% mutate(index = as.numeric(index)) else NULL
+if (!is.null(use_code)) {
+  m <- use_code %>% filter(source == "new")
+  grp$PRO14B_other_cat <- m$use_category[match(grp$index, m$index)]
+  grp$PRO14B_other_en  <- coalesce(na_if(m$text_en_if_not_english_or_note[match(grp$index, m$index)], ""), grp$PRO14B_other)
+}
 # ---- request 30 Nov: financing and partner support (new 2026 questions), for the new financing and partnership tables
 fin_opts <- c(A = "national government budget", B = "organization's own core budget", C = "international donor or organization",
               D = "private, ngo or foundation funding", E = "in-kind contributions", X = "other", Z = "don't know")
@@ -384,16 +393,25 @@ fix_text <- function(x) {   # repair encoding damage: "<U+00E9>" escapes and UTF
   for (k in names(cp1252)) x <- str_replace_all(x, fixed(k), cp1252[[k]])
   bad <- !is.na(x) & str_detect(x, "\u00c3|\u00c2|\u00e2\u20ac")
   if (any(bad)) { y <- iconv(x[bad], "UTF-8", "latin1"); Encoding(y) <- "UTF-8"; ok <- !is.na(y) & validUTF8(y); x[bad][ok] <- y[ok] }
+  x <- str_replace_all(x, "[\u2019\u2018]", "'")   # request 30 Nov: no curly apostrophes anywhere
   str_replace_all(x, "\u00a0", " ")
 }
 req_fix <- function(d) {
+  # request 30 Nov (type check): Kobo date/time fields came through as Excel day numbers in 2026; earlier years store text, so write 2026 the same way
+  for (v in intersect(c("start", "end", "_submission_time", "submission__submission_time", "_submission__submission_time", "today"), names(d))) {
+    n <- suppressWarnings(as.numeric(as.character(d[[v]]))); isn <- !is.na(n) & n > 30000 & n < 80000
+    if (any(isn)) { x <- as.character(d[[v]]); x[isn] <- format(as.POSIXct(round(n[isn] * 86400), origin = "1899-12-30", tz = "UTC"), if (v == "today") "%Y-%m-%d" else "%Y-%m-%d %H:%M:%S"); d[[v]] <- x }
+  }
   for (v in names(d)) if (is.character(d[[v]])) d[[v]] <- fix_text(d[[v]])
-  for (v in intersect(c("recommendations", "PRO10", "_recommendation"), names(d))) d[[v]] <- rec26(d[[v]])   # "don't know" in one code, whatever the language
+  for (v in intersect(c("recommendations", "PRO10", "_recommendation", "ACT04", "ACT06"), names(d))) d[[v]] <- rec26(d[[v]])   # fix requests 30 Nov: one "don't know" whatever the language (ACT04/ACT06 added)   # "don't know" in one code, whatever the language
   if (all(c("PRO08_label", "PRO08") %in% names(d))) {   # main source label: the coded English source where the label was a translation (INVESTIGATION, Scanning, OTHERS)
     ok <- c("SURVEY", "ADMINISTRATIVE DATA", "CENSUS", "DATA INTEGRATION", "NON-TRADITIONAL", "STRATEGY", "GUIDANCE/TOOLKIT", "WORKSHOP/TRAINING", "OTHER")
     d$PRO08_label <- ifelse(!is.na(d$PRO08_label) & !d$PRO08_label %in% ok & d$PRO08 %in% ok, d$PRO08, d$PRO08_label)
     d$PRO08_label[d$PRO08_label %in% "OTHERS"] <- "OTHER"
   }
+  # quality check 30 Nov: spellings that differ only because the 2021-2025 data had typos or underscores (2026 follows the form)
+  for (v in intersect(c("PRO22"), names(d))) if (is.character(d[[v]])) d[[v]] <- str_replace_all(str_replace_all(d[[v]], "METHODOOLOGICAL", "METHODOLOGICAL"), "OPPORTUNITITES", "OPPORTUNITIES")
+  if ("LOC02" %in% names(d)) d$LOC02 <- str_replace_all(d$LOC02, "_", " ")
   if ("PRO13" %in% names(d)) d$PRO13[str_to_upper(str_squish(d$PRO13)) %in% c("NA", "N/A", "NA.", "--", "-", "NO", "NONE", "N.A.")] <- NA   # placeholders are not descriptions
   for (v in intersect(c("PRO02A", "PRO03"), names(d))) { plus <- !is.na(d[[v]]) & str_detect(d[[v]], "\\+") & !str_detect(str_trim(d[[v]]), " "); d[[v]][plus] <- str_replace_all(d[[v]][plus], "\\+", " ") }   # titles that came through URL-encoded ("General+Population+...")
   if (all(c("project", "PRO03") %in% names(d))) d$project <- coalesce(d$project, d$PRO03)   # project = the example's title (as 2021-2023), filled the same way for later years
@@ -488,6 +506,9 @@ upd <- tibble(`_index` = U[["_index"]], `_parent_index` = num(U[["_parent_index"
                            str_detect(UPD02_lab, "^Ongoing") ~ 4, UPD02_lab == "Other" ~ 6, UPD02_lab == "Don't know" ~ 8, TRUE ~ NA_real_),
          year = survey_year, ref_year = num(str_extract(proj_code, "20[0-9]{2}")))   # ref_year: round the example was first reported in (from its code)
 for (k in names(use_opts)) upd[[paste0("UPD04.", k)]] <- dummy_best(U, "for any of the following\\?", use_opts[[k]])
+if (!is.null(use_code)) { m <- use_code %>% filter(source == "update"); ui <- num(upd[["_index"]])
+  upd$UPD04_other_cat <- m$use_category[match(ui, m$index)]
+  upd$UPD04_other_en  <- coalesce(na_if(m$text_en_if_not_english_or_note[match(ui, m$index)], ""), upd$UPD04_other) }
 upd <- upd %>% left_join(main %>% select(`_parent_index` = index, LOC01, morganization, mcountry), by = "_parent_index") %>%
   mutate(g_conled = case_when(LOC01 == 1 ~ 1, LOC01 == 2 ~ 2, LOC01 == 3 ~ 3, TRUE ~ NA_real_)) %>%   # no PRO03D for updates: lead follows the respondent
   left_join(regions %>% select(any_of(c("mcountry", "egriss_region"))), by = "mcountry") %>% mutate(egriss_region = ifelse(is.na(egriss_region), "Other", egriss_region)) %>%

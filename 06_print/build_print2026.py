@@ -1220,6 +1220,133 @@ def t_2_12_b(t):
     return key, [para(*s1), para(*s2)]
 
 
+# ---- New in 2026 (30 Nov 2026): Tables 2.12.c-d, the "other official purpose" answers coded into themes -----------------------------
+OTH = [("Policy, strategy and planning", "policy, strategy and planning"), ("Law and regulation", "law and regulation"),
+       ("Programmes, operations and humanitarian response", "programmes, operations and humanitarian response"),
+       ("Official statistics and publications", "official statistics and publications"), ("Reporting", "reporting"),
+       ("Methodological guidance and capacity development", "methodological guidance and capacity development"),
+       ("Research and education", "research and education")]
+OTH_NONE = "Not a use or no information"
+
+
+def _oth(rs, col):
+    """[(lead, theme)] for the coded answers in column col ('' and NA are not coded)."""
+    out = []
+    for r in rs:
+        c = str(r.get(col, "")).strip()
+        if c and c != "NA":
+            out.append((_lead(r), c))
+    bad = {c for _, c in out} - {k for k, _ in OTH} - {OTH_NONE}
+    if bad:
+        raise LookupError(f"unknown theme(s) {sorted(bad)}")
+    return out
+
+
+def _oth_new():
+    return _oth(G.get("rows", []), "PRO14B_other_cat")
+
+
+def _oth_upd():
+    return _oth(_updates(), "UPD04_other_cat")
+
+
+def _oth_count(ans, ld=None):
+    return [(txt, sum(1 for l, c in ans if c == k and (ld is None or l == ld))) for k, txt in OTH]
+
+
+def _ojoin(xs):
+    """Join theme names; a serial comma when a name itself contains 'and'."""
+    xs = [x for x in xs if x]
+    if len(xs) < 2:
+        return xs[0] if xs else ""
+    sep = ", and " if len(xs) > 2 or any(" and " in x for x in xs) else " and "
+    return ", ".join(xs[:-1]) + sep + xs[-1]
+
+
+def _og(g, base=None):
+    """'A (n)', 'A (n of m)' or 'A, and B (n each)' for one group of tied themes."""
+    names, v = g
+    return f"{_ojoin(names)} ({N(v)}{' of ' + N(base) if base else ''}{' each' if len(names) > 1 else ''})"
+
+
+# Text listings: B.Table reads every row without a figure as a sub-heading, so rebuild the rows from the
+# HTML grid: first column = group (rowspan in print), second = label, the rest = text value columns.
+LISTING = {"2.12.d"}
+LISTING_W = {"2.12.d": (36.0, 19.0, [21.0])}   # group, label and text-column widths (mm); the last text column takes the rest
+B.TABLE_EXACT.setdefault("2.12.d", {}).update({"answer (english)": "Answer (English)", "source": "Source", "example lead": "Example lead"})
+
+
+def as_listing(t, path):
+    p = B.FT()
+    p.feed(open(path, encoding="utf-8").read())
+    tb = p.tables[0]
+    hgrid, body = B.expand(tb["thead"]), B.expand(tb["tbody"])
+    cols = [c.strip() for c in hgrid[-1]]
+    t.nlab, t.lab_heads, t.cols, t.top, t.years = 2, cols[:2], cols[2:], None, []
+    t.rows = [B.Row("data", r[0].strip(), [r[1].strip()], [x.strip() for x in r[2:]]) for r in body if any(x.strip() for x in r)]
+    B.QA[:] = [q for q in B.QA if not (q[0] == t.id and "label text repeated" in q[1])]
+    return t
+
+
+def t_2_12_c(t):
+    L = G["L"]
+    new, upd = _oth_new(), _oth_upd()
+    if not new or not upd:
+        raise LookupError("no PRO14B_other_cat or UPD04_other_cat answers")
+    T, U = len(new), len(upd)
+    nn, nu = sum(1 for _, c in new if c == OTH_NONE), sum(1 for _, c in upd if c == OTH_NONE)
+    v = lambda r, c: str(r.get(c, "")).strip()
+    ys = sorted({int(v(r, "ref_year")) for r in _updates() if v(r, "ref_year").isdigit()})
+    cn, cu = _oth_count(new), _oth_count(upd)
+    gs = groups_of([(a, b + d) for (a, b), (_, d) in zip(cn, cu)])
+    if len(gs) < 3:
+        raise LookupError("fewer than three themes")
+    key = (f"Of the {N(T + U)} other official purposes described in {L}, {N(T + U - nn - nu)} named a use of the results, "
+           f"most often {_og(gs[0])}, followed by {_og(gs[1])} and {_og(gs[2])}.")
+    # new examples versus updates
+    g_n, g_u = groups_of(cn), groups_of(cu)
+    s1 = [f"For the {N(T)} new examples, the leading themes were {_og(g_n[0])} and {_og(g_n[1])}",
+          f"Among the {N(U)} updates on examples first reported from {ys[0]} to {ys[-1]}, "
+          + (f"the leading themes were {_og(g_u[0])}" if len(g_u[0][0]) > 1 else f"the leading theme was {_og(g_u[0])}")]
+    sh = [(a, b / T, d / U, b, d) for (a, b), (_, d) in zip(cn, cu)]
+    up = max(sh, key=lambda x: x[2] - x[1])
+    if up[2] > up[1]:
+        s1.append(f"{cap(up[0])} was relatively more frequent among updates ({N(up[4])} of {N(U)}) than among new examples ({N(up[3])} of {N(T)})")
+    # by lead (new examples)
+    bl = []
+    for ld, name in LEADS:
+        n_ld = sum(1 for l, _ in new if l == ld)
+        if n_ld:
+            g = groups_of(_oth_count(new, ld))[0]
+            bl.append((_ojoin(g[0]), len(g[0]) > 1, name, g[1], n_ld))
+    s2 = []
+    if bl:
+        a0 = bl[0]
+        first = (f"Among new examples, {a0[0]} {'were the most frequent themes' if a0[1] else 'was the most frequent theme'} "
+                 f"for {a0[2]} examples ({N(a0[3])} of {N(a0[4])} answers{' each' if a0[1] else ''})")
+        s2.append(first + "".join(f", and {b[0]} for {b[2]} examples ({N(b[3])} of {N(b[4])}{' each' if b[1] else ''})" for b in bl[1:]))
+    s2.append(f"{N(nn)} answers on new examples and {N(nu)} on updates described no use yet or gave no information")
+    s2.append("Each answer was coded into one theme by the EGRISS Secretariat, and the answers are listed in Table 2.12.d")
+    return key, [para(*s1), para(*s2)]
+
+
+def t_2_12_d(t):
+    L = G["L"]
+    new, upd = _oth_new(), _oth_upd()
+    if not new or not upd:
+        raise LookupError("no PRO14B_other_cat or UPD04_other_cat answers")
+    ln = sum(1 for _, c in new if c != OTH_NONE)
+    lu = sum(1 for _, c in upd if c != OTH_NONE)
+    none = len(new) + len(upd) - ln - lu
+    g = groups_of([(a, b + d) for (a, b), (_, d) in zip(_oth_count(new), _oth_count(upd))])[0]
+    key = (f"Respondents described {N(ln + lu)} other official uses of the results in {L}, "
+           f"{N(ln)} for new examples and {N(lu)} in updates.")
+    s = [f"The answers are listed by theme, as counted in Table 2.12.c; the largest theme was {_og(g)}",
+         "They are shown as given, in English, and cut at 300 characters",
+         f"The {N(none)} answers that describe no use yet or give no information are not listed"]
+    return key, [para(*s)]
+
+
 STATUS = [("1", "in design or planning"), ("2", "in implementation"), ("3", "completed"), ("4", "ongoing or recurring"), ("6", "other"), ("8", "don't know")]
 
 
@@ -1389,7 +1516,7 @@ def t_2_15(t):
 
 
 TEXT = {k[2:].replace("_", "."): v for k, v in list(globals().items()) if k.startswith("t_") and callable(v)}
-SHORT = {"2.9", "2.14.b", "2.14.c", "3.1", "4.1", "5.1", "5.2"}
+SHORT = {"2.9", "2.12.d", "2.14.b", "2.14.c", "3.1", "4.1", "5.1", "5.2"}
 
 
 # ============================================================================
@@ -1398,7 +1525,7 @@ SHORT = {"2.9", "2.14.b", "2.14.c", "3.1", "4.1", "5.1", "5.2"}
 REF25 = {"1.1": "Figure 2, pg. 25", "1.2": "Figure 3, pg. 26", "1.3": "pg. 25", "1.4.a": "Figure 5, pg. 28",
          "1.6": "Figure 4, pg. 26", "2.1": "pg. 30", "2.3": "pg. 30", "2.5": "pg. 28", "2.6": "Figure 6, pg. 29",
          "2.8": "pg. 29", "2.9": "pg. 29", "6.1": "Figure 7, pg. 31"}
-NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c", "2.12.a", "2.12.b", "2.13", "2.14.a", "2.14.b", "2.14.c", "2.15"}
+NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c", "2.12.a", "2.12.b", "2.12.c", "2.12.d", "2.13", "2.14.a", "2.14.b", "2.14.c", "2.15"}
 SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", "3": "Methodological Developments",
              "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
 CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1"}
@@ -1704,6 +1831,9 @@ def _regroup(ss):
 
 
 def col_widths(t, pt):
+    if t.id in LISTING_W:
+        g, l, vw = LISTING_W[t.id]
+        return [g, l], vw + [CW - g - l - sum(vw)]
     cw = pt * PT * 0.56
     data = [r for r in t.rows if r.kind == "data"]
     valw = []
@@ -2250,6 +2380,8 @@ def main():
         B.CUR_TABLE[0] = meta["id"]
         try:
             t = B.Table(meta, path)
+            if meta["id"] in LISTING:
+                as_listing(t, path)
         except Exception as e:
             qa(meta["id"], f"table could not be parsed and is left out ({type(e).__name__}: {e})")
             FAILED.append((meta["id"], "table not parsed"))

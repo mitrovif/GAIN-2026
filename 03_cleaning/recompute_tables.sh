@@ -27,6 +27,8 @@ mkdir -p "$DESK/freq" && python3 -I "$B/06 Data Cleaning/11 Script/build_freq.py
 python3 -I "$B/06 Data Cleaning/11 Script/add_questions.py" "$DESK/freq/freq.json" "$B/01 Annexes/03A Online Survey/2026 GAIN KoBo QRE/v26/GAIN 2026 - v43 arm 2.xlsx" "$B/06 Data Cleaning/11 Script/questionnaire_2025_plain.txt" > "$WORK/questions.log" 2>&1 || echo "question texts failed (see $WORK/questions.log)"
 # a short data snippet per variable (first rows with an answer; never personal fields)
 python3 -I "$B/06 Data Cleaning/11 Script/add_samples.py" "$DESK/freq/freq.json" "$Y/10 Data/01 Analysis Ready Files" > "$WORK/samples.log" 2>&1 || echo "data snippets failed (see $WORK/samples.log)"
+# check each 2026 difference against the 2025 and 2026 Kobo forms, and value types
+python3 -I "$B/06 Data Cleaning/11 Script/add_qc.py" "$DESK/freq/freq.json" "$Y/10 Data/01 Analysis Ready Files" "$B/../EGRISS GAIN Survey 2025/14 Evaluation/03 Evaluation Implementation/Kobo Survey/GAIN_2026_Kobo_File.xlsx" "$B/01 Annexes/03A Online Survey/2026 GAIN KoBo QRE/v26/GAIN 2026 - v43 arm 2.xlsx" > "$WORK/qc.log" 2>&1 || echo "form check failed (see $WORK/qc.log)"
 [ -f "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" ] && python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" "$DESK/tables" "$Y/10 Data/01 Analysis Ready Files/analysis_ready_group_roster.csv" > "$WORK/print.log" 2>&1 || true
 # copy to OneDrive, retrying (OneDrive times out on files it is still syncing)
 for sub in "10 Data/01 Analysis Ready Files" "08 Output/13 Export Tables"; do

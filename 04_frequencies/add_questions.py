@@ -108,6 +108,13 @@ def option(qb, L):
     return {'code': qb, 'text': form[qb]['text'], 'option': f'{L}: {lab}' if lab else f'option {L}', 'source': '2026 Kobo form'}
 
 def lookup(v):
+    if v in ('UPD04_other_cat', 'UPD04_other_en') and 'UPD04_other' in form:
+        return {'code': 'UPD04_other', 'text': form['UPD04_other']['text'], 'option': 'theme coded by the Secretariat' if v.endswith('cat') else 'English version of the answer', 'source': '2026 Kobo form; coded in cleaning'}
+    UPDX = {'proj_code': 'Code of the earlier example being updated (includes the round it was first reported)', 'pull_phase': 'Phase recorded when the example was last reported (shown to the respondent)',
+            'ref_year': 'Derived: round the example was first reported in (from its code)'}
+    if v in UPDX: return {'code': '', 'text': UPDX[v], 'option': '', 'source': 'Kobo field / derived in cleaning'}
+    if v in ('PRO14B_other_cat', 'PRO14B_other_en') and 'PRO14B_other' in form:
+        return {'code': 'PRO14B_other', 'text': form['PRO14B_other']['text'], 'option': 'theme coded by the Secretariat' if v.endswith('cat') else 'English version of the answer', 'source': '2026 Kobo form; coded in cleaning'}
     m = re.fullmatch(r'PRO18_(tech|fin|p)([1-8])', v)
     if m:
         kind, k = m.group(1), m.group(2)
