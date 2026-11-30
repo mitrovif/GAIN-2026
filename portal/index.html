@@ -242,6 +242,7 @@ details.backup[open] { display: grid; gap: 6px; }
 .fqv { margin-bottom: 6px; padding: 0; } .fqv > summary { padding: 8px 12px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--fs-s); } .fqv > summary code { font-weight: 700; }
 .fqb { padding: 4px 12px 12px; overflow-x: auto; } .fqflag { margin: 4px 0 8px; font-size: var(--fs-s); line-height: 1.45; }
 .fqt { border-collapse: collapse; font-size: var(--fs-s); margin: 6px 0; font-variant-numeric: tabular-nums; } .fqt th, .fqt td { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: right; } .fqt th[scope=row] { text-align: left; font-weight: 500; max-width: 420px; } .fqt tr:first-child th { color: var(--ink-3); font-weight: 600; } .fqt .fqn td, .fqt .fqn th { color: var(--ink-3); } .fqt td.fqall { color: var(--reply); font-weight: 700; }
+.fqcode { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--teal); } .fqqt { color: var(--ink); } .fqqfull { margin: 4px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); } .fqqfull p { margin: 4px 0 0; font-size: var(--fs-s); line-height: 1.45; }
 .fqask { margin: 2px 0 8px; } .fqrm { align-items: center; justify-content: center; background: rgba(10,25,50,.45); } .fqrbox { width: min(760px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; display: grid; gap: 10px; }
 .fqrh { display: flex; justify-content: space-between; align-items: center; } .fqrbox h3 { margin: 0; font-size: 16px; } .fqrbox pre { white-space: pre-wrap; font-size: 12px; background: var(--band); padding: 8px 10px; border-radius: var(--r-s); max-height: 200px; overflow: auto; margin: 6px 0 0; }
 .fqrbox textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); } .fqrrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -878,9 +879,14 @@ details.backup[open] { display: grid; gap: 6px; }
     return '<div class="fqal">' + (a.only.length ? '<p><b>Only in 2026:</b> ' + li(a.only, '2026') + '</p>' : '') + (a.miss.length ? '<p><b>Used in ' + a.last + ', not in 2026:</b> ' + li(a.miss, a.last) + '</p>' : '') +
       '<p class="c">If these are the same answers written differently (case, language, code vs label), 2026 needs recoding to the earlier form.</p></div>';
   }
+  function fqQ(v) { var q = v.q || {}; return { code: q.code || '', text: q.text || '', opt: q.option || '', src: q.source || '' }; }
+  function fqQline(v, max) { var q = fqQ(v); if (!q.text) return ''; var t = q.text + (q.opt ? ' \u2014 ' + q.opt : ''); if (max && t.length > max) t = t.slice(0, max - 1) + '\u2026';
+    return (q.code ? '<b class="fqcode">' + esc(q.code) + '</b> ' : '') + '<span class="fqqt">' + esc(t) + '</span>'; }
   function fqBody(v, yrs) {
     var h = '', num = function (n) { return n == null ? '–' : String(n); };
     var NA = function (y) { return v.type !== 'id' && !((v.n_by_year || {})[y] > 0); }, nac = '<td class="fqna">not asked</td>';
+    var qq = fqQ(v);
+    if (qq.text) h += '<div class="fqqfull"><span class="c">' + (qq.code ? 'Question ' + esc(qq.code) : 'Field') + ' \u00b7 ' + esc(qq.src) + '</span><p>' + esc(qq.text) + '</p>' + (qq.opt ? '<p><b>Option:</b> ' + esc(qq.opt) + '</p>' : '') + '</div>';
     var rq = fqrOf(S.fq.file, v.name);
     h += '<div class="fqask">' + (v.type === 'id' ? '' : '<button class="btn" data-fqask="' + esc(v.name) + '">Ask for a fix…</button>') + (rq.length ? ' <span class="c">' + rq.length + ' request' + (rq.length === 1 ? '' : 's') + ': ' + rq.map(function (x) { return esc(x.status); }).join(', ') + '</span>' : '') + '</div>';
     h += fqAlignHtml(fqAlign(v, yrs));
@@ -919,7 +925,7 @@ details.backup[open] { display: grid; gap: 6px; }
     var secs = []; file.vars.forEach(function (v) { if (secs.indexOf(v.section) < 0) secs.push(v.section); });
     var q = (F.q || '').toLowerCase();
     var lvOk = function (v) { return F.lv === 'align' ? !!fqAlign(v, yrs) : (!F.lv || fqLevel(v) === F.lv); };
-    var list = file.vars.filter(function (v) { return (!F.sec || v.section === F.sec) && lvOk(v) && (!q || (v.name + ' ' + v.label).toLowerCase().indexOf(q) >= 0); });
+    var list = file.vars.filter(function (v) { return (!F.sec || v.section === F.sec) && lvOk(v) && (!q || (v.name + ' ' + v.label + ' ' + ((v.q || {}).code || '') + ' ' + ((v.q || {}).text || '') + ' ' + ((v.q || {}).option || '')).toLowerCase().indexOf(q) >= 0); });
     var cnt = function (l) { return file.vars.filter(function (v) { return l === 'align' ? !!fqAlign(v, yrs) : (!l || fqLevel(v) === l); }).length; };
     var sm = D.summary || {};
     var h = '<details class="how"><summary>What this shows</summary><ol><li>Every variable in the analysis-ready files (2021–2026 combined, after cleaning), counted by survey year, so a 2026 answer that is coded differently from earlier years shows up.</li>' +
@@ -934,13 +940,13 @@ details.backup[open] { display: grid; gap: 6px; }
     if ((sm.top || []).length) h += '<details class="panel fqtopi"' + (F.topOpen ? ' open' : '') + ' id="fqTopD"><summary><b>Main issues across all files</b> (' + sm.top.length + ')</summary><ul>' + sm.top.map(function (t) {
         return '<li>' + fqPill(t.level) + ' <code>' + esc(t.var) + '</code> <span class="c">' + esc(t.file) + '</span><br>' + esc(t.text) + '</li>'; }).join('') + '</ul></details>';
     h += '<div class="thead"><div class="seg" role="group" aria-label="File">' + D.files.map(function (f) { return '<button data-fqf="' + esc(f.name) + '" aria-pressed="' + (f.name === file.name) + '">' + esc(f.label) + '<span class="n">' + f.vars.length + '</span></button>'; }).join('') + '</div>' +
-      '<input type="search" id="fqq" placeholder="Search variable or label" aria-label="Search variables" value="' + esc(F.q || '') + '"></div>';
+      '<input type="search" id="fqq" placeholder="Search variable, question number or question text" aria-label="Search variables" value="' + esc(F.q || '') + '"></div>';
     h += '<div class="toolbar"><div class="chips">' + [['align', '2026 vs earlier years'], ['', 'All variables'], ['fix', 'Fix'], ['check', 'Check'], ['info', 'Info']].map(function (o) { return '<button class="chip" data-fql="' + o[0] + '" aria-pressed="' + ((F.lv || '') === o[0]) + '">' + o[1] + '<span class="n">' + cnt(o[0]) + '</span></button>'; }).join('') + '</div>' +
       '<select id="fqs" aria-label="Section"><option value="">All sections</option>' + secs.map(function (s) { return '<option' + (F.sec === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
       '<span class="c">' + list.length + ' of ' + file.vars.length + ' variables · rows ' + yrs.map(function (y) { return y + ': ' + file.rows_by_year[y]; }).join(', ') + '</span></div>';
     h += '<div class="fqlist">' + (list.length ? list.map(function (v) { var l = fqLevel(v), op = F.open[file.name + '|' + v.name];
       var al = fqAlign(v, yrs), alp = al ? '<span class="oc" style="--c:var(--teal);--cb:var(--band)">' + (al.kind === 'gone' ? 'not in 2026' : al.kind === 'new' ? 'new in 2026' : '2026 differs') + '</span>' : '';
-      return '<details class="panel fqv" data-fqv="' + esc(v.name) + '"' + (op ? ' open' : '') + '><summary><code>' + esc(v.name) + '</code> <span>' + esc(v.label || '') + '</span> <span class="c">' + esc(v.type) + ' · ' + esc(v.section || '') + '</span> ' + alp + ' ' + (l ? fqPill(l) : '') + '</summary>' +
+      return '<details class="panel fqv" data-fqv="' + esc(v.name) + '"' + (op ? ' open' : '') + '><summary><code>' + esc(v.name.length > 30 ? v.name.slice(0, 28) + '\u2026' : v.name) + '</code> ' + (fqQline(v, 150) || '<span>' + esc(v.label || '') + '</span>') + ' <span class="c">' + esc(v.type) + ' · ' + esc(v.section || '') + '</span> ' + alp + ' ' + (l ? fqPill(l) : '') + '</summary>' +
         (op ? '<div class="fqb">' + fqBody(v, yrs) + '</div>' : '') + '</details>'; }).join('') : '<div class="empty"><b>No variables match.</b></div>') + '</div>';
     el.innerHTML = h;
   }
@@ -1026,6 +1032,7 @@ details.backup[open] { display: grid; gap: 6px; }
   function fqrOf(file, name) { return Object.keys(S.fqr.items).map(function (k) { return Object.assign({ id: k }, S.fqr.items[k]); }).filter(function (r) { return r.file === file && r.var === name && r.status !== 'cancelled'; }); }
   function fqContext(file, v, yrs) {
     var L = ['File: ' + file, 'Variable: ' + v.name + ' (' + (v.label || '') + '), ' + v.type + ', section ' + (v.section || '')];
+    var qv = fqQ(v); if (qv.text) L.push('Question ' + (qv.code || '') + ': ' + qv.text + (qv.opt ? ' \u2014 option ' + qv.opt : '') + ' [' + qv.src + ']');
     var a = fqAlign(v, yrs);
     if (a && a.kind === 'diff') { if (a.only.length) L.push('Only in 2026: ' + a.only.slice(0, 12).map(function (x) { return x.v + ' (' + (x.by_year['2026'] || 0) + ')'; }).join('; ')); if (a.miss.length) L.push('Used in ' + a.last + ', not in 2026: ' + a.miss.slice(0, 12).map(function (x) { return x.v + ' (' + (x.by_year[a.last] || 0) + ')'; }).join('; ')); }
     else if (a) L.push(a.text);
@@ -1038,7 +1045,7 @@ details.backup[open] { display: grid; gap: 6px; }
     var yrs = D.years.filter(function (y) { return (file.rows_by_year || {})[y]; });
     S.fqr.cur = { file: file.name, v: v, ctx: fqContext(file.name, v, yrs) };
     var M = $('fqrModal');
-    $('fqrTitle').textContent = v.name + ': ' + (v.label || '');
+    var qv = fqQ(v); $('fqrTitle').textContent = v.name + (qv.code && qv.code !== v.name ? ' (question ' + qv.code + ')' : '') + ': ' + (qv.text ? qv.text + (qv.opt ? ' \u2014 ' + qv.opt : '') : (v.label || ''));
     $('fqrCtx').textContent = S.fqr.cur.ctx;
     $('fqrText').value = ''; $('fqrScope').value = '2026'; $('fqrMsg').textContent = '';
     $('fqrDraft').hidden = !S.sample;

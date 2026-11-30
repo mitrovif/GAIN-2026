@@ -23,6 +23,8 @@ python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_tables_index.py" "$DE
 python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_all_tables.py" "$DESK/tables"
 # variable frequencies for the desk's Frequencies tab (counts only; personal fields withheld)
 mkdir -p "$DESK/freq" && python3 -I "$B/06 Data Cleaning/11 Script/build_freq.py" "$Y/10 Data/01 Analysis Ready Files" "$DESK/freq" > "$WORK/freq.log" 2>&1 || echo "frequencies failed (see $WORK/freq.log)"
+# question number + readable question text for every variable (2026 Kobo form; 2025 paper questionnaire for dropped questions)
+python3 -I "$B/06 Data Cleaning/11 Script/add_questions.py" "$DESK/freq/freq.json" "$B/01 Annexes/03A Online Survey/2026 GAIN KoBo QRE/v26/GAIN 2026 - v43 arm 2.xlsx" "$B/06 Data Cleaning/11 Script/questionnaire_2025_plain.txt" > "$WORK/questions.log" 2>&1 || echo "question texts failed (see $WORK/questions.log)"
 [ -f "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" ] && python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" "$DESK/tables" "$Y/10 Data/01 Analysis Ready Files/analysis_ready_group_roster.csv" > "$WORK/print.log" 2>&1 || true
 # copy to OneDrive, retrying (OneDrive times out on files it is still syncing)
 for sub in "10 Data/01 Analysis Ready Files" "08 Output/13 Export Tables"; do
