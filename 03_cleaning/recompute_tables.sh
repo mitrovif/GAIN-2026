@@ -23,7 +23,7 @@ python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_tables_index.py" "$DE
 python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_all_tables.py" "$DESK/tables"
 # variable frequencies for the desk's Frequencies tab (counts only; personal fields withheld)
 mkdir -p "$DESK/freq" && python3 -I "$B/06 Data Cleaning/11 Script/build_freq.py" "$Y/10 Data/01 Analysis Ready Files" "$DESK/freq" > "$WORK/freq.log" 2>&1 || echo "frequencies failed (see $WORK/freq.log)"
-[ -f "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print.py" ] && python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print.py" "$DESK/tables" "$Y/10 Data/01 Analysis Ready Files/analysis_ready_group_roster.csv" > "$WORK/print.log" 2>&1 || true
+[ -f "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" ] && python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" "$DESK/tables" "$Y/10 Data/01 Analysis Ready Files/analysis_ready_group_roster.csv" > "$WORK/print.log" 2>&1 || true
 # copy to OneDrive, retrying (OneDrive times out on files it is still syncing)
 for sub in "10 Data/01 Analysis Ready Files" "08 Output/13 Export Tables"; do
   for f in "$Y/$sub"/*; do for t in 1 2 3 4; do cp "$f" "$B/$sub/" 2>/dev/null && break; sleep 3; done; done

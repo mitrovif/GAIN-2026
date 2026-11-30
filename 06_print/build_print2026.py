@@ -1,0 +1,2155 @@
+#!/usr/bin/env python3
+"""Build the print version of GAIN Tables 2026 in the look of the published GAIN Tables 2025.
+
+Usage:  python3 build_print2026.py <tables dir> <analysis_ready_group_roster.csv>
+
+Reads <tables dir>/index.json and the flextable files ar.<id>.html, and writes
+<tables dir>/print.html: one self-contained A4 page set (cover, inside cover, contents,
+introduction, Sections 1-6 with one table per page, maps, annexes, back cover).
+Each table page carries a drafted key message and body generated from the table's own
+figures. Draft marks are shown on screen behind a "Show draft marks" toggle and are never printed.
+
+Standard library only. Table parsing and the wording map come from build_print.py
+(same folder), which is imported but not changed. No external requests: all graphics
+are inline SVG; the world map is drawn from vendor/countries-110m.json at build time.
+"""
+import csv, html, json, math, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_print as B  # noqa: E402  (table parser, wording map)
+
+# Keep the row order of the exported tables: they are already ordered, and 1.4.b / 2.2
+# have sub-totals that must not be moved.
+B.Table._reorder_rows = lambda self: None
+B.EXACT.update({
+    "populations of interest only": "Refugees, IDPs or stateless persons only",
+    "stateless only": "Stateless persons only", "stateless": "Stateless persons",
+    "cso led examples": "CSO-led or other examples",
+    "cso-led or other examples": "CSO-led or other examples",
+    "overall": "All examples", "overall examples": "All examples",
+    "overall country-led examples using the recommendations": "Country-led examples using the Recommendations",
+    "united nations high commissioner for refugees (unhcr)": "United Nations High Commissioner for Refugees (UNHCR)",
+    "international organization for migration (iom)": "International Organization for Migration (IOM)",
+    "united nations population fund (unfpa)": "United Nations Population Fund (UNFPA)",
+    "joint data center on forced displacement (jdc)": "World Bank–UNHCR Joint Data Center on Forced Displacement (JDC)",
+    "egriss annual report": "EGRISS Annual Report", "revised compilers' manual": "Revised Compilers' Manual",
+    "gain tables": "GAIN Tables", "gain survey data": "GAIN Survey data",
+    "progress of global refugee forum (grf) pledges": "Progress of Global Refugee Forum (GRF) pledges",
+    "relation of the example to the organization's grf pledges": "Relation of the example to the organization's GRF pledges",
+})
+
+NAVY, TEAL, BLUE, ROYAL = "#1d2c5b", "#62c9cf", "#3b6fc0", "#3a67b8"
+LBLUE, PINK, BAND = "#dde8f8", "#f3cccc", "#f3f7fd"
+QA = []
+FAILED = []
+
+
+def qa(tid, msg):
+    QA.append((tid, msg))
+
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+# ============================================================================
+# 1. Numbers in words (UN Editorial Manual)
+# ============================================================================
+ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen").split()
+TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def words(n):
+    n = int(n)
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + ("-" + ONES[n % 10] if n % 10 else "")
+    if n < 1000:
+        return ONES[n // 100] + " hundred" + (" and " + words(n % 100) if n % 100 else "")
+    return f"{n:,}"
+
+
+def N(x):
+    """A count. Rendered in words (1-9) or figures by fin(), using the series rule."""
+    if x is None:
+        raise ValueError("missing value")
+    return "\x01%d\x02" % int(round(x))
+
+
+def pc(a, b):
+    if not b:
+        raise ValueError("share of zero")
+    return f"{int(100 * a / b + 0.5)} per cent"
+
+
+def of(a, b, noun=""):
+    return f"{N(a)} of {N(b)}{' ' + noun if noun else ''} ({pc(a, b)})"
+
+
+def cap(s):
+    for i, ch in enumerate(s):
+        if ch.isalpha():
+            return s[:i] + ch.upper() + s[i + 1:]
+        if ch == "\x01":
+            return s
+    return s
+
+
+def fin(s):
+    """Apply the number rules to one sentence."""
+    nums = [int(m) for m in re.findall(r"\x01(\d+)\x02", s)]
+    big = any(v >= 10 for v in nums)
+    s = re.sub(r"\x01(\d+)\x02", lambda m: f"{int(m.group(1)):,}" if (big or int(m.group(1)) >= 10) else words(m.group(1)), s)
+    m = re.match(r"^(\d[\d,]*)\b(.*)$", s, re.S)
+    if m:  # never start a sentence with a figure
+        s = words(int(m.group(1).replace(",", ""))) + m.group(2)
+    s = cap(s.strip())
+    s = re.sub(r"\s+", " ", s).replace(" ,", ",")
+    if not s.endswith((".", "?", "!")):
+        s += "."
+    return s
+
+
+def para(*sents):
+    return " ".join(fin(x) for x in sents if x)
+
+
+def join(xs):
+    xs = [x for x in xs if x]
+    if not xs:
+        return ""
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def chg(cur, prev, py=None, ly=None):
+    """'rose from 22 in 2025 to 29 in 2026' and similar (2025 sentence patterns)."""
+    yrs = py is not None
+    fr = (lambda a, b: f"from {N(a)} in {py} to {N(b)} in {ly}") if yrs else (lambda a, b: f"from {N(a)} to {N(b)}")
+    if prev is None:
+        return f"stood at {N(cur)}" + (f" in {ly}" if yrs else "")
+    if cur == prev:
+        return f"remained stable at {N(cur)}"
+    if prev > 0 and cur > 2 * prev and cur - prev >= 5:
+        return "more than doubled, " + fr(prev, cur)
+    if prev >= 3 and cur == 2 * prev:
+        return "doubled, " + fr(prev, cur)
+    if prev >= 6 and cur * 2 <= prev:
+        return "fell sharply, " + fr(prev, cur)
+    return ("rose " if cur > prev else "declined ") + fr(prev, cur)
+
+
+def rank(pairs, drop_zero=True):
+    ps = [(a, b) for a, b in pairs if b is not None and (b > 0 or not drop_zero)]
+    return sorted(ps, key=lambda x: -x[1])
+
+
+def groups_of(pairs):
+    out = []
+    for name, v in rank(pairs):
+        if out and out[-1][1] == v:
+            out[-1][0].append(name)
+        else:
+            out.append(([name], v))
+    return out
+
+
+def gphr(g, fmt="({v})"):
+    names, v = g
+    if len(names) == 1:
+        return f"{names[0]} " + fmt.format(v=N(v))
+    return f"{join(names)} " + fmt.format(v=N(v) + " each")
+
+
+def ranked(pairs, k=3, fmt="({v})"):
+    """'A (n), followed by B (m) and C (k)', grouping ties."""
+    gs = groups_of(pairs)[:k]
+    if not gs:
+        raise ValueError("nothing to rank")
+    s = gphr(gs[0], fmt)
+    if len(gs) > 1:
+        s += ", followed by " + join([gphr(g, fmt) for g in gs[1:]])
+    return s
+
+
+def lead(pairs, sing, plur, k=3):
+    """'the most common X was A (n), followed by ...' or 'the most common Xs were A and B (n each), ...'."""
+    gs = groups_of(pairs)[:k]
+    if not gs:
+        raise ValueError("nothing to rank")
+    head = (f"{sing} was " if len(gs[0][0]) == 1 else f"{plur} were ") + gphr(gs[0])
+    if len(gs) > 1:
+        head += ", followed by " + join([gphr(g) for g in gs[1:]])
+    return head
+
+
+def top1(pairs):
+    r = rank(pairs)
+    if not r:
+        raise ValueError("nothing to rank")
+    return r[0]
+
+
+# ============================================================================
+# 2. Table access (loose, keyword based)
+# ============================================================================
+def _match(text, spec):
+    text = text.lower().replace("’", "'")
+    if isinstance(spec, str):
+        return re.search(spec, text) is not None
+    inc, exc = spec if isinstance(spec, tuple) else (spec, [])
+    return all(k in text for k in inc) and not any(e in text for e in exc)
+
+
+def rows(t, grp=None):
+    out = []
+    for r in t.rows:
+        if r.kind != "data":
+            continue
+        if grp is not None and not _match(r.group or "", grp):
+            continue
+        out.append(r)
+    return out
+
+
+def lab(r):
+    return (r.labs[-1] or r.label).strip()
+
+
+def find(t, spec, grp=None):
+    for r in rows(t, grp):
+        if _match(lab(r), spec):
+            return r
+    raise LookupError(f"row {spec!r} in group {grp!r} not found")
+
+
+def V(t, r, col):
+    v = t.v(r, col)
+    return 0 if v is None else v
+
+
+def Vn(t, r, col):
+    return t.v(r, col)
+
+
+def is_total(r):
+    return re.fullmatch(r"(sub)?total", lab(r).lower().strip("* ")) is not None
+
+
+def named(t, rs, col, namer, skip=r"^(total|other|don't know|not labelled|undetermined)"):
+    return [(namer(lab(r)), V(t, r, col)) for r in rs if not re.search(skip, lab(r).lower().strip("* "))]
+
+
+# label -> phrase in running text
+TX = {
+    "survey": "surveys", "census": "censuses", "administrative data": "administrative data",
+    "data integration": "data integration", "non-traditional": "non-traditional data sources",
+    "tools and other": "Tools and Other", "workshop/training": "workshops and trainings",
+    "guidance/toolkit": "guidance and toolkits", "strategy": "strategies", "other": "other sources",
+    "africa": "Africa", "americas": "the Americas", "asia and oceania": "Asia and Oceania", "europe": "Europe",
+    "middle east": "the Middle East", "north america": "North America", "south america": "South America",
+    "asia": "Asia", "oceania": "Oceania", "region or country not reported": "an unreported region",
+    "statistical framework/population group": "the statistical framework or population group",
+    "recommendations on data sources": "recommendations on data sources",
+    "institutional or sectoral strategy": "institutional or sectoral strategy",
+    "lack of further guidance (not sufficient methodological information)": "lack of further guidance",
+    "lack of clarity (on how to implement)": "lack of clarity on how to implement",
+    "lack of training and capacity building opportunities": "lack of training and capacity-building opportunities",
+    "global": "global", "regional": "regional", "national": "national", "country": "national",
+    "irrs": "the IRRS", "iris": "the IRIS", "iross": "the IROSS", "egriss annual report": "the EGRISS Annual Report",
+    "revised compilers' manual": "the revised Compilers' Manual", "gain tables": "GAIN Tables",
+    "webinars, recordings and e-learning": "webinars, recordings and e-learning",
+    "external publications showcasing the recommendations": "external publications showcasing the Recommendations",
+    "forced to flee": "“forced to flee”", "habitual residency": "habitual residency",
+    "crossing a border": "crossing a border", "citizenship": "citizenship",
+    "international protection": "international protection",
+    "united nations high commissioner for refugees (unhcr)": "UNHCR",
+    "international organization for migration (iom)": "the International Organization for Migration (IOM)",
+    "world bank": "the World Bank",
+    "united nations population fund (unfpa)": "the United Nations Population Fund (UNFPA)",
+    "joint data center on forced displacement (jdc)": "the World Bank–UNHCR Joint Data Center on Forced Displacement (JDC)",
+    "increased general knowledge of statistics on refugees, idps and stateless persons":
+        "increased general knowledge of statistics on refugees, IDPs and stateless persons",
+    "supported training or capacity-building initiatives": "support to training or capacity-building initiatives",
+    "aided in effective dissemination of information": "aided dissemination of information",
+    "states": "States", "international organizations": "international organizations",
+    "civil society organizations": "civil society organizations",
+}
+
+
+def tx(s):
+    k = s.replace("’", "'").strip().strip("*").strip().lower()
+    if k in TX:
+        return TX[k]
+    return B.lc(B.disp(s.strip("* "))).rstrip("*")
+
+
+def short_org(s):
+    k = s.lower()
+    for a in ("UNHCR", "IOM", "UNFPA", "JDC"):
+        if a.lower() in k:
+            return a if a in ("UNHCR", "IOM", "UNFPA") else "the JDC"
+    return tx(s)
+
+
+def years(t):
+    L = max(t.years) if t.years else G["L"]
+    ys = [y for y in t.years if y < L]
+    P = (L - 1) if (L - 1) in t.years else (max(ys) if ys else None)
+    return L, P
+
+
+XREF = lambda s: f"[[{s}]]"  # cross-reference marker, rendered in teal
+DASH = "[[the interactive GAIN dashboard]]"
+REC1 = "the International Statistical Recommendations developed by EGRISS"
+
+
+# ============================================================================
+# 3. Drafted text, one function per table: returns (key message, [paragraphs])
+# ============================================================================
+def t_1_1(t):
+    L, P = years(t)
+    ca = find(t, (["overall", "country-led"], ["using"]))
+    cu = find(t, ["overall", "country-led", "using"])
+    ia = find(t, (["overall", "institution-led"], ["using"]))
+    iu = find(t, ["institution-led", "using"], ["overall"])
+    dk = find(t, ["know"], ["country"])
+    c, cp, i, ip = V(t, ca, L), V(t, ca, P), V(t, ia, L), V(t, ia, P)
+    u, up, w, wp = V(t, cu, L), V(t, cu, P), V(t, iu, L), V(t, iu, P)
+    key = (f"In {L}, {pc(u, c)} of country-led and {pc(w, i)} of institution-led examples applied {REC1}, "
+           f"compared with {pc(up, cp).replace(' per cent', '')} and {pc(wp, ip)} in {P}, while the total number of examples reported "
+           f"{chg(c + i, cp + ip, P, L)}.")
+    conj = "while" if (c - cp) * (i - ip) < 0 else "and"
+    p1 = para(f"A total of {N(c + i)} examples were reported in {L}: {N(c)} were led by countries (country-led) and {N(i)} by institutions "
+              f"(institution-led, including international, regional and national organizations and CSO-led or other examples)",
+              f"Country-led examples {chg(c, cp, P, L)}, {conj} institution-led examples {chg(i, ip, P, L)}",
+              f"Of {N(c)} country-led examples reported, {N(u)} ({pc(u, c)}) used the Recommendations, compared with {of(up, cp)} in {P}",
+              f"Institution-led examples using the Recommendations {chg(w, wp, P, L)}",
+              f"Additionally, “don't know” responses on use of the Recommendations in country-led examples {chg(V(t, dk, L), V(t, dk, P))}",
+              f"These trends can also be observed on {DASH}")
+    return key, [p1]
+
+
+RECNAME = {"irrs": "IRRS-only examples", "iris": "IRIS-only examples", "iross": "IROSS-only examples",
+           "mixed": "examples combining more than one set of the Recommendations (mixed use)"}
+RECSHORT = {"irrs": "IRRS", "iris": "IRIS", "iross": "IROSS", "mixed": "mixed use of the Recommendations"}
+
+
+def _rec(t, grp, col):
+    out = {}
+    for r in rows(t, grp):
+        k = lab(r).lower()
+        if k in ("irrs", "iris", "iross", "mixed", "undetermined"):
+            out[k] = V(t, r, col)
+    return out
+
+
+def t_1_2(t):
+    L, P = years(t)
+    ov, ovp = _rec(t, ["overall"], L), _rec(t, ["overall"], P)
+    tot = sum(ov.values())
+    rk = rank([(k, ov[k]) for k in ("irrs", "iris", "iross", "mixed") if k in ov])
+    rkp = rank([(k, ovp[k]) for k in ("irrs", "iris", "iross", "mixed") if k in ovp])
+    same = rk[0][0] == rkp[0][0]
+    key = (f"Of the {N(tot)} examples using {REC1} in {L}, {RECNAME[rk[0][0]]} were the most numerous ({N(rk[0][1])}), "
+           f"followed by {RECSHORT[rk[1][0]] + '-only' if rk[1][0] != 'mixed' else 'mixed-use'} ({N(rk[1][1])}) and "
+           f"{RECSHORT[rk[2][0]] + '-only' if rk[2][0] != 'mixed' else 'mixed-use'} examples ({N(rk[2][1])})"
+           + (f", the same leading pattern as in {P}." if same else f", replacing {RECNAME[rkp[0][0]].split(' (')[0]} as the most common pattern of {P}."))
+    c, cp = _rec(t, ["country"], L), _rec(t, ["country"], P)
+    cu = sum(c.values())
+    und = c.get("undetermined", 0)
+    p1 = para(f"Of {N(cu)} country-led examples using the Recommendations in {L}, {N(c['irrs'])} applied IRRS, {N(c['iris'])} IRIS, "
+              f"{N(c['iross'])} IROSS and {N(c['mixed'])} a combination of the Recommendations (mixed)"
+              + (f", with {N(und)} undetermined" if und else ""),
+              f"Compared with {P}, country-led IRRS examples {chg(c['irrs'], cp['irrs'])}, mixed-use examples {chg(c['mixed'], cp['mixed'])} "
+              f"and IRIS examples {chg(c['iris'], cp['iris'])}",
+              f"For a breakdown of mixed use of the Recommendations, see {XREF('Table 1.3')}")
+    i, ip = _rec(t, ["institution"], L), _rec(t, ["institution"], P)
+    nm = lambda k: RECSHORT[k]
+    ri, rip = rank([(nm(k), v) for k, v in i.items() if k != 'undetermined']), rank([(nm(k), v) for k, v in ip.items() if k != 'undetermined'])
+    p2 = [f"Among institution-led examples, {ri[0][0]} led with {N(ri[0][1])} examples, followed by " + join([f"{a} ({N(b)})" for a, b in ri[1:3]]),
+          (f"In {P}, {rip[0][0]} had led ({N(rip[0][1])}), followed by " + join([f"{a} ({N(b)})" for a, b in rip[1:3]])) if rip[0][0] != ri[0][0]
+          else f"{cap(ri[0][0])} also led in {P} ({N(rip[0][1])})"]
+    cso = rows(t, ["cso"])
+    if cso:
+        s = {lab(r).lower(): V(t, r, L) for r in cso}
+        sp = sum(V(t, r, P) for r in cso)
+        first = sp == 0 and not any(V(t, r, y) for r in cso for y in t.years if y < L)
+        tops = top1([(nm(k), v) for k, v in s.items() if k != "undetermined"])
+        p2.append(f"CSO-led or other examples{', shown separately for the first time,' if first else ''} numbered {N(sum(s.values()))}, "
+                  f"most often using {tops[0].replace('mixed use', 'a mix')} ({N(tops[1])})")
+    return key, [p1, para(*p2)]
+
+
+COMBO = {"irrs + iris": "IRRS and IRIS combined", "irrs + iross": "IRRS and IROSS combined",
+         "iris + iross": "IRIS and IROSS combined", "irrs + iris + iross": "all three Recommendations combined",
+         "all 3 combined": "all three Recommendations combined"}
+
+
+def _combos(t, grp, col):
+    return [(COMBO.get(lab(r).lower(), tx(lab(r))), V(t, r, col)) for r in rows(t, grp) if not is_total(r)]
+
+
+def t_1_3(t):
+    L, P = years(t)
+    tt = find(t, r"^total$", ["overall"]); ct = find(t, r"^total$", ["country"]); it = find(t, r"^total$", ["institution"])
+    T, Tp = V(t, tt, L), V(t, tt, P)
+    c, cp, i, ip = V(t, ct, L), V(t, ct, P), V(t, it, L), V(t, it, P)
+    best = top1(_combos(t, ["overall"], L))
+    key = (f"Use of {REC1} in combination with each other {'rose' if T > Tp else 'declined' if T < Tp else 'remained stable'} in {L}, "
+           f"as country-led mixed-use examples {chg(c, cp)} and institution-led ones {chg(i, ip)}. "
+           f"Overall, {best[0]} was the most common mixed-use combination ({N(best[1])}).")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    p1 = para(f"A total of {N(T)} examples incorporated more than one set of the Recommendations in {L}, compared with {N(Tp)} in {P}",
+              f"Among country-led mixed-use examples, the most common combinations were {ranked(_combos(t, ['country'], L), 3)}",
+              f"Among institution-led examples, the most common were {ranked(_combos(t, ['institution'], L), 3)}")
+    ov, ovp = dict(_combos(t, ["overall"], L)), dict(_combos(t, ["overall"], P))
+    cmp = [f"{k} {chg(v, ovp.get(k))}" for k, v in ov.items() if ovp.get(k) is not None and v != ovp.get(k)][:2]
+    p2 = para(f"Compared with {P}, examples using {join(cmp)}" if cmp else "")
+    return key, [p1] + ([p2] if p2 else [])
+
+
+def _src(t, grp, use, col):
+    """{source label: value} for one lead and use-of-Recommendations block (nlab 3 tables)."""
+    out = {}
+    for r in rows(t, grp):
+        u = (r.labs[0] if len(r.labs) > 1 else "").lower()
+        if (use and u.startswith("using")) or (not use and u.startswith("not")):
+            if not is_total(r):
+                out[lab(r)] = V(t, r, col)
+    return out
+
+
+def t_1_4_a(t):
+    L, P = years(t)
+    blocks = {}
+    for g, gk in (("c", ["country"]), ("i", ["institution"])):
+        u, n, up = _src(t, gk, True, L), _src(t, gk, False, L), _src(t, gk, True, P)
+        upp = _src(t, gk, True, P - 1) if P - 1 in t.years else {}
+        blocks[g] = (u, n, up, upp)
+    cu, cn, cup, _ = blocks["c"]
+    iu, inn, iup, _ = blocks["i"]
+    c1, i1 = top1(cu.items()), top1(iu.items())
+    cp1 = top1(cup.items())
+    key = (f"Reflecting all data sources and tools cited in reported examples, {tx(c1[0])} "
+           f"{'remained' if cp1[0] == c1[0] else 'became'} the most frequently reported source for country-led examples using "
+           f"{REC1} ({N(c1[1])}), while {tx(i1[0])} ranked first among institution-led examples ({N(i1[1])}).")
+    rk = rank(cu.items())
+    s = [f"For country-led examples, {tx(rk[0][0])} ranked first, reported in {N(rk[0][1] + cn.get(rk[0][0], 0))} examples, of which "
+         f"{N(rk[0][1])} used the Recommendations, compared with {N(cup.get(rk[0][0], 0))} in {P}"]
+    if len(rk) > 1:
+        s.append(f"{cap(tx(rk[1][0]))} followed with {N(rk[1][1] + cn.get(rk[1][0], 0))} examples, {N(rk[1][1])} of which used the Recommendations "
+                 f"(compared with {N(cup.get(rk[1][0], 0))} in {P})")
+    if len(rk) > 2:
+        s.append(f"{cap(tx(rk[2][0]))} accounted for {N(rk[2][1] + cn.get(rk[2][0], 0))} examples, with {N(rk[2][1])} using the Recommendations")
+    if len(rk) > 3:
+        s.append("The remaining examples using the Recommendations involved " + join([f"{tx(a)} ({N(b)})" for a, b in rk[3:]]))
+    p1 = para(*s)
+    ri = rank(iu.items())
+    s2 = [f"Among institution-led examples using the Recommendations, {tx(ri[0][0])} ranked first ({N(ri[0][1])}), followed by "
+          + join([f"{tx(a)} ({N(b)})" for a, b in ri[1:3]]),
+          f"Institution-led examples using the Recommendations and reporting {tx(ri[0][0])} {chg(ri[0][1], iup.get(ri[0][0]), P, L)}"]
+    p2 = para(*s2)
+    p3 = para("An example can report more than one data source or tool, so the figures add up to more than the number of examples")
+    return key, [p1, p2, p3]
+
+
+def t_1_4_b(t):
+    L, _ = years(t)
+    cu, cn = _src(t, ["country"], True, L), _src(t, ["country"], False, L)
+    iu, inn = _src(t, ["institution"], True, L), _src(t, ["institution"], False, L)
+    c1, i1 = top1(cu.items()), top1(iu.items())
+    sc, si = sum(cu.values()), sum(iu.values())
+    key = (f"When considering only the main data source, {tx(c1[0])} accounted for the largest share of country-led examples using "
+           f"{REC1} ({N(c1[1])} of {N(sc)}), while {tx(i1[0])} prevailed among institution-led examples ({N(i1[1])} of {N(si)}).")
+    rc = rank(cu.items())
+    p1 = para(f"Of {N(sc)} country-led examples using the Recommendations, {N(rc[0][1])} reported {tx(rc[0][0])} as their main source, followed by "
+              + join([f"{tx(a)} ({N(b)})" for a, b in rc[1:3]]),
+              f"For the {N(sum(cn.values()))} country-led examples not using the Recommendations, {tx(top1(cn.items())[0])} was the most reported main source "
+              f"({N(top1(cn.items())[1])})")
+    ri = rank(iu.items())
+    p2 = para(f"Of {N(si)} institution-led examples using the Recommendations, {N(ri[0][1])} reported {tx(ri[0][0])} as their main source, followed by "
+              + join([f"{tx(a)} ({N(b)})" for a, b in ri[1:3]]),
+              f"Each example is counted once, under its main data source or tool (see {XREF('Table 1.4.a')} for all sources)")
+    return key, [p1, p2]
+
+
+def _regions(t, grp, col):
+    return [(lab(r), V(t, r, col)) for r in rows(t, grp) if not is_total(r)]
+
+
+def consecutive_top(t, grp, name):
+    n = 0
+    for y in sorted(t.years, reverse=True):
+        rs = dict(_regions(t, grp, y))
+        if rs and rs.get(name, -1) == max(rs.values()):
+            n += 1
+        else:
+            break
+    return n
+
+
+ORD = {2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh", 8: "eighth"}
+
+
+def t_1_5(t):
+    L, P = years(t)
+    tot = find(t, r"^total$")
+    T, Tp = V(t, tot, L), V(t, tot, P)
+    rg = _regions(t, None, L)
+    rgp = dict(_regions(t, None, P))
+    rk = rank(rg)
+    k = consecutive_top(t, None, rk[0][0])
+    key = (f"{tx(rk[0][0])} {'maintained' if k > 1 else 'had'} the highest count of countries reporting examples using {REC1}"
+           + (f" for the {ORD.get(k, str(k) + 'th')} consecutive year" if k > 1 else "") + f" ({N(rk[0][1])} of {N(T)} countries). "
+           f"In {L} it was followed by {tx(rk[1][0])} ({N(rk[1][1])}).")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    p1 = para(f"The number of countries reporting country-led examples using the Recommendations {chg(T, Tp, P, L)}",
+              f"Most countries were located in {tx(rk[0][0])} ({N(rk[0][1])} of {N(T)}), followed by " + join([f"{tx(a)} ({N(b)})" for a, b in rk[1:]]),
+              f"Compared with {P}, {tx(rk[0][0])} {chg(rk[0][1], rgp.get(rk[0][0]))}, while {tx(rk[1][0])} {chg(rk[1][1], rgp.get(rk[1][0]))}")
+    p2 = para(f"As one country can report several examples each year, the country counts in this table differ from the example counts in {XREF('Table 1.6')}",
+              f"For a visual representation of country coverage, see {XREF('Map 7.2')} and {DASH}")
+    return key, [p1, p2]
+
+
+def moves(cur, prev):
+    up = [f"{tx(k)} (from {N(prev[k])} to {N(v)})" for k, v in cur if prev.get(k) is not None and v > prev[k]]
+    dn = [f"{tx(k)} (from {N(prev[k])} to {N(v)})" for k, v in cur if prev.get(k) is not None and v < prev[k]]
+    out = []
+    if up:
+        out.append("rose in " + join(up))
+    if dn:
+        out.append("declined in " + join(dn))
+    return " and ".join(out) if out else "were unchanged in every region"
+
+
+def t_1_6(t):
+    L, P = years(t)
+    gu, go = ["using"], (["overall"], ["using"])
+    us, ov = _regions(t, gu, L), _regions(t, go, L)
+    su, so = sum(b for _, b in us), sum(b for _, b in ov)
+    r1, ru = top1(ov), top1(us)
+    key = f"{tx(r1[0])} reported the highest number of country-led examples in {L} overall ({N(r1[1])} of {N(so)}). "
+    if ru[0] == r1[0]:
+        key += f"Among those using {REC1}, the region accounted for {pc(ru[1], su)} of all country-led examples ({N(ru[1])} of {N(su)})."
+    else:
+        key += f"Among those using {REC1}, {tx(ru[0])} led ({N(ru[1])} of {N(su)})."
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    rk = rank(us)
+    p1 = para(f"Of {N(su)} country-led examples using the Recommendations in {L}, {N(rk[0][1])} were reported in {tx(rk[0][0])}, followed by "
+              + join([f"{tx(a)} with {N(b)}" for a, b in rk[1:]]),
+              f"Compared with {P}, these numbers {moves(us, dict(_regions(t, gu, P)))}")
+    rko = rank(ov)
+    p2 = para(f"Considering all country-led examples, including those not using the Recommendations, {tx(rko[0][0])} led with {N(rko[0][1])} examples, followed by "
+              + join([f"{tx(a)} ({N(b)})" for a, b in rko[1:]]),
+              f"In total, country-led examples {chg(so, sum(b for _, b in _regions(t, go, P)), P, L)} (see {XREF('Table 1.1')})")
+    return key, [p1, p2]
+
+
+def t_1_7_a(t):
+    L, P = years(t)
+    ex, cy, cu = find(t, ["example"]), find(t, ["that year"]), find(t, ["cumulative"])
+    F = min(t.years)
+    c, cp = V(t, cu, L), V(t, cu, P)
+    key = (f"By {L}, {N(c)} countries had reported at least one country-led example using {REC1} since {F}, "
+           f"{N(c - cp)} more than in {P}.")
+    inc = [(y, V(t, cu, y) - V(t, cu, y - 1)) for y in t.years if y - 1 in t.years]
+    by = max(inc, key=lambda x: x[1]) if inc else None
+    p1 = para(f"In {L} alone, {N(V(t, cy, L))} countries reported {N(V(t, ex, L))} such examples",
+              f"The number of countries reporting in a given year {chg(V(t, cy, L), V(t, cy, P), P, L)}, while the number of examples {chg(V(t, ex, L), V(t, ex, P))}",
+              f"The cumulative count grew from {N(V(t, cu, F))} in {F} to {N(c)} in {L}" + (f", with the largest annual increase in {by[0]} ({N(by[1])} countries reporting for the first time)" if by else ""),
+              "This table is new in the 2026 edition")
+    return key, [p1]
+
+
+def t_1_7_b(t):
+    L, P = years(t)
+    ex, cy, cu = find(t, ["example"]), find(t, ["that year"]), find(t, ["cumulative"])
+    srcs = [("administrative data", find(t, ["of which", "administrative"])), ("a national survey", find(t, ["of which", "survey"])),
+            ("a census", find(t, ["of which", "census"]))]
+    F = min(t.years)
+    key = (f"By {L}, {N(V(t, cu, L))} countries had used {REC1} in a census, national survey or administrative data source since {F}; "
+           f"in {L} alone, {N(V(t, cy, L))} countries did so through {N(V(t, ex, L))} examples.")
+    rk = sorted(srcs, key=lambda x: -V(t, x[1], L))
+    p1 = para(f"In {L}, " + join([f"{N(V(t, r, L))} countries used the Recommendations through {n}" if k == 0 else f"{N(V(t, r, L))} through {n}"
+                                  for k, (n, r) in enumerate(rk)]),
+              f"Compared with {P}, countries using administrative data {chg(V(t, srcs[0][1], L), V(t, srcs[0][1], P))}, those using a national survey "
+              f"{chg(V(t, srcs[1][1], L), V(t, srcs[1][1], P))} and those using a census {chg(V(t, srcs[2][1], L), V(t, srcs[2][1], P))}",
+              "A country can use more than one source, so these figures add up to more than the number of countries",
+              "Examples that are only workshops, trainings, guidance or strategies are left out. This table is new in the 2026 edition")
+    return key, [p1]
+
+
+def t_1_7_c(t):
+    tot = find(t, r"^total$")
+    cs = [r for r in rows(t) if not is_total(r)]
+    rk = rank([(lab(r), V(t, r, "Examples")) for r in cs])
+    T, CL = V(t, tot, "Examples"), V(t, tot, "Country-led")
+    act = sum(1 for r in cs if str(r.vals[t.col_index("Latest year reported")]).startswith(str(G["L"])))
+    key = (f"From {G['F']} to {G['L']}, {N(T)} GAIN examples came from {N(len(cs))} countries in the Arab States region, "
+           f"{N(CL)} ({pc(CL, T)}) of them country-led, with {rk[0][0]} ({N(rk[0][1])}) and {rk[1][0]} ({N(rk[1][1])}) reporting the most.")
+    p1 = para(f"Refugees were covered in {N(V(t, tot, 'Refugees'))} examples, IDPs in {N(V(t, tot, 'IDPs'))} and stateless persons in {N(V(t, tot, 'Stateless'))}; "
+              "an example can cover more than one group",
+              f"The IRRS were used in {N(V(t, tot, 'IRRS'))} examples, the IRIS in {N(V(t, tot, 'IRIS'))} and the IROSS in {N(V(t, tot, 'IROSS'))}",
+              f"Of the {N(len(cs))} countries, {N(act)} reported at least one example in {G['L']}",
+              "Countries with no GAIN example are not listed. This country profile is new in the 2026 edition")
+    return key, [p1]
+
+
+LVL = {"global": "global", "regional": "regional", "national": "national", "country": "national"}
+
+
+def t_2_1(t):
+    L, P = years(t)
+    gu = (["using"], ["not using"])
+    lv = [(LVL.get(lab(r).lower(), tx(lab(r))), V(t, r, L)) for r in rows(t, gu) if lab(r).lower() in LVL]
+    lvp = {LVL.get(lab(r).lower()): V(t, r, P) for r in rows(t, gu) if lab(r).lower() in LVL}
+    ut = V(t, find(t, r"^total$", gu), L)
+    nt = V(t, find(t, r"^total$", ["not using"]), L)
+    dk = V(t, find(t, r"^total$", ["know"]), L)
+    rk = rank(lv)
+    key = (f"Institution-led examples using {REC1} were implemented mostly at the {rk[0][0]} level ({N(rk[0][1])} of {N(ut)}) in {L}, "
+           f"followed by the {rk[1][0]} ({N(rk[1][1])}) and {rk[2][0]} level ({N(rk[2][1])}).")
+    und = next((V(t, r, L) for r in rows(t, gu) if "undetermined" in lab(r).lower()), 0)
+    p1 = para(f"Of {N(ut + nt + dk)} institution-led examples reported in {L}, {N(ut)} used the Recommendations, {N(nt)} did not and for {N(dk)} the respondent did not know or did not report it (see {XREF('Table 1.1')})",
+              f"Compared with {P}, the number of examples using the Recommendations " + join([f"{chg(v, lvp.get(n))} at the {n} level" for n, v in lv]),
+              (lambda nl: f"Of the {N(nt)} institution-led examples not using the Recommendations, most were implemented at the {nl[0][0]} level ({N(nl[0][1])})" if nl and nl[0][1] > nt / 2
+               else (f"Of the {N(nt)} institution-led examples not using the Recommendations, {N(nl[0][1])} were implemented at the {nl[0][0]} level" if nl else ""))(
+                  rank([(LVL.get(lab(r).lower()), V(t, r, L)) for r in rows(t, ["not using"]) if lab(r).lower() in LVL])),
+              (f"For {N(und)} examples using the Recommendations, the level of implementation was not reported" if und else ""))
+    return key, [p1]
+
+
+def _pop(t, grp, use, col):
+    d = _src(t, grp, use, col)
+    only = next((v for k, v in d.items() if "only" in k.lower()), 0)
+    nat = next((v for k, v in d.items() if "national" in k.lower()), 0)
+    dk = next((v for k, v in d.items() if "know" in k.lower()), 0)
+    return only, nat, dk
+
+
+def t_2_2(t):
+    L, _ = years(t)
+    co, cn, cd = _pop(t, ["country"], True, L)
+    io, inn, idk = _pop(t, ["institution"], True, L)
+    no, nn, nd = _pop(t, ["country"], False, L)
+    jo, jn, jd = _pop(t, ["institution"], False, L)
+    share = (cn + inn) / (co + cn + cd + io + inn + idk)
+    key = (f"The national population was included alongside refugees, IDPs and stateless persons in "
+           f"{'most (' + pc(cn + inn, co + cn + cd + io + inn + idk) + ')' if share > 0.5 else pc(cn + inn, co + cn + cd + io + inn + idk)} "
+           f"of the country- and institution-led census, survey and administrative data examples using {REC1} in {L}.")
+    p1 = para("As censuses cover the national population by definition, census examples are counted as including the national population, "
+              "while respondents reporting survey and administrative data examples were asked for this information explicitly",
+              f"For country-led examples using the Recommendations, {N(cn)} included the national population alongside refugees, IDPs or stateless persons, while {N(co)} covered these groups only",
+              f"For country-led examples not using the Recommendations, {N(nn)} included the national population and {N(no)} covered refugees, IDPs or stateless persons only")
+    p2 = para(f"Institution-led examples using the Recommendations showed a {'similar' if (inn > io) == (cn > co) else 'different'} pattern: {N(inn)} included the national population and {N(io)} covered refugees, IDPs or stateless persons only",
+              f"For institution-led examples not using the Recommendations, {N(jn)} included the national population, while {N(jo)} covered these groups only",
+              (f"Respondents did not know the coverage for {N(cd + idk + nd + jd)} examples" if cd + idk + nd + jd else ""))
+    return key, [p1, p2]
+
+
+def _yes(t, grp, namer):
+    rs = [r for r in rows(t, grp) if not is_total(r)]
+    return [(namer(lab(r)), V(t, r, "Yes"), V(t, r, "Total"), V(t, r, "No answer")) for r in rs]
+
+
+def t_2_3(t):
+    L = G["L"]
+    nm = lambda s: {"mixed": "mixed use of the Recommendations"}.get(s.lower(), s + "-only examples" if s.upper() in ("IRRS", "IRIS", "IROSS") else s)
+    ov, cl, il = _yes(t, ["overall"], nm), _yes(t, ["country"], nm), _yes(t, ["institution"], nm)
+    cs = _yes(t, ["cso"], nm)
+    Y, T, NA = sum(x[1] for x in ov), sum(x[2] for x in ov), sum(x[3] for x in ov)
+    cy, ct, iy, it = sum(x[1] for x in cl), sum(x[2] for x in cl), sum(x[1] for x in il), sum(x[2] for x in il)
+    key = (f"Respondents for {of(Y, T, 'examples')} using {REC1} were aware that the data informed a policy, strategy or programme in {L}, "
+           f"with country-led examples accounting for {N(cy)} of these confirmations ({pc(cy, Y)}).")
+    c1, i1 = top1([(a, b) for a, b, _, _ in cl]), top1([(a, b) for a, b, _, _ in il])
+    p1 = para(f"Among country-led examples, awareness of policy use was confirmed for {of(cy, ct)}, with {c1[0]} recording the most confirmations ({N(c1[1])})",
+              f"Among institution-led examples, it was confirmed for {of(iy, it)}, led by {i1[0]} ({N(i1[1])})",
+              (f"CSO-led or other examples confirmed policy use in {N(sum(x[1] for x in cs))} of {N(sum(x[2] for x in cs))} cases" if cs else ""),
+              f"No answer was given for {N(NA)} examples")
+    return key, [p1]
+
+
+def t_2_4(t):
+    L = G["L"]
+    cl, il = _yes(t, ["country"], tx), _yes(t, ["institution"], tx)
+    c1, i1 = top1([(a, b) for a, b, _, _ in cl]), top1([(a, b) for a, b, _, _ in il])
+    ct = dict((a, c) for a, _, c, _ in cl); it_ = dict((a, c) for a, _, c, _ in il)
+    key = (f"Among country-led examples using {REC1}, {c1[0]} recorded the most confirmed awareness of policy use ({N(c1[1])} of {N(ct[c1[0]])}) in {L}, "
+           f"while {i1[0]} ranked highest among institution-led examples ({N(i1[1])} of {N(it_[i1[0]])}).")
+    rc = rank([(a, b) for a, b, _, _ in cl])
+    shares = [(a, b / c, b, c) for a, b, c, _ in cl if c >= 5]
+    hs = max(shares, key=lambda x: x[1]) if shares else None
+    p1 = para(f"For country-led examples using the Recommendations, {rc[0][0]} led with {N(rc[0][1])} confirmed responses out of {N(ct[rc[0][0]])}, followed by "
+              + join([f"{a} ({N(b)})" for a, b in rc[1:4]]),
+              (f"Among sources with at least five examples, {hs[0]} showed the highest share of confirmed awareness ({pc(hs[2], hs[3])}, {N(hs[2])} of {N(hs[3])})" if hs else ""))
+    ri = rank([(a, b) for a, b, _, _ in il])
+    p2 = para(f"For institution-led examples using the Recommendations, {ri[0][0]} recorded {N(ri[0][1])} confirmed responses out of {N(it_[ri[0][0]])}, followed by "
+              + join([f"{a} ({N(b)})" for a, b in ri[1:4]]))
+    return key, [p1, p2]
+
+
+def t_2_5(t):
+    L = G["L"]
+    ix = [i for i, c in enumerate(t.cols) if c.lower() == "total"]
+    if len(ix) < 2:
+        raise LookupError("two Total columns (country-led, institution-led) expected")
+    comp = [r for r in rows(t) if not re.search(r"^(other|don't know)", lab(r).lower())]
+    c = [(tx(lab(r)), B.num(r.vals[ix[0]]) or 0) for r in comp]
+    i = [(tx(lab(r)), B.num(r.vals[ix[1]]) or 0) for r in comp]
+    c1, i1 = top1(c), top1(i)
+    if c1[0] == i1[0]:
+        key = (f"{cap(c1[0])} was the most frequently used element of {REC1} for both country-led and institution-led examples in {L}, "
+               f"selected {N(c1[1])} and {N(i1[1])} times respectively.")
+    else:
+        key = (f"{cap(c1[0])} was the element of {REC1} used most often in country-led examples in {L} ({N(c1[1])}), "
+               f"while {i1[0]} ranked first among institution-led examples ({N(i1[1])}).")
+    rc, ri = rank(c), rank(i)
+    p1 = para(f"For country-led examples, {rc[0][0]} element was selected {N(rc[0][1])} times, followed by {rc[1][0]} ({N(rc[1][1])}) and {rc[2][0]} ({N(rc[2][1])})",
+              f"{cap(rc[3][0])} was reported {N(rc[3][1])} times, {rc[4][0]} {N(rc[4][1])} times and {rc[5][0]} {N(rc[5][1])} times")
+    p2 = para(f"For institution-led examples, {ri[0][0]} element was again selected most often ({N(ri[0][1])})" if ri[0][0] == rc[0][0]
+              else f"For institution-led examples, {ri[0][0]} element was selected most often ({N(ri[0][1])})",
+              f"It was followed by {ri[1][0]} ({N(ri[1][1])}) and {ri[2][0]} ({N(ri[2][1])})",
+              "An example can use several components of several sets of the Recommendations, so the counts are selections, not examples")
+    p1 = p1.replace("the statistical framework or population group element", "the statistical framework or population group element")
+    p1 = re.sub(r"For country-led examples, (?!the statistical)([a-z])", lambda m: "For country-led examples, the " + m.group(1), p1)
+    p2 = re.sub(r"examples, (?!the statistical)([a-z][^,]*?) element", lambda m: f"examples, the {m.group(1)} element", p2)
+    return key, [p1, p2]
+
+
+CH_SKIP = r"^(other|don't know|not labelled|no response|challenges faced|no challenges)"
+
+
+def _types(t, grp, col):
+    return [(tx(lab(r)), V(t, r, col)) for r in rows(t, grp) if not re.search(CH_SKIP, lab(r).lower())]
+
+
+def _counts(t, L):
+    f = find(t, r"^challenges faced"); n = find(t, ["no challenges"]); r = find(t, ["no response"])
+    return V(t, f, L), V(t, f, L) + V(t, n, L) + V(t, r, L)
+
+
+def t_2_6(t):
+    L, P = years(t)
+    f, a = _counts(t, L); fp, ap = _counts(t, P)
+    ov, ovp = _types(t, ["overall"], L), dict(_types(t, ["overall"], P))
+    o1 = top1(ov)
+    same = top1(list(ovp.items()))[0] == o1[0]
+    key = (("While most examples did not report challenges, " if f / a < 0.5 else "")
+           + f"{o1[0]} {'remained' if same else 'were' if o1[0].endswith('s') else 'was'} the top challenge reported across the examples that did ({N(o1[1])}). "
+           f"Overall, {of(f, a, 'examples')} reported challenges in {L}, compared with {of(fp, ap)} in {P}.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    c, i = _types(t, ["country"], L), _types(t, ["institution"], L)
+    newc = [(a, b) for a, b in ov if b and not any(dict(_types(t, ["overall"], y)).get(a) for y in t.years if y < L)]
+    p1 = para(f"For country-led examples, {lead(c, 'the most common challenge', 'the most common challenges')}",
+              f"{cap(top1(c)[0])} {chg(top1(c)[1], dict(_types(t, ['country'], P)).get(top1(c)[0]), P, L)}")
+    p2 = para(f"For institution-led examples, {lead(i, 'the most common challenge', 'the most common challenges')}",
+              (f"{cap(join([a for a, _ in newc]))}, a type of challenge first recorded in {L}, was reported {N(sum(b for _, b in newc))} times" if newc else ""),
+              "An example can report more than one challenge")
+    return key, [p1, p2]
+
+
+def t_2_7(t):
+    L, P = years(t)
+    f, a = _counts(t, L); fp, ap = _counts(t, P)
+    ov = rank(_types(t, ["overall"], L))
+    key = (f"Challenges related to the application of {REC1} were reported in {of(f, a, 'country-led examples')} using them in {L}, "
+           f"compared with {of(fp, ap)} in {P}. {cap(ov[0][0])} and {ov[1][0]} were the two most common challenges reported in {L}.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    c, i = _types(t, ["country"], L), _types(t, ["institution"], L)
+    p1 = para(f"For country-led examples, {lead(c, 'the most reported challenge', 'the most reported challenges', 2)}",
+              f"For institution-led examples, {lead(i, 'the most reported challenge', 'the most reported challenges', 3)}",
+              "Free-text answers were grouped into the listed types, and an example can report more than one challenge")
+    p1 = re.sub(r"For institution-led examples, (.*?) were the most reported challenges", r"For institution-led examples, the most reported challenge was \1", p1)
+    return key, [p1]
+
+
+def t_2_8(t):
+    L, P = years(t)
+    a = find(t, ["all", "country-led"]); w = find(t, ["with partnerships"])
+    io, no, ac = find(t, ["international"]), find(t, ["national"], None), find(t, ["academia"])
+    no = next(r for r in rows(t) if "national" in lab(r).lower() and "international" not in lab(r).lower())
+    A, W, Ap, Wp = V(t, a, L), V(t, w, L), V(t, a, P), V(t, w, P)
+    typ = [("international organizations", V(t, io, L)), ("other national organizations", V(t, no, L))]
+    rt = rank(typ)
+    key = (f"Partnerships were reported in {of(W, A, 'country-led examples')} in {L}, compared with {of(Wp, Ap)} in {P}. "
+           f"Partnerships with {rt[0][0]} were the most frequently reported ({N(rt[0][1])}), followed by those with {rt[1][0]} ({N(rt[1][1])}).")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    wg = (["with partnerships"], ["without"])
+    reg = {}
+    for r in rows(t):
+        g = (r.group or "").lower()
+        if r.group and lab(r) and not is_total(r) and any(k in g for k in ("partnership", "know", "response")):
+            d = reg.setdefault(lab(r), [0, 0, 0])
+            d[1] += V(t, r, L)
+            if _match(g, wg):
+                d[0] += V(t, r, L); d[2] += V(t, r, P)
+    rk = sorted(reg.items(), key=lambda x: -x[1][0])
+    s = [f"Analysing country-led examples using the Recommendations by region, {tx(rk[0][0])} recorded the highest number with partnerships "
+         f"({N(rk[0][1][0])} of {N(rk[0][1][1])} country-led examples in the region), followed by "
+         + join([f"{tx(k)} ({N(v[0])} of {N(v[1])})" for k, v in rk[1:4] if v[0]])]
+    s.append(f"Compared with {P}, examples with partnerships in {tx(rk[0][0])} {chg(rk[0][1][0], rk[0][1][2])}")
+    if V(t, ac, L) < 10:
+        s.append(f"Partnerships with academia remained rare ({N(V(t, ac, L))})")
+    return key, [para(*s)]
+
+
+def t_2_9(t):
+    L, P = years(t)
+    rs = [r for r in rows(t) if not is_total(r)]
+    cur = rank([(lab(r), V(t, r, L)) for r in rs])
+    prv = rank([(lab(r), V(t, r, P)) for r in rs])
+    full = short_org
+    key = (f"{full(cur[0][0])} {'remained' if cur[0][0] == prv[0][0] else 'became'} the most frequently mentioned partner in GAIN examples with partnerships in {L} ({N(cur[0][1])}), "
+           f"followed by {full(cur[1][0])} ({N(cur[1][1])}) and {full(cur[2][0])} ({N(cur[2][1])}).")
+    pv = dict(prv)
+    s = [f"Mentions of {short_org(cur[0][0])} {chg(cur[0][1], pv.get(cur[0][0]), P, L)}"]
+    s.append(join([f"{short_org(k)} {chg(v, pv.get(k))}" for k, v in cur[1:4]]))
+    F = min(t.years)
+    tot = rank([(lab(r), V(t, r, "Total")) for r in rs]) if any(c.lower() == "total" for c in t.cols) else []
+    if tot:
+        s.append(f"From {F} to {L}, {short_org(tot[0][0])} was mentioned {N(tot[0][1])} times in all")
+    s.append("All example leads are included from this edition, so figures for earlier years are not directly comparable with GAIN Tables 2025 [to confirm]")
+    return key, [para(*s)]
+
+
+DUR = [("less than 1", "in less than one year"), ("1 year and up to 3", "in one to three years"),
+       ("3 years and up to 5", "in three to five years"), ("more than 5", "in more than five years"),
+       ("no end", "with no planned end date"), ("undetermined", "with an undetermined duration")]
+
+
+def dur_name(c):
+    for k, v in DUR:
+        if k in c.lower():
+            return v
+    return c.lower()
+
+
+def t_2_10(t):
+    dcols = [c for c in t.cols if c.lower() != "total"]
+    def block(grp, use):
+        rs = [r for r in rows(t, grp) if (r.labs[0].lower().startswith("using") == use) and not is_total(r)]
+        return rs
+    def dsum(rs, c):
+        return sum(V(t, r, c) for r in rs)
+    cl = [r for r in rows(t, ["country"]) if not is_total(r)]
+    il = [r for r in rows(t, ["institution"]) if not is_total(r)]
+    dc = top1([(c, dsum(cl, c)) for c in dcols]); di = top1([(c, dsum(il, c)) for c in dcols])
+    allr = cl + il
+    src = {}
+    for r in allr:
+        src[lab(r)] = src.get(lab(r), 0) + V(t, r, dc[0])
+    s1 = top1(src.items())
+    both = dc[0] == di[0]
+    key = (f"Most examples are expected to be completed {dur_name(dc[0])}"
+           + (", for both country-led and institution-led examples" if both else f" for country-led examples and {dur_name(di[0])} for institution-led examples")
+           + f". {cap(tx(s1[0]))} account for the largest number of examples with this duration ({N(s1[1])} source mentions).")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
+    cu = block(["country"], True); iu = block(["institution"], True)
+    d1 = dc[0]
+    rc = rank([(tx(lab(r)), V(t, r, d1)) for r in cu])
+    rcn = rank([(tx(lab(r)), V(t, r, dcols[1])) for r in cu]) if len(dcols) > 1 else []
+    ne = next((c for c in dcols if "no end" in c.lower()), None)
+    rne = rank([(tx(lab(r)), V(t, r, ne)) for r in cu]) if ne else []
+    p1 = para(f"Among country-led examples using the Recommendations and expected to be completed {dur_name(d1)}, {rc[0][0]} were the most common source ({N(rc[0][1])}), followed by "
+              + join([f"{a} ({N(b)})" for a, b in rc[1:3]]),
+              (f"For those expected to take {dur_name(dcols[1]).replace('in ', '')}, {rcn[0][0]} again led ({N(rcn[0][1])})" if rcn else ""),
+              (f"Where no end date was planned, {rne[0][0]} were the most frequent ({N(rne[0][1])})" if rne else ""))
+    p1 = p1.replace("administrative data were", "administrative data was").replace("Tools and Other were", "Tools and Other were")
+    ri = rank([(tx(lab(r)), V(t, r, d1)) for r in iu])
+    p2 = para(f"For institution-led examples using the Recommendations and expected to finish {dur_name(d1)}, {ri[0][0]} accounted for the highest number ({N(ri[0][1])}), followed by "
+              + join([f"{a} ({N(b)})" for a, b in ri[1:3]]),
+              "Counts are source mentions for all examples reported from 2021 to 2026: an example can report more than one data source")
+    return key, [p1, p2]
+
+
+POS = [("migration and displacement in position", "positions covering both migration and displacement"),
+       ("displacement and statelessness only", "positions covering displacement and statelessness only"),
+       ("head or deputy", "heads or deputy heads of organizations whose mandate covers migration and displacement"),
+       ("generic focal point", "generic focal-point positions whose scope could not be determined"),
+       ("no data", "respondents with no data on their position")]
+
+
+def pos_name(s):
+    for k, v in POS:
+        if k in s.lower():
+            return v
+    return tx(s)
+
+
+def t_3_1(t):
+    L, P = years(t)
+    ov = [(pos_name(lab(r)), V(t, r, L)) for r in rows(t, ["overall"])]
+    ovp = [(pos_name(lab(r)), V(t, r, P)) for r in rows(t, ["overall"])]
+    T = sum(b for _, b in ov)
+    o1, p1_ = top1(ov), top1(ovp)
+    key = (f"In {L}, {o1[0]} accounted for the largest group of GAIN Survey examples, with {N(o1[1])} of {N(T)} ({pc(o1[1], T)})"
+           + (f", as in {P}." if o1[0] == p1_[0] else f", replacing {p1_[0]}, the largest group in {P}."))
+    c = [(pos_name(lab(r)), V(t, r, L)) for r in rows(t, ["country"])]
+    i = [(pos_name(lab(r)), V(t, r, L)) for r in rows(t, ["institution"])]
+    p = para(f"For country-led examples, {lead(c, 'the largest group was', 'the largest groups were', 2).replace(' was was ', ' was ').replace(' were were ', ' were ')}",
+             f"For institution-led examples, {lead(i, 'the largest group was', 'the largest groups were', 2).replace(' was was ', ' was ').replace(' were were ', ' were ')}",
+             "Position categories are inferred from the job title given by the respondent")
+    return key, [p]
+
+
+def t_3_2(t):
+    L, P = years(t)
+    src, idq = find(t, r"^survey and census sources$"), find(t, ["identification"])
+    S, I, Sp, Ip = V(t, src, L), V(t, idq, L), V(t, src, P), V(t, idq, P)
+    q = [(tx(lab(r)), V(t, r, L)) for r in rows(t, ["overall"]) if r not in (src, idq) and not re.search(r"^other", lab(r).lower())]
+    key = (f"Specific questions to identify displaced or stateless populations were used in {of(I, S, 'survey and census sources')} in {L}, "
+           f"compared with {of(Ip, Sp)} in {P}. Taking country- and institution-led examples together, the most used were {ranked(q, 3)}.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) (?=[A-Z])", key))
+    c = [(tx(lab(r)), V(t, r, L)) for r in rows(t, ["country"]) if not re.search(r"^other", lab(r).lower())]
+    i = [(tx(lab(r)), V(t, r, L)) for r in rows(t, ["institution"]) if not re.search(r"^other", lab(r).lower())]
+    p1 = para(f"For country-led examples, {lead(c, 'the most common identification question', 'the most common identification questions')}",
+              f"For institution-led examples, {lead(i, 'the most common question', 'the most common questions')}",
+              f"Compared with {P}, the number of survey and census sources using identification questions {chg(I, Ip)}",
+              f"Data sources follow {XREF('Table 1.4.a')}; a source can use more than one identification question")
+    return key, [p1]
+
+
+PUB_SKIP = r"^(other|don't know|act0|no response|no publications|publications seen)"
+
+
+def t_4_1(t):
+    L, P = years(t)
+    seen, no, nr = find(t, (["seen"], ["no "])), find(t, ["no publications"]), find(t, ["no response"])
+    S, Sp, T = V(t, seen, L), V(t, seen, P), V(t, seen, L) + V(t, no, L) + V(t, nr, L)
+    pubs = [(tx(lab(r)), V(t, r, L)) for r in rows(t) if not re.search(PUB_SKIP, lab(r).lower())]
+    rk = rank(pubs)
+    verb = "continued to rise in visibility" if S > Sp else "were seen by fewer respondents"
+    key = (f"EGRISS publications {verb}, with {of(S, T, 'respondents')} reporting seeing or receiving them in {L}, compared with {N(Sp)} in {P}. "
+           f"{cap(rk[0][0])} and {rk[1][0]} were the most visible, at {N(rk[0][1])} and {N(rk[1][1])} mentions respectively.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) (?=[A-Z])", key))
+    new = [(tx(lab(r)), V(t, r, L)) for r in rows(t) if not re.search(PUB_SKIP, lab(r).lower())
+           and V(t, r, L) and not any(V(t, r, y) for y in t.years if y < L)]
+    rest = [x for x in rk[2:] if x[0] not in [a for a, _ in new]]
+    p = para(f"Next came {join([f'{a} ({N(b)})' for a, b in rest[:3]])}",
+             (f"Options added in {L} were also cited: " + join([f"{a} ({N(b)})" for a, b in rank(new)]) if new else ""),
+             f"Respondents who had not seen or received any EGRISS publication {chg(V(t, no, L), V(t, no, P))}")
+    return key, [p]
+
+
+def t_4_2(t):
+    L, P = years(t)
+    y, n, nr = find(t, ["had an impact"]), find(t, ["not have"]), find(t, ["no response"])
+    Y, Tt, Yp, Tp = V(t, y, L), V(t, y, L) + V(t, n, L) + V(t, nr, L), V(t, y, P), V(t, y, P) + V(t, n, P) + V(t, nr, P)
+    imp = [(tx(lab(r)), V(t, r, L)) for r in rows(t) if r not in (y, n, nr) and not re.search(r"^(other|don't know|act0)", lab(r).lower())]
+    key = (f"The positive impact of EGRISS publications {'continued to grow' if Y > Yp else 'was reported less often'}, "
+           f"now reported by {N(Y)} of {N(Tt)} respondents ({pc(Y, Tt)}), compared with {N(Yp)} of {N(Tp)} in {P}.")
+    rk = rank(imp)
+    gone = [(tx(lab(r)), V(t, r, P)) for r in rows(t) if r not in (y, n, nr) and V(t, r, P) and not V(t, r, L)
+            and not re.search(r"^(other|don't know)", lab(r).lower())]
+    p = para(f"{cap(rk[0][0])} was the most frequently cited impact ({N(rk[0][1])}), followed by {join([f'{a} ({N(b)})' for a, b in rk[1:3]])}",
+             f"Only {N(V(t, n, L))} respondents said that the publications had no impact" if V(t, n, L) else "",
+             (f"No respondent cited {join([a for a, _ in gone])} in {L}" if gone else ""))
+    return key, [p]
+
+
+def t_5_1(t):
+    tot = find(t, r"^total$")
+    T, R = V(t, tot, "Total"), V(t, tot, "Reported")
+    ip = V(t, tot, "Implementation (in progress)"); cp_ = V(t, tot, "Completed (fulfilled)")
+    grf, gain, nod = find(t, ["grf database"]), find(t, ["gain"]), find(t, ["no data"])
+    key = (f"Global Refugee Forum (GRF) pledges on statistical inclusion show progress based on data from the GRF Database, supplemented by GAIN {G['L']} data. "
+           f"Of {N(T)} pledges, {N(R)} reported progress, with implementation ongoing for {'the majority' if ip > R / 2 else 'many'} ({N(ip)}) and only {N(cp_)} considered fulfilled.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) (?=[A-Z])", key))
+    leads = [(tx(lab(r)), V(t, r, "Total")) for r in rows(t) if lab(r).lower() in
+             ("states", "international organizations", "civil society organizations", "academics and researchers", "private sector organizations")]
+    p = para(f"Progress data came primarily from the GRF Database ({N(V(t, grf, 'Reported'))} pledges), with GAIN Survey data supplementing {N(V(t, gain, 'Reported'))}; no update was available for {N(V(t, nod, 'Total'))}",
+             f"{ranked(leads, 2).replace(', followed by', ' made the most pledges, followed by', 1)}")
+    return key, [p]
+
+
+def t_5_2(t):
+    L, P = years(t)
+    pc_ = next((c for c in t.cols if c.rstrip("*").isdigit() and int(c.rstrip("*")) < L), None)
+    Pp = pc_.rstrip("*") if pc_ else None
+    def tri(grp, col):
+        l, n, d = find(t, (["linked"], ["not"]), grp), find(t, ["not linked"], grp), find(t, ["know"], grp)
+        return V(t, l, col), V(t, n, col), V(t, d, col)
+    l, n, d = tri(["overall"], L)
+    lp, np_, dp = tri(["overall"], Pp)
+    strong = l / (l + n + d) >= 0.6
+    key = (f"Links between examples reported in GAIN and GRF pledges {'remain strong' if strong else 'are mixed'}. Of {N(l + n + d)} GAIN {L} examples submitted by "
+           f"organizations that also hold GRF pledges on statistical inclusion, {N(l)} ({pc(l, l + n + d)}) are directly linked to those pledges, compared with {N(lp)} of {N(lp + np_ + dp)} in {Pp}.")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) (?=[A-Z])", key))
+    cl, il = tri(["country"], L), tri(["institution"], L)
+    clp, ilp = tri(["country"], Pp), tri(["institution"], Pp)
+    p = para(f"Of the linked examples, {N(il[0])} were institution-led and {N(cl[0])} country-led, compared with {N(ilp[0])} and {N(clp[0])} in {Pp}",
+             f"For {N(d)} examples the link was not known or not reported")
+    return key, [p]
+
+
+def _future(t, grp, col):
+    return [(tx(lab(r)), V(t, r, col)) for r in rows(t, grp) if not is_total(r)]
+
+
+def t_6_1(t):
+    col = t.cols[0]
+    c, i, s = _future(t, ["country"], col), _future(t, ["institution"], col), _future(t, ["cso"], col)
+    C, I, S = sum(b for _, b in c), sum(b for _, b in i), sum(b for _, b in s)
+    c1, i1 = top1(c), top1(i)
+    if c1[0] == i1[0]:
+        key = (f"A total of {N(C + I + S)} future examples were reported in {G['L']}, with {c1[0]} expected to remain the most common main source "
+               f"for both country-led ({N(c1[1])}) and institution-led examples ({N(i1[1])}) (see {XREF('Table 1.4.a')}).")
+    else:
+        key = (f"A total of {N(C + I + S)} future examples were reported in {G['L']}, with {c1[0]} expected to be the most common main source for country-led examples "
+               f"({N(c1[1])}) and {i1[0]} for institution-led examples ({N(i1[1])}).")
+    p = para(f"Building on previous rounds, GAIN {G['L']} continued collecting data on future and planned examples aimed at furthering the statistical inclusion of refugees, IDPs and stateless persons",
+             f"Country-led future examples numbered {N(C)}, most often based on {ranked(c, 3)}",
+             f"Institution-led examples numbered {N(I)}, led by {ranked(i, 3)}",
+             (f"CSO-led or other examples added {N(S)}" if S else ""))
+    p = p.replace("most often based on ", "most often based on ")
+    return key, [p]
+
+
+def t_6_2(t):
+    col = "Total"
+    pop = [(lab(r), V(t, r, col)) for r in rows(t, ["population"])]
+    reg = [(lab(r), V(t, r, col)) for r in rows(t, ["region"])]
+    lead = [(lab(r), V(t, r, col)) for r in rows(t, ["lead"])]
+    T = sum(b for _, b in pop)
+    cl = next(b for a, b in lead if "country" in a.lower()); il = next(b for a, b in lead if "institution" in a.lower() or "international" in a.lower())
+    mixed = next(b for a, b in pop if "more than one" in a.lower() or a.lower() == "mixed")
+    near = abs(cl - il) <= 0.15 * T
+    key = ((f"Future examples are nearly equally split between country-led ({N(cl)}) and institution-led examples ({N(il)}). " if near else
+            f"{'Institution-led' if il > cl else 'Country-led'} examples account for most future examples ({N(max(il, cl))} of {N(T)}), with {'country-led' if il > cl else 'institution-led'} examples making up {N(min(il, cl))}. ")
+           + (f"Most cover more than one population group" if mixed > T / 2 else "Examples covering more than one population group are the most common")
+           + f" ({N(mixed)} examples, {pc(mixed, T)} of all future examples).")
+    key = " ".join(fin(s) for s in re.split(r"(?<=\.) (?=[A-Z])", key))
+    named_reg = [(tx(a), b) for a, b in reg if a.lower() != "other"]
+    oth = next((b for a, b in reg if a.lower() == "other"), 0)
+    rr = rank(named_reg)
+    single = rank([(tx(a).replace("only", "only"), b) for a, b in pop if "only" in a.lower()])
+    p = para(f"{tx(rr[0][0])} ({N(rr[0][1])}) and {tx(rr[1][0])} ({N(rr[1][1])}) account for the two largest regional concentrations"
+             + (f", while for {N(oth)} future examples the region is recorded as \u201cOther\u201d [to confirm]" if oth else ""),
+             f"{cap(single[0][0])} examples ({N(single[0][1])}) and {single[1][0]} examples ({N(single[1][1])}) follow those covering more than one group",
+             (lambda srcs: "Across all leads, the most common planned main sources are " + join([f"{x} ({N(y)})" for x, y in rank(srcs)[:3]]))(
+                 [(tx(c), sum(V(t, r, c) for r in rows(t, ["lead"]))) for c in t.cols if c.lower() not in ("total", "other")]))
+    p = p.replace("only examples", "-only examples").replace("refugees -only", "refugee-only").replace("iDPs -only", "IDP-only").replace("IDPs -only", "IDP-only").replace("Refugees -only", "Refugee-only").replace("stateless persons -only", "stateless-only")
+    return key, [p]
+
+
+TEXT = {k[2:].replace("_", "."): v for k, v in list(globals().items()) if k.startswith("t_") and callable(v)}
+SHORT = {"2.9", "3.1", "4.1", "5.1", "5.2"}
+
+
+# ============================================================================
+# 4. References, titles, footnotes (2025 mapping as placeholder)
+# ============================================================================
+REF25 = {"1.1": "Figure 2, pg. 25", "1.2": "Figure 3, pg. 26", "1.3": "pg. 25", "1.4.a": "Figure 5, pg. 28",
+         "1.6": "Figure 4, pg. 26", "2.1": "pg. 30", "2.3": "pg. 30", "2.5": "pg. 28", "2.6": "Figure 6, pg. 29",
+         "2.8": "pg. 29", "2.9": "pg. 29", "6.1": "Figure 7, pg. 31"}
+NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c"}
+SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", "3": "Methodological Developments",
+             "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
+CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1"}
+
+
+def ref_line(tid):
+    if tid in REF25:
+        return f"(Annual Report: {REF25[tid]})", "[2026 AR ref to confirm]"
+    return "(Not in the Annual Report)", ("[new table; 2026 AR ref to confirm]" if tid in NEW_TABLES else "[2026 AR ref to confirm]")
+
+
+def footnote(t, has_chart):
+    L = G["L"]
+    ref = REF25.get(t.id)
+    if ref:
+        m = re.match(r"(Figure \d+), pg\. (\d+)", ref)
+        what = (f"{m.group(1)} on page {m.group(2)}" if m else f"analysis on page {ref.replace('pg. ', '')}")
+        first = f"Table {t.id} supports {what} in the {L} Annual Report" + (" (replicated above)." if has_chart and m else ".")
+    else:
+        first = f"Table {t.id} is not featured in the {L} Annual Report."
+    f = re.sub(r"\s+", " ", t.footnote or "").strip()
+    f = re.sub(r"\s*Source: GAIN[^.]*\.", "", f)
+    f = re.sub(r"`([^`]*)`", r"\1", f)
+    f = re.sub(r"\bNOT\b", "not", f)
+    parts = re.split(r"\s(?=\*{1,2}\s?['A-Z])", f)
+    main, stars = parts[0], parts[1:]
+    if main and not main.startswith("Table"):
+        main = "In addition, the table shows: " + main[0].lower() + main[1:] if False else main
+    return [first + " " + main] + stars
+
+
+def clean_title(t):
+    cap_ = re.sub(r"^\s*Table\s+[\d.a-z]+\s*:\s*", "", t.caption or "").strip()
+    s = cap_ or t.title_src
+    s = re.sub(r"(20\d\d)\s*[-\u2010\u2011\u2012]\s*(20\d\d)", "\\1\u2013\\2", s)
+    return s
+
+
+# ============================================================================
+# 5. Charts (2025 style: pills with dots, donut, lollipops)
+# ============================================================================
+C_DARK, C_LIGHT, I_DARK, I_LIGHT = "#3d6cc0", "#c8d5ef", "#4cc3c9", "#c7edef"
+FONT = "font-family=\"'Avenir Next', Avenir, 'Helvetica Neue', Arial, sans-serif\""
+
+
+def wrapw(s, k):
+    ws, out, cur = s.split(), [], ""
+    for w in ws:
+        if cur and len(cur) + 1 + len(w) > k:
+            out.append(cur); cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    if cur:
+        out.append(cur)
+    return out
+
+
+def nice_step(vmax, n=5):
+    raw = max(vmax, 1) / n
+    e = 10 ** math.floor(math.log10(raw))
+    return next(m * e for m in (1, 2, 2.5, 5, 10) if m * e >= raw)
+
+
+def legend(items, x, y, W):
+    o, cx = [], x
+    for lab_, col, kind in items:
+        if kind == "dot":
+            o.append(f'<circle cx="{cx + 4}" cy="{y}" r="3.6" fill="{col}"/>')
+        else:
+            o.append(f'<circle cx="{cx + 4}" cy="{y}" r="3.4" fill="#fff" stroke="{col}" stroke-dasharray="1.2 1"/>'
+                     f'<circle cx="{cx + 4}" cy="{y}" r="1.2" fill="{col}"/>')
+        o.append(f'<text x="{cx + 10}" y="{y + 2.4}" font-size="6.6" fill="{col}">{esc(lab_)}</text>')
+        cx += 16 + len(lab_) * 3.45
+        if cx > x + W - 40:
+            cx = x; y += 11
+    return "".join(o), y
+
+
+def svg_pills(groups, legend_items, W=300, H=215):
+    """groups: [(xlabel, [(overall, using, light, dark), ...])]. 2025 Table 1.1 / 1.4.a style."""
+    vals = [v for _, bars in groups for b in bars for v in b[:2] if v is not None]
+    step = nice_step(max(vals + [1]), 5)
+    top = step * math.ceil(max(vals + [1]) / step)
+    lg, ly = legend(legend_items, 30, 8, W - 30)
+    y0, y1 = ly + 24, H - 26
+    yv = lambda v: y1 - (y1 - y0) * v / top
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>', lg]
+    k = 0
+    while k * step <= top + 1e-9:
+        v = k * step
+        o.append(f'<line x1="26" x2="{W - 4}" y1="{yv(v):.1f}" y2="{yv(v):.1f}" stroke="#e6ebf2" stroke-width="0.6"/>'
+                 f'<text x="20" y="{yv(v) + 2.2:.1f}" font-size="6.4" fill="#6b7385" text-anchor="end">{B.n(v)}</text>')
+        k += 1
+    gw = (W - 34) / len(groups)
+    nb = max(len(b) for _, b in groups)
+    bw = min(16, gw * 0.7 / nb)
+    for gi, (xl, bars) in enumerate(groups):
+        gx = 30 + gi * gw + (gw - nb * bw - (nb - 1) * 3) / 2
+        for bi, (ov, us, light, dark) in enumerate(bars):
+            x = gx + bi * (bw + 3)
+            cxm = x + bw / 2
+            if ov is not None:
+                yt = yv(ov)
+                o.append(f'<rect x="{x:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{max(y1 - yt, 0.5):.1f}" rx="{bw / 2:.1f}" fill="{light}" fill-opacity="0.75" stroke="{dark}" stroke-width="0.5" stroke-dasharray="1.4 1.2"/>')
+                o.append(f'<text x="{cxm:.1f}" y="{yt - 3:.1f}" font-size="6.6" font-weight="600" fill="{dark}" text-anchor="middle">{B.n(ov)}</text>')
+            if us is not None:
+                yu = yv(us)
+                o.append(f'<circle cx="{cxm:.1f}" cy="{yu:.1f}" r="{bw * 0.45:.1f}" fill="{dark}" fill-opacity="0.35"/>'
+                         f'<circle cx="{cxm:.1f}" cy="{yu:.1f}" r="1.5" fill="{dark}"/>')
+                if ov is None or abs(yv(ov) - yu) > 14:
+                    o.append(f'<text x="{cxm:.1f}" y="{yu + bw * 0.45 + 7:.1f}" font-size="6.4" fill="{dark}" text-anchor="middle">{B.n(us)}</text>')
+                else:
+                    o.append(f'<text x="{cxm:.1f}" y="{min(yu + bw * 0.45 + 7, y1 - 2):.1f}" font-size="6.4" fill="{dark}" text-anchor="middle">{B.n(us)}</text>')
+        for li, line in enumerate(wrapw(xl, 12)[:2]):
+            o.append(f'<text x="{30 + gi * gw + gw / 2:.1f}" y="{y1 + 9 + li * 7.5:.1f}" font-size="6.6" fill="#4b5468" text-anchor="middle">{esc(line)}</text>')
+    o.append("</svg>")
+    return "".join(o), H
+
+
+def svg_hlolli(items, series, W=300, legend_items=None):
+    """items: [(label, [v per series])] horizontal bars ending in a dot, 2025 1.6 / 2.6 style."""
+    rh = 17 if len(series) == 1 else 22
+    lg, ly = legend(legend_items, 6, 8, W) if legend_items else ("", -6)
+    top = ly + 14
+    H = top + len(items) * rh + 20
+    vmax = max([v for _, vs in items for v in vs if v is not None] + [1])
+    step = nice_step(vmax, 5)
+    tmax = step * math.ceil(vmax / step)
+    labw = 92
+    x0, x1 = labw, W - 18
+    xv = lambda v: x0 + (x1 - x0) * v / tmax
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>', lg]
+    k = 0
+    while k * step <= tmax + 1e-9:
+        v = k * step
+        o.append(f'<line x1="{xv(v):.1f}" x2="{xv(v):.1f}" y1="{top - 4}" y2="{H - 16}" stroke="#e6ebf2" stroke-width="0.6"/>'
+                 f'<text x="{xv(v):.1f}" y="{H - 8}" font-size="6.2" fill="#6b7385" text-anchor="middle">{B.n(v)}</text>')
+        k += 1
+    for i, (lab_, vs) in enumerate(items):
+        yc = top + i * rh + rh / 2
+        ls = wrapw(lab_, 26)[:2]
+        for li, line in enumerate(ls):
+            o.append(f'<text x="{labw - 5}" y="{yc + 2.2 + (li - (len(ls) - 1) / 2) * 7:.1f}" font-size="6.4" fill="#4b5468" text-anchor="end">{esc(line)}</text>')
+        for si, (v, (light, dark)) in enumerate(zip(vs, series)):
+            if v is None:
+                continue
+            yy = yc + (si - (len(series) - 1) / 2) * 7
+            bh = 7 if len(series) == 1 else 5
+            o.append(f'<rect x="{x0}" y="{yy - bh / 2:.1f}" width="{max(xv(v) - x0, 0.5):.1f}" height="{bh}" rx="{bh / 2}" fill="{light}"/>'
+                     f'<circle cx="{xv(v):.1f}" cy="{yy:.1f}" r="{bh * 0.62:.1f}" fill="{dark}" fill-opacity="0.35"/>'
+                     f'<circle cx="{xv(v):.1f}" cy="{yy:.1f}" r="1.4" fill="{dark}"/>'
+                     f'<text x="{xv(v) + 5:.1f}" y="{yy + 2.3:.1f}" font-size="6.4" font-weight="600" fill="{dark}">{B.n(v)}</text>')
+    o.append("</svg>")
+    return "".join(o), H
+
+
+def svg_donut(outer, inner, W=300, H=210):
+    """outer: [(label, value, colour)], inner: [(label, value, colour)]. 2025 Table 1.2 style."""
+    cx, cy, R1, R0, r1, r0 = W / 2, H / 2 + 4, 62, 42, 40, 20
+    o = [f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>']
+    def arcs(parts, ro, ri):
+        tot = sum(v for _, v, _ in parts) or 1
+        a, out = -math.pi / 2, []
+        for lab_, v, col in parts:
+            if v <= 0:
+                continue
+            b = a + 2 * math.pi * v / tot
+            large = 1 if b - a > math.pi else 0
+            p = lambda r, t: (cx + r * math.cos(t), cy + r * math.sin(t))
+            (x1, y1), (x2, y2), (x3, y3), (x4, y4) = p(ro, a), p(ro, b - 1e-6), p(ri, b - 1e-6), p(ri, a)
+            o.append(f'<path d="M{x1:.2f},{y1:.2f} A{ro},{ro} 0 {large} 1 {x2:.2f},{y2:.2f} L{x3:.2f},{y3:.2f} A{ri},{ri} 0 {large} 0 {x4:.2f},{y4:.2f} Z" fill="{col}" stroke="#fff" stroke-width="1"/>')
+            out.append((lab_, v, col, (a + b) / 2))
+            a = b
+        return out
+    segs = arcs(outer, R1, R0)
+    isegs = arcs(inner, r1, r0)
+    o.append(f'<text x="{cx}" y="{cy + 7}" font-size="19" font-weight="800" fill="#111" text-anchor="middle">{int(sum(v for _, v, _ in outer))}</text>')
+    # outer labels, pushed apart on each side
+    for side in (1, -1):
+        ls = sorted([s for s in segs if (math.cos(s[3]) >= 0) == (side == 1)], key=lambda s: math.sin(s[3]))
+        last = -1e9
+        for lab_, v, col, m in ls:
+            y = cy + (R1 + 10) * math.sin(m)
+            y = max(y, last + 22)
+            last = y
+            ex = cx + side * (R1 + 34)
+            px, py = cx + R1 * math.cos(m), cy + R1 * math.sin(m)
+            o.append(f'<polyline points="{px:.1f},{py:.1f} {cx + side * (R1 + 8):.1f},{y:.1f} {ex:.1f},{y:.1f}" fill="none" stroke="{col}" stroke-width="0.7"/>')
+            anc = "start" if side == 1 else "end"
+            tx_ = ex + side * 2
+            o.append(f'<text x="{tx_:.1f}" y="{y + 1:.1f}" font-size="12" font-weight="800" fill="{col}" text-anchor="{anc}">{int(v)}</text>'
+                     f'<text x="{tx_:.1f}" y="{y + 9:.1f}" font-size="6.6" font-weight="600" fill="#222" text-anchor="{anc}">{esc(lab_)}</text>')
+    # inner legend, bottom
+    x = 4
+    o.append(f'<text x="{x}" y="{H - 14}" font-size="6.2" fill="#555">Inner ring: examples using the Recommendations, by lead</text>')
+    for lab_, v, col in inner:
+        o.append(f'<rect x="{x}" y="{H - 9}" width="6" height="6" rx="1.5" fill="{col}"/><text x="{x + 8}" y="{H - 4}" font-size="6.6" fill="#222"><tspan font-weight="700" fill="{col}">{int(v)}</tspan> {esc(lab_)}</text>')
+        x += 22 + len(lab_) * 3.3
+    o.append("</svg>")
+    return "".join(o), H
+
+
+def chart_for(t):
+    try:
+        L, P = years(t)
+        if t.id == "1.1":
+            ca = find(t, (["overall", "country-led"], ["using"])); cu = find(t, ["overall", "country-led", "using"])
+            ia = find(t, (["overall", "institution-led"], ["using"])); iu = find(t, ["institution-led", "using"], ["overall"])
+            groups = [(str(y), [(Vn(t, ca, y), Vn(t, cu, y), C_LIGHT, C_DARK), (Vn(t, ia, y), Vn(t, iu, y), I_LIGHT, I_DARK)]) for y in t.years]
+            return svg_pills(groups, [("Country-led examples using the Recommendations", C_DARK, "dot"), ("All country-led examples", C_DARK, "ring"),
+                                      ("Institution-led examples using the Recommendations", I_DARK, "dot"), ("All institution-led examples", I_DARK, "ring")])
+        if t.id == "1.2":
+            ov = _rec(t, ["overall"], L)
+            cols = {"irrs": ("IRRS", "#1d2c5b"), "iris": ("IRIS", "#0f4fae"), "iross": ("IROSS", "#5a7cf2"),
+                    "mixed": ("Mixed", "#b9bec7"), "undetermined": ("Undetermined*", "#9a9ea6")}
+            outer = [(cols[k][0], v, cols[k][1]) for k, v in ov.items() if k in cols]
+            inner = [("Country-led", sum(_rec(t, ["country"], L).values()), "#ee6b6b"),
+                     ("Institution-led", sum(_rec(t, ["institution"], L).values()), "#62c9cf")]
+            cso = sum(_rec(t, ["cso"], L).values())
+            if cso:
+                inner.append(("CSO-led or other", cso, "#f2b36b"))
+            return svg_donut(outer, inner)
+        if t.id == "1.4.a":
+            cu, cn = _src(t, ["country"], True, L), _src(t, ["country"], False, L)
+            groups = [(B.disp(k).rstrip("*"), [(cu[k] + cn.get(k, 0), cu[k], C_LIGHT, C_DARK)]) for k in cu]
+            return svg_pills(groups, [("Country-led examples using the Recommendations", C_DARK, "dot"), ("All country-led examples", C_DARK, "ring")], H=170)
+        if t.id == "1.6":
+            us = _regions(t, ["using"], L)
+            items = [(B.disp(a), [b]) for a, b in sorted(us, key=lambda x: x[1])]
+            return svg_hlolli(items, [(C_LIGHT, C_DARK)], legend_items=[(f"Country-led examples using the Recommendations, {L}", C_DARK, "dot")])
+        if t.id == "2.6":
+            ov = [(B.disp(lab(r)), V(t, r, L)) for r in rows(t, ["overall"]) if not re.search(CH_SKIP, lab(r).lower())]
+            items = [(a, [b]) for a, b in sorted(ov, key=lambda x: x[1])]
+            return svg_hlolli(items, [(C_LIGHT, C_DARK)], legend_items=[(f"Challenges reported, all examples, {L}", C_DARK, "dot")])
+        if t.id == "6.1":
+            col = t.cols[0]
+            c, i = dict(_future(t, ["country"], col)), dict(_future(t, ["institution"], col))
+            keys = list(dict.fromkeys([k for k in list(c) + list(i)]))
+            items = sorted([(cap(k), [c.get(k, 0), i.get(k, 0)]) for k in keys], key=lambda x: sum(x[1]))
+            return svg_hlolli(items, [(C_LIGHT, C_DARK), (I_LIGHT, I_DARK)],
+                              legend_items=[("Country-led examples", C_DARK, "dot"), ("Institution-led examples", I_DARK, "dot")])
+    except Exception as e:
+        qa(t.id, f"chart left out ({type(e).__name__}: {e})")
+    return "", 0
+
+
+# ============================================================================
+# 6. Layout estimates (mm) and pagination
+# ============================================================================
+PT = 0.3528
+PAGE_W, PAGE_H = 210, 297
+MX, MT, MB = 16, 16, 20
+CW = PAGE_W - 2 * MX
+CH = PAGE_H - MT - MB
+
+
+def nlines(text, width_mm, pt, f=0.53):
+    cpl = max(8, int(width_mm / (pt * PT * f)))
+    n = 0
+    for p in str(text).split("\n"):
+        n += max(1, len(wrapw(p, cpl)))
+    return n
+
+
+def text_h(paras, width, key, kpt=9.6, bpt=9.0):
+    lh_k, lh_b = kpt * PT * 1.42, bpt * PT * 1.45
+    h = nlines(key, width, kpt, 0.585) * lh_k + 3.2 if key else 0
+    for p in paras:
+        h += nlines(p, width, bpt, 0.54) * lh_b + 2.6
+    return h
+
+
+def plain(s):
+    return re.sub(r"\[\[|\]\]", "", s)
+
+
+def split_text(key, paras, wl, wr, chart_h):
+    """Split body sentences between the left column and the right column (above the chart)."""
+    sents = []
+    for pi, p in enumerate(paras):
+        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", p):
+            sents.append((pi, s))
+    best = None
+    for k in range(len(sents) + 1):
+        left = _regroup(sents[:k]); right = _regroup(sents[k:])
+        hl = text_h([plain(x) for x in left], wl, plain(key))
+        hr = text_h([plain(x) for x in right], wr, None) + chart_h
+        m = max(hl, hr)
+        if best is None or m < best[0] - 0.01:
+            best = (m, left, right)
+    return best
+
+
+def _regroup(ss):
+    out, cur, last = [], [], None
+    for pi, s in ss:
+        if last is not None and pi != last:
+            out.append(" ".join(cur)); cur = []
+        cur.append(s); last = pi
+    if cur:
+        out.append(" ".join(cur))
+    return out
+
+
+def col_widths(t, pt):
+    cw = pt * PT * 0.56
+    data = [r for r in t.rows if r.kind == "data"]
+    valw = []
+    for i, c in enumerate(t.cols):
+        vals = [r.vals[i] for r in data]
+        is_txt = any(v and not B.NUM.match(v) and v != "-" for v in vals)
+        if is_txt:
+            valw.append(27.0)
+            continue
+        longest = max([len(w) for w in B.disp(c).split()] + [2])
+        w = max(11.5, min(25, max(longest * cw * 1.12 + 3.2, len(B.disp(c)) * cw / 2.6 + 3.2)))
+        if len(t.cols) <= 2:
+            w = max(w, 22)
+        valw.append(w)
+    rest = CW - sum(valw)
+    minrest = 70 if t.nlab > 1 else 34
+    if rest < minrest:
+        scale = (CW - minrest) / sum(valw)
+        valw = [w * scale for w in valw]
+        rest = minrest
+    ng = 0 if t.nlab == 1 else t.nlab - 1
+    labw = []
+    if ng:
+        gl = []
+        for j in range(ng):
+            texts = [B.disp(r.group if j == 0 else r.labs[0]) for r in data if r.group]
+            gl.append(max([len(x) for x in texts] + [6]))
+        for m in gl:
+            labw.append(min(max(m * cw * 0.6 + 4, 24), 38, rest * 0.33))
+    labw.append(rest - sum(labw))
+    return labw, valw
+
+
+def row_items(t, rs):
+    """Rows to render, each with label text and the nlines to estimate."""
+    return [r for r in rs]
+
+
+def row_h(t, r, pt, widths, pad):
+    labw, valw = widths
+    lh = pt * PT * 1.22
+    if r.kind == "sub":
+        return lh + 2 * pad + 0.4
+    full = t.nlab >= 2 and (r.group is None or B.disp(r.group).lower() == "total")
+    w = sum(labw) if full else labw[-1]
+    ln = nlines(B.disp(lab(r), t.id == "1.7.c"), w - 2.4, pt, 0.53)
+    for v, vw in zip(r.vals, valw):
+        if v and not B.NUM.match(v):
+            ln = max(ln, nlines(v, vw - 2.4, pt, 0.53))
+    return ln * lh + 2 * pad + 0.25
+
+
+def head_h(t, pt, widths):
+    labw, valw = widths
+    lh = pt * PT * 1.2
+    heads = disp_lab_heads(t)
+    ln = max([nlines(B.disp(c), w - 2.4, pt, 0.6) for c, w in zip(t.cols, valw)] +
+             [nlines(h, w - 2.4, pt, 0.6) for h, w in zip(heads, labw)])
+    h = ln * lh + 3.2
+    if t.top:
+        h += lh + 3.2
+    return h
+
+
+def disp_lab_heads(t):
+    hs = [B.disp(h) if h.strip() else "" for h in t.lab_heads]
+    if t.nlab == 1:
+        return [hs[0] or "Category"]
+    return hs[:t.nlab]
+
+
+def foot_h(lines):
+    return sum(nlines(x, CW, 6.6, 0.52) for x in lines) * 6.6 * PT * 1.35 + 3
+
+
+def plan(t):
+    """Return (pages, pt, pad, widths); pages = [(kind, [rows])] with kind 'first' or 'cont'."""
+    best = None
+    for pt in (7.6, 7.2, 6.9):
+        for pad in (1.55, 1.2, 0.9, 0.7):
+            widths = col_widths(t, pt)
+            res = _plan(t, pt, pad, widths)
+            score = (len(res), -pad, -pt)
+            if best is None or score < best[0]:
+                best = (score, res, pt, pad, widths)
+        # prefer the largest type that reaches the minimum page count
+    minp = best[0][0]
+    for pt in (7.6, 7.2, 6.9):
+        for pad in (1.55, 1.2, 0.9, 0.7):
+            widths = col_widths(t, pt)
+            res = _plan(t, pt, pad, widths)
+            if len(res) == minp:
+                return res, pt, pad, widths
+    return best[1], best[2], best[3], best[4]
+
+
+def _plan(t, pt, pad, widths):
+    SAFE = 1.03
+    hh = head_h(t, pt, widths)
+    hs = [row_h(t, r, pt, widths, pad) for r in t.rows]
+    tot = sum(hs) + hh
+    fh = foot_h(t._foot)
+    first_cap = CH - t._top_h - 6
+    full_cap = CH - 9
+    if (tot + fh) * SAFE <= first_cap:
+        return [("first", list(t.rows))]
+    pages = []
+    if (tot + fh) * SAFE <= full_cap or first_cap - hh < 45:
+        pages.append(("first", []))
+        cap = full_cap
+    else:
+        cap = first_cap
+    cur, used = [], hh
+    for r, h in zip(t.rows, hs):
+        if (used + h) * SAFE > cap and cur:
+            carry = []
+            while cur and cur[-1].kind == "sub":
+                carry.insert(0, cur.pop())
+            pages.append(("first" if not pages else "cont", cur))
+            cur = carry
+            used = hh + sum(row_h(t, c, pt, widths, pad) for c in carry)
+            cap = full_cap
+        cur.append(r); used += h
+    if (used + fh) * SAFE > cap and len(cur) > 3:
+        pages.append(("first" if not pages else "cont", cur[:-3])); cur = cur[-3:]
+    pages.append(("first" if not pages else "cont", cur))
+    return pages
+
+
+# ============================================================================
+# 7. HTML rendering
+# ============================================================================
+def rich(s):
+    s = esc(s)
+    s = re.sub(r"\[\[(.*?)\]\]", lambda m: (f'<a class="xref" href="https://egrisstats.org/implementation/gain-survey/">{m.group(1)}</a>'
+                                           if "dashboard" in m.group(1) else f'<span class="xref">{m.group(1)}</span>'), s)
+    s = re.sub(r"\[(to confirm[^\]]*|names[^\]]*|n|[^\]]*to confirm[^\]]*)\]", r'<span class="ph">[\1]</span>', s)
+    return s
+
+
+def cell_cls(t, c, L):
+    cl = "num"
+    cs = c.rstrip("*")
+    if c.lower() in ("total", "all years"):
+        cl += " tot"
+    elif cs == str(L) or (not t.years and len(t.cols) == 1):
+        cl += " cur"
+    return cl
+
+
+def render_table(t, rs, pt, pad, widths):
+    labw, valw = widths
+    L = max(t.years) if t.years else G["L"]
+    nl = len(labw)
+    o = [f'<table class="gt" style="font-size:{pt}pt;--pad:{pad}mm">',
+         "<colgroup>" + "".join(f'<col style="width:{w:.2f}mm">' for w in labw + valw) + "</colgroup><thead>"]
+    heads = disp_lab_heads(t)
+    if t.top:
+        o.append("<tr>" + f'<th colspan="{nl}"></th>')
+        i = 0
+        while i < len(t.cols):
+            j = i
+            while j + 1 < len(t.cols) and t.top[j + 1] == t.top[i]:
+                j += 1
+            o.append(f'<th class="grp" colspan="{j - i + 1}">{esc(B.disp(t.top[i]))}</th>')
+            i = j + 1
+        o.append("</tr>")
+    o.append("<tr>" + "".join(f'<th class="lab">{esc(h)}</th>' for h in heads[:nl]))
+    for c in t.cols:
+        o.append(f'<th class="num">{esc(B.disp(c))}</th>')
+    o.append("</tr></thead><tbody>")
+    # rowspans for group columns
+    n = len(rs)
+    spans = [dict() for _ in range(nl - 1)]
+    for j in range(nl - 1):
+        k = 0
+        key = (lambda r: r.group) if j == 0 else (lambda r: (r.group, r.labs[0] if len(r.labs) > 1 else None))
+        while k < n:
+            r = rs[k]
+            if r.kind != "data" or r.group is None or B.disp(r.group).lower() == "total":
+                k += 1; continue
+            m = k
+            while m + 1 < n and rs[m + 1].kind == "data" and rs[m + 1].group is not None and key(rs[m + 1]) == key(r):
+                m += 1
+            spans[j][k] = m - k + 1
+            for q in range(k + 1, m + 1):
+                spans[j][q] = 0
+            k = m + 1
+    for idx, r in enumerate(rs):
+        if r.kind == "sub":
+            o.append(f'<tr class="sub"><td colspan="{nl + len(t.cols)}">{esc(B.disp(r.labs[0]))}</td></tr>')
+            continue
+        total = is_total(r)
+        endg = any(spans[j].get(idx + 1, 1) != 0 for j in range(nl - 1)) if nl > 1 else False
+        cls = ("trow" if total else "") + (" gend" if (nl > 1 and idx + 1 < n and spans[0].get(idx + 1, 1) != 0) else "")
+        o.append(f'<tr class="{cls.strip()}">')
+        keep = t.id == "1.7.c"
+        if nl > 1 and (r.group is None or B.disp(r.group).lower() == "total"):
+            txt = r.labs[0] if r.group is None else " ".join(x for x in r.labs if x and x.lower() != "total") or "Total"
+            if r.group and B.disp(r.group).lower() == "total":
+                txt = B.disp(r.labs[0]) if r.labs[0] else "Total"
+                o.append(f'<td class="lab" colspan="{nl}">{esc(txt)}</td>')
+            else:
+                o.append(f'<td class="lab" colspan="{nl}">{esc(B.disp(txt, keep))}</td>')
+        else:
+            for j in range(nl - 1):
+                sp = spans[j].get(idx, 1)
+                if sp:
+                    g = r.group if j == 0 else (r.labs[0] if len(r.labs) > 1 else "")
+                    o.append(f'<td class="lab grp" rowspan="{sp}">{esc(B.disp(g))}</td>')
+            o.append(f'<td class="lab">{esc(B.disp(lab(r), keep))}</td>')
+        for c, v in zip(t.cols, r.vals):
+            cl = cell_cls(t, c, L)
+            if v and not B.NUM.match(v) and v != "-":
+                cl = "txt"
+            o.append(f'<td class="{cl}">{esc("–" if v == "-" else v)}</td>')
+        o.append("</tr>")
+    o.append("</tbody></table>")
+    return "".join(o)
+
+
+EGRISS_MARK = """<svg class="logo" viewBox="0 0 250 78" xmlns="http://www.w3.org/2000/svg">
+<path d="M8 30 L44 30 L60 14 L60 0 Z" fill="{c1}"/><path d="M0 30 L52 30 L52 46 L0 46 Z" fill="{c2}"/>
+<path d="M8 46 L44 46 L60 62 L60 76 Z" fill="{c3}"/><path d="M26 30 L60 30 L60 46 L26 46 Z" fill="{c4}"/>
+<text x="68" y="52" font-family="'Avenir Next', Avenir, 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="44" letter-spacing="1" fill="{t}">EGRISS</text>
+<text x="70" y="64" font-family="'Avenir Next', Avenir, Arial, sans-serif" font-weight="700" font-size="8.2" fill="{t}">EXPERT GROUP ON REFUGEE, IDP</text>
+<text x="70" y="74" font-family="'Avenir Next', Avenir, Arial, sans-serif" font-weight="700" font-size="8.2" fill="{t}">AND STATELESSNESS STATISTICS</text></svg>"""
+
+
+def logo(dark=True):
+    return EGRISS_MARK.format(c1="#2f6fd0", c2="#5aa9e6", c3=TEAL, c4=NAVY if dark else "#ffffff", t=NAVY if dark else "#ffffff")
+
+
+def waves(kind="top"):
+    if kind == "cover":
+        return ('<svg class="waves" viewBox="0 0 210 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+                '<path d="M0 0 H210 V8 C170 30 120 34 60 34 C30 34 10 28 0 22 Z" fill="#9fb2de" fill-opacity="0.85"/>'
+                '<path d="M95 0 H210 V44 C190 30 160 16 95 0 Z" fill="#62c9cf"/>'
+                '<path d="M90 0 H210 V12 C180 22 140 22 90 0 Z" fill="#4b8cc6"/></svg>')
+    if kind == "bottom":
+        return ('<svg class="waves bottom" viewBox="0 0 210 30" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+                '<path d="M0 0 C6 14 14 24 24 30 H0 Z" fill="#62c9cf"/><path d="M0 18 C14 22 24 26 30 30 H0 Z" fill="#3f86c4"/></svg>')
+    return ('<svg class="waves" viewBox="0 0 210 34" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+            '<path d="M12 0 H210 V8 C170 16 120 17 90 16 C60 15 30 9 12 0 Z" fill="#a9bde4" fill-opacity="0.8"/>'
+            '<path d="M140 0 H210 V30 C196 20 176 8 140 0 Z" fill="#62c9cf"/>'
+            '<path d="M136 0 H210 V10 C190 12 165 10 136 0 Z" fill="#4185c4"/></svg>')
+
+
+def sheet(inner, page=None, cls="", draft=None):
+    pn = f'<div class="pno"><span>|</span>{page}</div>' if page else ""
+    dm = f'<div class="dm dmtag">{esc(draft)}</div>' if draft else ""
+    return f'<section class="sheet {cls}">{dm}{inner}{pn}</section>'
+
+
+# ============================================================================
+# 8. World map from TopoJSON (stdlib)
+# ============================================================================
+ALIAS = {"democratic republic of the congo": "Dem. Rep. Congo", "central african republic": "Central African Rep.",
+         "dominican republic": "Dominican Rep.", "lao people's democratic republic": "Laos", "republic of moldova": "Moldova",
+         "kosovo": "Kosovo", "solomon islands": "Solomon Is.", "united republic of tanzania": "Tanzania",
+         "syrian arab republic": "Syria", "state of palestine": "Palestine", "türkiye": "Turkey", "turkiye": "Turkey",
+         "south sudan": "S. Sudan", "bosnia and herzegovina": "Bosnia and Herz.", "iran (islamic republic of)": "Iran",
+         "venezuela (bolivarian republic of)": "Venezuela", "bolivia (plurinational state of)": "Bolivia",
+         "republic of korea": "South Korea", "russian federation": "Russia", "viet nam": "Vietnam",
+         "united kingdom of great britain and northern ireland": "United Kingdom", "united states": "United States of America",
+         "equatorial guinea": "Eq. Guinea", "eswatini": "eSwatini", "north macedonia": "Macedonia", "czech republic": "Czechia",
+         "cote d'ivoire": "Côte d'Ivoire", "congo": "Congo", "western sahara": "W. Sahara", "brunei darussalam": "Brunei"}
+POINTS = {"cabo verde": (-23.6, 15.1), "liechtenstein": (9.55, 47.15), "monaco": (7.42, 43.74), "malta": (14.4, 35.9),
+          "singapore": (103.8, 1.35), "bahrain": (50.55, 26.07), "mauritius": (57.55, -20.3), "seychelles": (55.45, -4.6),
+          "comoros": (43.3, -11.7), "sao tome and principe": (6.6, 0.3), "andorra": (1.52, 42.5), "san marino": (12.45, 43.94),
+          "maldives": (73.5, 4.2), "barbados": (-59.55, 13.15), "samoa": (-172, -13.8), "tonga": (-175.2, -21.2),
+          "grenada": (-61.7, 12.1), "saint lucia": (-61.0, 13.9), "antigua and barbuda": (-61.8, 17.1), "dominica": (-61.35, 15.4),
+          "saint vincent and the grenadines": (-61.2, 13.25), "saint kitts and nevis": (-62.75, 17.3), "tuvalu": (179.2, -8.5),
+          "kiribati": (173.0, 1.4), "palau": (134.5, 7.5), "nauru": (166.9, -0.5), "marshall islands": (171.2, 7.1),
+          "micronesia (federated states of)": (158.2, 6.9), "luxembourg": (6.1, 49.8), "hong kong": (114.2, 22.3)}
+LON0, LON1, LAT0, LAT1 = -128, 180, -48, 76
+
+
+def proj(lon, lat):
+    y = 1.25 * math.log(math.tan(math.pi / 4 + 0.4 * math.radians(max(min(lat, 85), -85))))
+    return math.radians(lon), y
+
+
+def load_world():
+    p = os.path.join(HERE, "vendor", "countries-110m.json")
+    topo = json.load(open(p, encoding="utf-8"))
+    sx, sy = topo["transform"]["scale"]; tx_, ty = topo["transform"]["translate"]
+    arcs = []
+    for arc in topo["arcs"]:
+        x = y = 0; pts = []
+        for dx, dy in arc:
+            x += dx; y += dy
+            pts.append((x * sx + tx_, y * sy + ty))
+        arcs.append(pts)
+    def ring(idx):
+        pts = []
+        for i in idx:
+            a = arcs[i] if i >= 0 else arcs[~i][::-1]
+            pts.extend(a if not pts else a[1:])
+        return pts
+    out = {}
+    for g in topo["objects"]["countries"]["geometries"]:
+        polys = [g["arcs"]] if g["type"] == "Polygon" else g["arcs"] if g["type"] == "MultiPolygon" else []
+        out[g["properties"]["name"]] = [[ring(r) for r in poly] for poly in polys]
+    return out
+
+
+def svg_map(counts, W=210):
+    world = load_world()
+    X0, Y1 = proj(LON0, LAT1); X1, Y0 = proj(LON1, LAT0)
+    s = W / (X1 - X0)
+    H = (Y1 - Y0) * s
+    P = lambda lon, lat: ((proj(lon, lat)[0] - X0) * s, (Y1 - proj(lon, lat)[1]) * s)
+    names = {k.lower(): k for k in world}
+    def key(c):
+        k = c.replace("*", "").strip()
+        a = ALIAS.get(k.lower())
+        return a if a else names.get(k.lower())
+    mx = max(counts.values()) if counts else 1
+    def fill(v):
+        return "#a9c6ec" if v == 1 else "#6f9ddc" if v <= 3 else "#3b6fc0"
+    o = [f'<svg viewBox="0 0 {W} {H:.1f}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>',
+         f'<defs><clipPath id="mclip"><rect width="{W}" height="{H:.1f}"/></clipPath></defs><g clip-path="url(#mclip)">']
+    hit = {key(c): v for c, v in counts.items() if key(c)}
+    cent = {}
+    for nm, polys in world.items():
+        if nm in ("Antarctica", "Fr. S. Antarctic Lands"):
+            continue
+        d = []
+        best = (0, None)
+        for poly in polys:
+            for ri, rg in enumerate(poly):
+                pts = [P(lon, lat) for lon, lat in rg]
+                if max(abs(rg[i][0] - rg[i - 1][0]) for i in range(1, len(rg))) > 180:
+                    continue
+                d.append("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + "Z")
+                if ri == 0:
+                    a = cx = cy = 0
+                    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+                        cr = x1 * y2 - x2 * y1
+                        a += cr; cx += (x1 + x2) * cr; cy += (y1 + y2) * cr
+                    if abs(a) > best[0] and a:
+                        best = (abs(a), (cx / (3 * a), cy / (3 * a)))
+        v = hit.get(nm, 0)
+        o.append(f'<path d="{"".join(d)}" fill="{fill(v) if v else "#dfe3ea"}" stroke="#fff" stroke-width="0.18"/>')
+        if best[1]:
+            cent[nm] = best[1]
+    o.append("</g>")
+    unplaced = []
+    pins = []
+    for c, v in sorted(counts.items(), key=lambda x: x[1]):
+        k = key(c)
+        pt = cent.get(k) if k else None
+        if pt is None and c.replace("*", "").strip().lower() in POINTS:
+            pt = P(*POINTS[c.replace("*", "").strip().lower()])
+        if pt is None:
+            unplaced.append(c); continue
+        pins.append((pt, v))
+    for (x, y), v in pins:
+        o.append(f'<g transform="translate({x:.2f},{y:.2f})"><path d="M0,0 L-1.25,-2.6 A2.6,2.6 0 1 1 1.25,-2.6 Z" fill="#e15b62" stroke="#fff" stroke-width="0.25"/>'
+                 f'<text x="0" y="-3.35" font-size="2.6" font-weight="700" fill="#fff" text-anchor="middle">{v}</text></g>')
+    o.append("</svg>")
+    return "".join(o), H, unplaced
+
+
+# ============================================================================
+# 9. CSS
+# ============================================================================
+CSS = r"""
+@page { size: A4; margin: 0; }
+:root { --navy:#1d2c5b; --teal:#62c9cf; --blue:#3b6fc0; --band:#f3f7fd; --pink:#f3cccc; --lblue:#dde8f8;
+  --cond: "Bebas Neue", "Oswald", "DIN Condensed", "Arial Narrow", "Helvetica Neue Condensed Bold", "Avenir Next Condensed", sans-serif;
+  --body: "Avenir Next", Avenir, "Helvetica Neue", Arial, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: #7b818b; font-family: var(--body); color: #1f2230; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sheet { width: 210mm; height: 297mm; margin: 10mm auto; background: #fff; position: relative; overflow: hidden;
+  padding: 16mm 16mm 20mm; box-shadow: 0 2px 12px rgba(0,0,0,.35); break-after: page; page-break-after: always; }
+.sheet:last-child { break-after: auto; page-break-after: auto; }
+.pno { position: absolute; bottom: 9mm; left: 0; right: 0; text-align: center; font-size: 8pt; font-weight: 700; color: #111; }
+.pno span { color: var(--blue); font-weight: 400; margin-right: .6mm; }
+.cond { font-family: var(--cond); font-stretch: condensed; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.02; }
+svg.waves { position: absolute; top: 0; left: 0; width: 210mm; height: 34mm; }
+svg.waves.bottom { top: auto; bottom: 0; width: 40mm; height: 24mm; }
+/* table page */
+.bandwrap { margin: -16mm -16mm 0; padding: 14mm 16mm 5mm; background: var(--band); position: relative; }
+.bandwrap.nob { background: transparent; }
+.sech { color: var(--blue); font-size: 21pt; margin: 0 0 6mm; position: relative; }
+.sech .big { display: block; color: var(--navy); font-size: 38pt; margin-bottom: 1mm; }
+.ttl { font-size: 12.4pt; line-height: 1.22; font-weight: 800; color: var(--navy); margin: 0; }
+.ref { font-size: 10.4pt; color: var(--navy); margin: 0.6mm 0 5mm; }
+.ph { color: #b4541f; font-size: 7.4pt; font-weight: 600; background: #fff3e6; border-radius: 1mm; padding: 0 1mm; white-space: nowrap; }
+.txt2 { display: grid; grid-template-columns: 96mm 76mm; column-gap: 6mm; align-items: start; }
+.txt1 { margin-left: 52mm; width: 126mm; }
+.key { font-size: 9.6pt; line-height: 1.42; font-weight: 700; color: #111; margin: 0 0 3.2mm; }
+.body p { font-size: 9pt; line-height: 1.45; margin: 0 0 2.6mm; color: #1f2230; }
+.xref { color: #2f7d84; font-weight: 700; text-decoration: none; }
+.chart { margin-top: 2mm; }
+.tblock { margin-top: 6mm; }
+.cont { font-size: 8pt; color: #6b7385; margin: 0 0 2mm; font-weight: 600; }
+table.gt { width: 100%; border-collapse: collapse; table-layout: fixed; line-height: 1.22; }
+table.gt th { background: var(--teal); color: var(--navy); font-weight: 700; padding: 1.6mm 1mm; vertical-align: bottom; text-align: left;
+  overflow-wrap: normal; hyphens: manual; }
+table.gt th.num { text-align: center; }
+table.gt th.grp { text-align: center; border-bottom: 0.3mm solid #fff; border-left: 0.6mm solid #fff; }
+table.gt td { padding: var(--pad) 1.2mm; border-bottom: 0.2mm solid #d9dee7; vertical-align: middle; }
+table.gt td.lab { color: #1f2230; }
+table.gt td.grp { border-right: 0; border-bottom: 0.3mm solid #8d96a8; }
+table.gt tr.gend td { border-bottom: 0.3mm solid #8d96a8; }
+table.gt td.num { text-align: center; font-variant-numeric: tabular-nums; }
+table.gt td.cur { background: var(--pink); }
+table.gt td.tot { background: var(--lblue); }
+table.gt td.txt { text-align: left; }
+table.gt tr.trow td:not(.grp) { background: var(--blue); color: #fff; font-weight: 600; }
+table.gt tr.trow td.cur:not(.grp) { background: #5f86cf; }
+table.gt tr.sub td { background: #e4e6ea; color: #1f2230; font-weight: 700; }
+.foot { font-size: 6.6pt; line-height: 1.35; color: #2c3550; margin-top: 2.4mm; }
+.foot p { margin: 0 0 .6mm; }
+/* cover */
+.cover { padding: 0; background: var(--navy); }
+.cover .photo { position: absolute; left: 0; right: 0; top: 0; height: 172mm;
+  background: radial-gradient(ellipse at 30% 60%, #eef2f8 0%, #dfe6f1 45%, #cdd8ea 100%); }
+.cover .photo::after { content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,.18) 0 6mm, rgba(255,255,255,0) 6mm 14mm); }
+.cover .phlabel { position: absolute; top: 110mm; left: 0; right: 0; text-align: center; font-size: 10pt; color: #8b97ad; letter-spacing: .1em; z-index: 2; }
+.cover svg.waves { height: 55mm; z-index: 1; }
+.cover .logo { position: absolute; top: 40mm; right: 17mm; width: 78mm; z-index: 2; }
+.cover .title { position: absolute; left: 20mm; bottom: 26mm; color: #fff; font-size: 74pt; letter-spacing: .07em; line-height: 1.04; }
+.cover .title .yr { color: var(--teal); }
+.cover .ed { position: absolute; right: 20mm; bottom: 30mm; color: #fff; font-size: 9pt; font-style: italic; font-weight: 700; text-align: right; line-height: 1.3; }
+.inside { padding: 0; }
+.inside .top { position: absolute; left: 0; right: 0; top: 0; height: 172mm; background: var(--navy); }
+.inside .note { position: absolute; left: 20mm; top: 190mm; width: 105mm; font-size: 9.4pt; line-height: 1.5; }
+.inside .rule { width: 12mm; height: .9mm; background: var(--teal); margin: 0 0 5mm; }
+.inside .lbl { color: var(--teal); font-weight: 800; letter-spacing: .08em; font-size: 8.4pt; }
+/* text pages */
+.pghead { position: relative; margin: 26mm -16mm 12mm; padding: 4mm 16mm 4mm; background: linear-gradient(90deg, var(--band) 0 125mm, transparent 125mm); }
+.pghead h1 { margin: 0; color: var(--navy); font-size: 36pt; }
+.pghead h2 { margin: 2mm 0 0; color: var(--blue); font-size: 20pt; }
+.toc { margin: 50mm 7mm 0 13mm; width: auto; border-collapse: collapse; font-size: 10pt; }
+.toc td { padding: 1.5mm 0; }
+.toc tr.top td { font-weight: 800; color: var(--navy); border-bottom: .3mm solid #e1e8f5; padding: 3mm 0; }
+.toc tr.top.first td { border-top: 0; }
+.toc tr.lvl2 td.t { padding-left: 11mm; color: #111; font-weight: 500; }
+.toc tr.lvl2 td { padding: 1mm 0; }
+.toc tr.lvl2.last td { padding-bottom: 3mm; border-bottom: .3mm solid #e1e8f5; }
+.toc td.pg { text-align: right; font-weight: 800; color: var(--navy); width: 15mm; }
+.prose p { font-size: 9.7pt; line-height: 1.5; margin: 0 0 3.6mm; }
+.prose p.bold { font-weight: 800; }
+.intro .prose { width: 122mm; position: relative; z-index: 2; }
+.intro .prose p { font-size: 8.9pt; line-height: 1.42; margin-bottom: 2.6mm; }
+.intro .pghead { margin-top: 12mm; margin-bottom: 6mm; }
+.intro .pghead h1 { font-size: 32pt; } .intro .pghead h2 { font-size: 18pt; }
+.dash { position: absolute; right: 9mm; top: 222mm; width: 44mm; text-align: center; }
+.dash .blob { position: absolute; right: -40mm; top: -25mm; width: 110mm; height: 110mm; border-radius: 50%; background: var(--band); z-index: 0; }
+.dash a { position: relative; z-index: 1; display: block; border: .5mm solid #2c4d9a; border-radius: 3mm; background: #fff; padding: 2mm; text-decoration: none; }
+.dash .cap { position: relative; z-index: 1; font-size: 7.4pt; font-style: italic; color: #3c4358; margin-top: 2.2mm; }
+/* maps */
+.mapnote { position: absolute; top: 22mm; right: 14mm; width: 108mm; font-size: 8pt; line-height: 1.45; color: #2c3550; }
+.mapttl { position: absolute; top: 24mm; left: 16mm; color: var(--navy); font-size: 26pt; }
+.mapbox { position: absolute; left: 0; right: 0; top: 64mm; }
+.mapcap { position: absolute; left: 16mm; top: 172mm; color: var(--navy); }
+.mapcap .m1 { font-size: 15pt; line-height: 1.05; }
+.mapcap .m2 { font-family: var(--body); font-size: 8.6pt; color: #3c4358; margin-top: 1mm; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.mapcap .tot { color: var(--blue); font-size: 22pt; margin-top: 5mm; }
+.mapkey { position: absolute; left: 16mm; right: 16mm; top: 206mm; font-size: 7pt; line-height: 1.38; column-count: 4; column-gap: 6mm; color: #2c3550; }
+.mapkey b { color: var(--navy); font-weight: 600; }
+.mapkey div { break-inside: avoid; }
+.maplegend { position: absolute; right: 16mm; top: 176mm; font-size: 7pt; color: #3c4358; }
+.maplegend i { display: inline-block; width: 3.2mm; height: 3.2mm; border-radius: .6mm; margin: 0 1mm 0 3mm; vertical-align: -0.6mm; }
+/* annexes */
+.annex h2 { color: var(--blue); font-size: 17pt; margin: 0 0 5mm; }
+.annex h3 { font-size: 11pt; color: var(--navy); margin: 0 0 3mm; }
+.annex .gl p { font-size: 9pt; line-height: 1.48; margin: 0 0 2.6mm; }
+.annex .gl ul { margin: 0 0 3mm; padding-left: 6mm; font-size: 9pt; line-height: 1.48; }
+.ack { column-count: 2; column-gap: 8mm; font-size: 8pt; line-height: 1.6; }
+.rr { border-collapse: collapse; width: 100%; font-size: 8pt; margin-bottom: 4mm; }
+.rr th { background: var(--teal); color: var(--navy); text-align: left; padding: 1.6mm 2mm; }
+.rr td { border-bottom: .2mm solid #d9dee7; padding: 1.4mm 2mm; }
+.err p { font-size: 8.4pt; line-height: 1.45; margin: 0 0 2mm; }
+.back { padding: 0; }
+.back .low { position: absolute; left: 0; right: 0; bottom: 0; height: 74mm; background: var(--navy); }
+.back .logo { position: absolute; left: 22mm; bottom: 24mm; width: 74mm; }
+.back .soft { position: absolute; left: 0; right: 0; top: 0; height: 223mm; background: linear-gradient(180deg, #e9f1fb, #f6f9fd); }
+/* draft marks: screen only */
+.dm { display: none; }
+html.show-dm .dm { display: block; }
+.dmtag { position: absolute; top: 5mm; right: 8mm; z-index: 5; font-size: 7pt; font-weight: 700; color: #9a3412; background: #ffedd5;
+  border: .3mm solid #fdba74; border-radius: 1.2mm; padding: .6mm 2mm; }
+html.show-dm .gen { outline: .35mm dashed #fdba74; outline-offset: 1mm; }
+.toolbar { position: fixed; top: 10px; right: 10px; z-index: 99; background: #fff; border-radius: 6px; padding: 6px 10px;
+  font: 13px var(--body); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.overflow-flag { outline: 3px solid #d00; }
+@media print {
+  body { background: #fff; }
+  .sheet { margin: 0; box-shadow: none; }
+  .toolbar, .dm { display: none !important; }
+  html.show-dm .gen { outline: none; }
+}
+"""
+
+JS = r"""<script>
+(function(){
+  var cb=document.getElementById('dmtoggle');var root=document.documentElement;
+  function apply(){root.classList.toggle('show-dm',cb.checked);}
+  try{var s=localStorage.getItem('gain26-dm');if(s!==null)cb.checked=s==='1';}catch(e){}
+  apply();cb.addEventListener('change',function(){apply();try{localStorage.setItem('gain26-dm',cb.checked?'1':'0');}catch(e){}});
+  window.addEventListener('load',function(){document.querySelectorAll('.sheet.tp, .sheet.intro, .sheet.annex').forEach(function(s){
+    var lim=s.getBoundingClientRect().bottom-(16*96/25.4);var last=null;
+    s.querySelectorAll(':scope > :not(.pno):not(.dm)').forEach(function(e){last=e;});
+    if(!last)return;var slack=(lim-last.getBoundingClientRect().bottom)*25.4/96;s.setAttribute('data-slack',slack.toFixed(1));
+    if(slack<-0.3){s.classList.add('overflow-flag');s.setAttribute('data-overflow','1');}});});
+})();
+</script>"""
+
+
+# ============================================================================
+# 10. Main
+# ============================================================================
+G = {}
+
+
+def word_count(key, paras):
+    return len(re.findall(r"[A-Za-z0-9’'’-]+", plain(key + " " + " ".join(paras))))
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    tdir, csvp = sys.argv[1], sys.argv[2]
+    idx = json.load(open(os.path.join(tdir, "index.json"), encoding="utf-8"))
+    roster = [r for r in csv.DictReader(open(csvp, encoding="utf-8-sig")) if r.get("g_exclude", "0") != "1"]
+    yrs = sorted({int(r["year"]) for r in roster if r.get("year", "").isdigit()})
+    G.update(L=yrs[-1], F=yrs[0])
+    L = G["L"]
+    rl = [r for r in roster if r["year"] == str(L)]
+    n_cty = len({r["mcountry"] for r in rl if r["mcountry"].strip()})
+
+    # --- tables -------------------------------------------------------------
+    tables = []
+    for meta in idx["tables"]:
+        path = os.path.join(tdir, os.path.basename(meta.get("file") or f"ar.{meta['id']}.html"))
+        B.CUR_TABLE[0] = meta["id"]
+        try:
+            t = B.Table(meta, path)
+        except Exception as e:
+            qa(meta["id"], f"table could not be parsed and is left out ({type(e).__name__}: {e})")
+            FAILED.append((meta["id"], "table not parsed"))
+            continue
+        t.title = clean_title(t)
+        gen = TEXT.get(t.id)
+        try:
+            if not gen:
+                raise LookupError("no text generator for this table")
+            key, paras = gen(t)
+            key = fin(key) if "\x01" in key or not key.endswith(".") else key
+            key = re.sub(r"\x01(\d+)\x02", lambda m: m.group(1), key)
+            t._gen = True
+        except Exception as e:
+            FAILED.append((t.id, f"{type(e).__name__}: {e}"))
+            qa(t.id, f"DRAFT TEXT NOT GENERATED ({type(e).__name__}: {e})")
+            key, paras, t._gen = f"[Key message for Table {t.id} to draft: the generator could not read this table]", ["[Body text to draft from the table figures.]"], False
+        t._key, t._paras = key, paras
+        t._words = word_count(key, paras)
+        lo, hi = (60, 100) if t.id in SHORT else (120, 220)
+        if t._gen and not (lo - 10 <= t._words <= hi + 30):
+            qa(t.id, f"draft text has {t._words} words (target {lo}-{hi})")
+        t._svg, hu = chart_for(t) if t.id in CHARTED else ("", 0)
+        t._foot = footnote(t, bool(t._svg))
+        tables.append(t)
+
+    # --- layout ---------------------------------------------------------------
+    sections = []
+    for t in tables:
+        m = re.match(r"Section (\d+)", t.section or "")
+        no = m.group(1) if m else "?"
+        if not sections or sections[-1][0] != no:
+            sections.append((no, []))
+        sections[-1][1].append(t)
+    first_of_sec = {ts[0].id: no for no, ts in sections}
+    for t in tables:
+        sec_h = 0
+        if t.id in first_of_sec:
+            sec_h = 32 if first_of_sec[t.id] == "1" else 22
+        title_h = nlines(t.title, CW, 12.4, 0.6) * 12.4 * PT * 1.22 + 10.4 * PT * 1.3 + 5.6
+        if t._svg:
+            ch = 76 * (re.search(r'viewBox="0 0 (\d+) ([\d.]+)"', t._svg).group(2) and float(re.search(r'viewBox="0 0 (\d+) ([\d.]+)"', t._svg).group(2))) / 300 + 2
+            m_, left, right = split_text(t._key, t._paras, 96, 76, ch)
+            t._left, t._right = left, right
+            band = m_
+        else:
+            band = text_h([plain(p) for p in t._paras], 126, plain(t._key))
+        t._top_h = sec_h + title_h + band + 5 + 2
+        t._pages, t._pt, t._pad, t._widths = plan(t)
+
+    page = 1  # TOC is |1 as in 2025
+    pg = {"toc": 1, "intro": 2}
+    page = 3
+    pg["tables"] = page
+    for no, ts in sections:
+        pg["sec" + no] = page
+        for t in ts:
+            t._page = page
+            page += len(t._pages)
+    pg["maps"] = page; page += 2
+    pg["annexes"] = page; pg["a1"] = page; page += 1
+    pg["a2"] = page; page += 1
+    pg["a3"] = page; pg["a4"] = page; page += 1
+    last_no = page - 1
+
+    out = []
+    # cover
+    out.append(sheet(f"""<div class="photo"></div>{waves('cover')}<div class="phlabel">[cover photo]</div>{logo()}
+<div class="title cond">GAIN<br>TABLES<br><span class="yr">{L}</span></div>
+<div class="ed">Third Edition<br>[Month {L + 1}]</div>""", cls="cover"))
+    # inside cover
+    out.append(sheet(f"""<div class="top"></div><div class="note"><div class="rule"></div>
+<div class="lbl">COVER IMAGE:</div><div>&copy; <span class="ph">[cover image credit]</span></div><div style="height:16mm"></div>
+<div class="rule"></div><p style="margin:0">This document was produced by the Secretariat of the Expert Group on Refugee, IDP and Statelessness Statistics (EGRISS).
+Thanks are extended to <span class="ph">[names]</span>, who led the project, as well as <span class="ph">[names]</span> for their contribution.
+The design work done by <span class="ph">[names]</span> is appreciated. Financial support was made available by the World Bank–UNHCR Joint Data Center
+on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""", cls="inside"))
+    # contents
+    toc = [f'{waves()}<div class="pghead"><h1 class="cond">Table of<br>Contents</h1></div><table class="toc" style="width:calc(100% - 20mm)">']
+    toc.append(f'<tr class="top first"><td class="t">Introduction</td><td class="pg">{pg["intro"]:02d}</td></tr>')
+    toc.append(f'<tr class="top"><td class="t">Tables</td><td class="pg">{pg["tables"]:02d}</td></tr>')
+    for k, (no, ts) in enumerate(sections):
+        cl = "lvl2" + (" last" if k == len(sections) - 1 else "")
+        toc.append(f'<tr class="{cl}"><td class="t">Section {no}. {esc(SEC_NAMES.get(no, ts[0].section))}</td><td class="pg">{ts[0]._page:02d}</td></tr>')
+    toc.append(f'<tr class="top"><td class="t">Maps of Examples</td><td class="pg">{pg["maps"]:02d}</td></tr>')
+    toc.append(f'<tr class="top"><td class="t">Annexes</td><td class="pg">{pg["annexes"]:02d}</td></tr>')
+    ann = [("Annex 1. GAIN Glossary", "a1"), ("Annex 2. Acknowledgements", "a2"), (f"Annex 3. Errata in GAIN Tables (2021–{L - 1})", "a3"), ("Annex 4. Response Rates", "a4")]
+    for k, (nm, kk) in enumerate(ann):
+        toc.append(f'<tr class="lvl2{" last" if k == 3 else ""}"><td class="t">{esc(nm)}</td><td class="pg">{pg[kk]:02d}</td></tr>')
+    toc.append("</table>" + waves("bottom"))
+    out.append(sheet("".join(toc), page=pg["toc"]))
+    # introduction
+    n_all = len(rl)
+    out.append(sheet(f"""{waves()}<div class="pghead"><h1 class="cond">Introduction</h1><h2 class="cond">About the GAIN Survey and<br>GAIN Tables publication</h2></div>
+<div class="prose">
+<p>The Global Annual Inclusion (GAIN) Survey monitors statistical projects related to refugees, individuals in need of international protection, internally displaced persons and stateless persons within national data systems and/or using the International Statistical Recommendations developed by the Expert Group on Refugee, IDP and Statelessness Statistics (EGRISS).</p>
+<p>The GAIN Survey is managed by the EGRISS Secretariat. Initiated in 2021, it first captured data on examples (see <span class="xref">Annex 1</span> for terminology) related to the IRRS and IRIS, seeking input from respondents within EGRISS’ existing membership base, and was administered only in English. In 2023, the survey was expanded to include statelessness and IROSS-related examples and to broaden coverage beyond EGRISS members, and was administered in English, French and Spanish. In 2025, Russian and Arabic were added, together with questions on the main data source, the inclusion of the national population and the use of results in policy practice.</p>
+<p>In {L}, the survey was again administered in English, French, Spanish, Russian and Arabic. New questions were introduced on host communities covered by the reported examples <span class="ph">[to confirm]</span> and on examples that are ongoing or recurring activities, added as a new implementation phase <span class="ph">[to confirm]</span>. GAIN {L} results are based on {n_all} examples from {n_cty} countries and territories <span class="ph">[to confirm after data review]</span>, collected through a self-administered questionnaire shared with EGRISS members and focal points, participants in previous rounds of the GAIN Survey and participants in other EGRISS trainings and workshops (see <span class="xref">Annex 2</span> for acknowledgements). Following a data quality review conducted in {L}, historical data from 2021 to {L - 1} have been revised in selected tables; a full list of revisions is provided in the Errata (<span class="xref">Annex 3</span>) <span class="ph">[to confirm]</span>.</p>
+<p class="bold">“GAIN Tables” is a publication developed in response to increased demand for GAIN data. As the survey has expanded in scope, use of the data produced has grown, now supporting methodological work, capacity-building efforts, stakeholder data needs and other workstreams. Following the scope and structure of the 2024 first edition and the 2025 second edition, this third edition is based on data published in the EGRISS {L} Annual Report and the <a class="xref" href="https://egrisstats.org/implementation/gain-survey/">GAIN dashboard</a>, but also provides additional tables, maps and snapshots of the GAIN Survey’s {L} results.</p>
+<p>The publication is organized as follows: it begins with a series of tables displaying overall trends on examples and the use of IRRS, IRIS and IROSS, including new tables on the countries using the Recommendations over time (Section 1); followed by example implementation analysis, including country-led and institution-led examples disaggregated by policy use, inclusion of national population, components of IRRS, IRIS and IROSS most frequently used, as well as challenges (Section 2). The document continues with tables on methodological developments (Section 3), EGRISS publications and their visibility (Section 4), Global Refugee Forum pledges (Section 5) and future examples (Section 6). The publication concludes with a maps section providing supplementary visual geographical information.</p>
+</div>
+<div class="dash"><div class="blob"></div><a href="https://egrisstats.org/implementation/gain-survey/">{dash_thumb()}</a><div class="cap">Click on the image to<br>access the dashboard</div></div>""",
+                     page=pg["intro"], cls="intro", draft="Draft text: check before publication. Figures may change after the data review."))
+
+    # tables
+    for no, ts in sections:
+        for t in ts:
+            B.CUR_TABLE[0] = t.id
+            ref, mark = ref_line(t.id)
+            for pi, (kind, rs) in enumerate(t._pages):
+                inner = []
+                lastp = pi == len(t._pages) - 1
+                if pi == 0:
+                    sec = ""
+                    if t.id in first_of_sec:
+                        nm = SEC_NAMES.get(no, t.section)
+                        if no == "1":
+                            sec = f'<div class="sech cond"><span class="big">Tables</span>Section {no}. {esc(nm)}</div>'
+                        else:
+                            sec = f'<div class="sech cond">Section {no}.<br>{esc(nm)}</div>'
+                    head = f'<h2 class="ttl">Table {t.id}: {esc(t.title)}</h2><div class="ref">{esc(ref)} <span class="ph">{esc(mark)}</span></div>'
+                    keyh = f'<p class="key">{rich(t._key)}</p>'
+                    if t._svg:
+                        lft = "".join(f"<p>{rich(p)}</p>" for p in t._left)
+                        rgt = "".join(f"<p>{rich(p)}</p>" for p in t._right)
+                        txt = (f'<div class="txt2 gen"><div>{keyh}<div class="body">{lft}</div></div>'
+                               f'<div><div class="body">{rgt}</div><div class="chart">{t._svg}</div></div></div>')
+                    else:
+                        txt = f'<div class="txt1 gen">{keyh}<div class="body">' + "".join(f"<p>{rich(p)}</p>" for p in t._paras) + "</div></div>"
+                    wv = waves() if (t.id in first_of_sec and no == "1") else ""
+                    inner.append(f'<div class="bandwrap">{wv}{sec}{head}{txt}</div>')
+                else:
+                    inner.append(f'<div class="cont">Table {t.id} (continued)</div>')
+                if rs:
+                    inner.append('<div class="tblock">' + render_table(t, rs, t._pt, t._pad, t._widths) + "</div>")
+                if lastp:
+                    inner.append('<div class="foot">' + "".join(f"<p>{esc(x)}</p>" for x in t._foot) + "</div>")
+                draft = ("Draft text: check before publication" if t._gen else "Draft text NOT generated: write by hand") if pi == 0 else None
+                out.append(sheet("".join(inner), page=t._page + pi, cls="tp", draft=draft))
+
+    # maps
+    t11 = next((t for t in tables if t.id == "1.1"), None)
+    try:
+        tot1 = int(V(t11, find(t11, (["overall", "country-led"], ["using"])), L))
+        tot2 = int(V(t11, find(t11, ["overall", "country-led", "using"]), L))
+    except Exception as e:
+        tot1 = tot2 = None
+        qa("maps", f"map totals not read from Table 1.1 ({e})")
+    cl = [r for r in rl if r.get("g_conled") == "1"]
+    c1, c2 = {}, {}
+    for r in cl:
+        c = r["mcountry"].strip()
+        if not c:
+            continue
+        c1[c] = c1.get(c, 0) + 1
+        if r.get("PRO09") == "1":
+            c2[c] = c2.get(c, 0) + 1
+    for nm_, cc, tt in (("7.1", c1, tot1), ("7.2", c2, tot2)):
+        if tt is not None and sum(cc.values()) != tt:
+            qa("maps", f"Map {nm_}: roster gives {sum(cc.values())} country-led examples, Table 1.1 gives {tt}")
+    maps = [("7.1", "Map of Overall Country-Led Examples", "(Not in the Annual Report)", "[2026 AR ref to confirm]", c1, tot1),
+            ("7.2", "Map of Country-Led Examples Using the Recommendations", "(Annual Report: Figure 8, pg. 34)", "[2026 AR ref to confirm]", c2, tot2)]
+    for k, (mid, mt, mref, mmark, cc, tt) in enumerate(maps):
+        svg, mh, unplaced = svg_map(cc)
+        if unplaced:
+            qa("maps", f"Map {mid}: no position for {', '.join(unplaced)}")
+        lst = "".join(f"<div><b>{esc(c.replace('*', ''))}</b> {v}</div>" for c, v in sorted(cc.items(), key=lambda x: (-x[1], x[0])))
+        head = (f'<div class="mapttl cond">Maps of<br>Examples</div><div class="mapnote">The maps of examples display the total number of reported country-led examples in {L}. '
+                f'The number in the pin symbol indicates how many examples have been reported for that country. Map 7.1 shows all examples, while Map 7.2 highlights those '
+                f'that were using {REC1}. For more information on examples by region, please see <span class="xref">Table 1.5</span>.</div>') if k == 0 else ""
+        out.append(sheet(f"""{waves() if k == 0 else ''}{head}<div class="mapbox">{svg}</div>
+<div class="mapcap cond"><div class="m1">Map {mid}: {esc(mt)}</div><div class="m2">{esc(mref)} <span class="ph">{esc(mmark)}</span></div>
+<div class="tot">TOTAL: {tt if tt is not None else '<span class="ph">[n]</span>'}</div></div>
+<div class="maplegend">Examples per country<i style="background:#a9c6ec"></i>1<i style="background:#6f9ddc"></i>2–3<i style="background:#3b6fc0"></i>4 or more</div>
+<div class="mapkey">{lst}</div>""", page=pg["maps"] + k))
+
+    # annexes
+    tools = "Strategy, Guidance/Toolkit, Workshop/Training and Other"
+    for t in tables:
+        m = re.search(r"Tools and Other\s*:\s*([^.]*)", " ".join(t._foot))
+        if m:
+            tools = m.group(1).strip()
+            break
+    out.append(sheet(f"""{waves()}<div class="pghead" style="margin-top:20mm"><h1 class="cond">Annexes</h1><h2 class="cond">Annex 1. GAIN Glossary</h2></div>
+<div class="annex gl"><h3>Terms &amp; Definitions</h3>
+<p><b>Example:</b> An example can either be a data source (like census, survey, administrative database, integration of different sources), or a tool (like a workshop or a training, strategic document, guidance or a toolkit). While previously reported examples were followed up on specifically, only examples that were not reported on in previous surveys were counted in the survey.</p>
+<p><b>Example leads:</b></p><ul>
+<li><b>Country-led:</b> Country-led data collection initiatives. Country-led examples include activities led by National Statistical Offices or another Government entity conducted in their national context, usually as part of the national statistical system.</li>
+<li><b>Institution-led:</b> Data collection led by international organizations without explicit country leadership.</li>
+<li><b>CSO-led or Other:</b> Data collection by civil society organizations (CSOs) or other entities. In GAIN {L}, most tables count these examples with institution-led examples; Tables 1.2, 2.3, 2.4 and 6.1 show them separately.</li></ul>
+<p><b>The Recommendations:</b> This term refers collectively to the International Recommendations on Refugee Statistics (IRRS), the International Recommendations on Internally Displaced Persons Statistics (IRIS), and the International Recommendations on Statelessness Statistics (IROSS) developed by EGRISS.</p>
+<p><b>Tools and Other:</b> In GAIN {L}, this category includes examples with data sources such as {esc(tools[0].upper() + tools[1:])}.</p>
+<p><b>Implementation phase:</b> Design/planning, implementation, completed, and, from GAIN {L}, ongoing or recurring activity <span class="ph">[to confirm]</span>.</p>
+<p><b>Host communities:</b> <span class="ph">[definition to confirm]</span></p>
+<p><b>Partnerships:</b> A partnership includes involvement of a national, an international or an academic partner in the example implementation. Respondents could list multiple partners.</p>
+<p><b>Multiple-choice questions:</b> Examples can use more than one data source, challenge or element; therefore the tables including data sources, challenges or elements are multiple choice, meaning a specific example can report more than one of these categories (for example, Table 1.4.a, Table 2.5, Table 2.6, Table 2.7, Table 3.2, Table 4.1, Table 4.2).</p>
+</div>""", page=pg["a1"], cls="annex"))
+    ack = "".join(f"<div><b>[Name]</b>, [Organization (acronym)], [Country]</div>" for _ in range(24))
+    out.append(sheet(f"""<div class="annex"><h2 class="cond" style="margin-top:6mm">Annex 2. Acknowledgements</h2>
+<p style="font-size:9.4pt;line-height:1.5;width:110mm">The EGRISS Secretariat would like to express our sincere gratitude to the individuals listed below for their participation in completing the GAIN {L} Survey.</p>
+<p><span class="ph">[names from the {L} respondents' acknowledgement field]</span></p><div class="ack">{ack}</div></div>""", page=pg["a2"], cls="annex"))
+    errs = []
+    for t in tables:
+        f = " ".join(t._foot)
+        m = re.search(r"(\*?\s*(?:Errata|The method)[^*]*)", f)
+        if m and re.search(r"revis|errata", m.group(1), re.I):
+            errs.append(f"<p><b>Table {t.id}:</b> {esc(m.group(1).strip(' *'))} <span class=\"ph\">[list the changed figures]</span></p>")
+    errs.append('<p><span class="ph">[Table x.y: list changes to 2021–' + str(L - 1) + ' figures, as in GAIN Tables 2025]</span></p>')
+    rr = (f'<table class="rr"><tr><th>NSSs</th><th>Number of Countries</th><th>Number of NSOs/Line Ministries in NSS</th><th>Number of Individual Respondents from NSS</th></tr>'
+          f'<tr><td>Contacted</td><td>[n]</td><td>[n]</td><td>[n]</td></tr><tr><td>Responded</td><td>[n]</td><td>[n]</td><td>[n]</td></tr></table>'
+          f'<table class="rr"><tr><th>Institutions</th><th>Number of Institutions</th><th>Number of Individual Respondents from Institutions</th></tr>'
+          f'<tr><td>Contacted</td><td>[n]</td><td>[n]</td></tr><tr><td>Responded</td><td>[n]</td><td>[n]</td></tr></table>')
+    rr = rr.replace("[n]", '<span class="ph">[n]</span>')
+    out.append(sheet(f"""<div class="annex err"><h2 class="cond" style="margin-top:6mm">Annex 3. Errata in GAIN Tables (2021–{L - 1})</h2>
+<p style="font-size:9pt">Following the data quality review conducted in {L}, historical data from 2021 to {L - 1} GAIN results were revised in the following tables in GAIN {L} <span class="ph">[to confirm]</span>:</p>
+{''.join(errs)}
+<h2 class="cond" style="margin-top:12mm">Annex 4. Response Rates</h2>
+<p style="font-size:9pt">The response rates for GAIN {L} were as follows:</p>{rr}</div>""", page=pg["a3"], cls="annex"))
+    out.append(sheet(f'<div class="soft"></div>{waves()}<div class="low"></div>{logo(dark=False)}', cls="back"))
+
+    doc = f"""<!doctype html><html lang="en" class="show-dm"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAIN Tables {L}</title><style>{CSS}</style></head><body>
+<label class="toolbar"><input type="checkbox" id="dmtoggle" checked> Show draft marks</label>
+{''.join(out)}
+{JS}
+</body></html>"""
+    dest = os.path.join(tdir, "print.html")
+    open(dest, "w", encoding="utf-8").write(doc)
+    n_sheets = len(out)
+    print(f"wrote {dest}: {n_sheets} A4 pages ({len(tables)} tables)")
+    print("\nDraft text (words; target 120-220, short tables 60-100):")
+    for t in tables:
+        flag = "" if t._gen else "  <-- NOT GENERATED"
+        print(f"  {t.id:6} {t._words:4} words, {len(t._pages)} page(s), type {t._pt}pt{flag}")
+    if FAILED:
+        print("\nTABLES WITHOUT GENERATED TEXT:")
+        for tid, why in FAILED:
+            print(f"  [{tid}] {why}")
+    print("\nQA log")
+    for tid, msg in B.QA + QA:
+        print(f"  [{tid}] {msg}")
+
+
+def dash_thumb():
+    bars = "".join(f'<rect x="{78 + i * 7}" y="{40 - h}" width="4" height="{h}" fill="{c}"/>'
+                   for i, (h, c) in enumerate([(10, TEAL), (16, "#e86b6b"), (12, TEAL), (22, "#e86b6b"), (18, TEAL)]))
+    return (f'<svg viewBox="0 0 120 74" width="100%" xmlns="http://www.w3.org/2000/svg">'
+            f'<rect width="120" height="74" fill="#fff"/><rect x="4" y="4" width="112" height="6" fill="#eef2f8"/>'
+            f'<circle cx="18" cy="28" r="10" fill="none" stroke="{NAVY}" stroke-width="5"/><circle cx="18" cy="28" r="10" fill="none" stroke="#e86b6b" stroke-width="5" stroke-dasharray="20 63"/>'
+            + "".join(f'<rect x="38" y="{16 + i * 5}" width="{30 - i * 5}" height="3" fill="{NAVY if i < 2 else "#9aa5b8"}"/>' for i in range(5))
+            + bars + f'<rect x="4" y="46" width="112" height="24" fill="#d7dce6"/>'
+            f'<text x="60" y="61" font-size="6" fill="#5b6478" text-anchor="middle" {FONT}>[GAIN dashboard thumbnail]</text></svg>')
+
+
+if __name__ == "__main__":
+    main()
