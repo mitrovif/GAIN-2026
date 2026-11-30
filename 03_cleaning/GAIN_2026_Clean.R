@@ -1,0 +1,387 @@
+# ======================================================================
+# GAIN 2026: Kobo export -> analysis-ready files (2021-2026)
+# Written 29 Nov 2026. Replaces the 2025 "R Clean and Align" script for this round:
+#   - columns are matched by their Kobo LABEL (not by position), so a changed form cannot silently mislabel them;
+#   - the 2025 analysis-ready files are the history (2021-2025) and are appended to, never re-cleaned;
+#   - derived variables follow the 2025 rules (g_conled step 34, g_recuse step 45, regions step 37, country names step 36);
+#   - the review decisions (Data review tab of the GAIN Outreach Desk) decide which forms and examples are excluded:
+#       06 Data Cleaning/01 Input/GAIN_2026_review_decisions.csv  (final = exclude | keep).
+# Outputs in 10 Data/01 Analysis Ready Files/:
+#   analysis_ready_group_roster.xlsx      examples 2021-2026, excluded 2026 examples removed (what the tables read)
+#   analysis_ready_main_roster.xlsx       respondents 2021-2026, duplicate forms and consent "No" removed
+#   analysis_ready_group_roster2.xlsx     future examples reported in 2026 (planned for 2027), same layout as 2025
+#   analysis_ready_repeat_PRO11_PRO12.xlsx  components of the recommendations used, 2025 + 2026
+#   audit_2026_examples.xlsx              every 2026 example with g_exclude / g_dup / g_threshold / g_repeat and the reason
+# ======================================================================
+
+suppressPackageStartupMessages({ library(dplyr); library(tidyr); library(readxl); library(openxlsx); library(stringr); library(purrr) })
+
+survey_year <- 2026
+base <- Sys.getenv("GAIN_BASE", unset = file.path(path.expand("~"), "Library", "CloudStorage", "OneDrive-SharedLibraries-UNHCR 2",
+  "EGRISS Secretariat - Documents", "905 - Implementation of Recommendations", "01_GAIN Survey", "Integration & GAIN Survey"))
+y26 <- file.path(base, "EGRISS GAIN Survey 2026"); y25 <- file.path(base, "EGRISS GAIN Survey 2025")
+export_file <- list.files(file.path(y26, "05 Data Collection", "Data Archive"), pattern = "^Global_Annual_Inclusion_Survey_2026.*\\.xlsx$", full.names = TRUE) %>% sort() %>% tail(1)
+hist_dir    <- file.path(y25, "10 Data", "01 Analysis Ready Files")
+clean_wb    <- file.path(y25, "06 Data Cleaning", "01 Input", "EGRISS_GAIN_2025_-_Data Clean.xlsx")   # iso_mapping, country_name, inst_code_errata
+decisions_f <- file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_review_decisions.csv")
+out_dir     <- Sys.getenv("GAIN_OUT", unset = file.path(y26, "10 Data", "01 Analysis Ready Files"))   # set GAIN_OUT to a local folder if OneDrive is slow to sync
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+message("Kobo export: ", basename(export_file))
+
+# ---------- helpers ----------
+strip <- function(x) x %>% str_replace_all("<[^>]+>", "") %>% str_replace_all("\\$\\{[^}]+\\}", "X") %>% str_squish() %>% str_to_lower()
+read_sheet <- function(sheet) { d <- read_excel(export_file, sheet = sheet, col_types = "text", .name_repair = "minimal"); attr(d, "lab") <- strip(names(d)); d }
+# column whose stripped label matches `pat` (regex); nth match; NA vector if absent
+pick <- function(d, pat, nth = 1, fixed = FALSE) {
+  i <- which(if (fixed) attr(d, "lab") == strip(pat) else str_detect(attr(d, "lab"), pat))
+  if (length(i) < nth) { warning("No column for: ", pat); return(rep(NA_character_, nrow(d))) }
+  d[[i[nth]]]
+}
+yn <- function(x) case_when(x %in% c("Yes", "01", "1") ~ 1, x %in% c("No", "02", "2") ~ 2, x %in% c("Don't know", "08", "8") ~ 8, x %in% c("No response", "09", "9") ~ 9, TRUE ~ NA_real_)
+num <- function(x) suppressWarnings(as.numeric(x))
+# years: Kobo date answers come as Excel day numbers (46023 = 2026-01-01); 2958101 (31 Dec 9999) = open-ended, kept as 9999 like 2025
+yr  <- function(x) { n <- suppressWarnings(as.numeric(x)); ifelse(!is.na(n) & n > 3000, as.numeric(format(as.Date(pmin(n, 2958101), origin = "1899-12-30"), "%Y")), suppressWarnings(as.numeric(substr(x, 1, 4)))) }
+# 2026 recode (Filip, 29 Nov 2026): present 2026 recommendation labels the way 2021-2025 did (upper-case English)
+rec_map <- c("None of these were used in this example" = "NONE OF THESE WERE USED IN THIS EXAMPLE",
+             "Ninguna de estas se utiliz\u00f3 en este ejemplo" = "NONE OF THESE WERE USED IN THIS EXAMPLE",
+             "Aucune de ces recommandations n'a \u00e9t\u00e9 utilis\u00e9e dans cet exemple" = "NONE OF THESE WERE USED IN THIS EXAMPLE",
+             "\u041d\u0438 \u043e\u0434\u043d\u0430 \u0438\u0437 \u043d\u0438\u0445 \u043d\u0435 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043b\u0430\u0441\u044c \u0432 \u044d\u0442\u043e\u043c \u043f\u0440\u0438\u043c\u0435\u0440\u0435" = "NONE OF THESE WERE USED IN THIS EXAMPLE",
+             "\u0627\u0644\u062a\u0648\u0635\u064a\u0627\u062a \u0627\u0644\u062f\u0648\u0644\u064a\u0629 \u0628\u0634\u0623\u0646 \u0625\u062d\u0635\u0627\u0621\u0627\u062a \u0627\u0644\u0644\u0627\u062c\u0626\u064a\u0646" = "IRRS",
+             "Don't know" = "DON'T KNOW", "NO SABE" = "DON'T KNOW", "No sabe" = "DON'T KNOW", "NE SAIT PAS" = "DON'T KNOW", "Ne sait pas" = "DON'T KNOW")
+rec26 <- function(x) { x <- str_squish(x); for (k in names(rec_map)) x <- str_replace_all(x, fixed(k), rec_map[[k]]); x }
+dummy <- function(d, stem, opt) num(pick(d, paste0(stem, ".*/", opt, "$")))
+
+# ---------- read ----------
+main_raw  <- read_sheet(1)
+group_raw <- read_sheet("group_roster")
+g2_raw    <- read_sheet("group_roster2")
+rep_raw   <- read_sheet("repeat_PRO11_PRO12")
+dec <- read.csv(decisions_f, stringsAsFactors = FALSE, na.strings = c("", "NA"), colClasses = "character")
+message(nrow(main_raw), " forms, ", nrow(group_raw), " examples, ", nrow(dec), " review decisions")
+
+# ---------- respondents (main roster) ----------
+main <- tibble(
+  index         = num(main_raw[["_index"]]),
+  `_id` = main_raw[["_id"]], `_uuid` = main_raw[["_uuid"]], `_submission_time` = main_raw[["_submission_time"]],
+  start = main_raw[["start"]], end = main_raw[["end"]],
+  INT02         = pick(main_raw, "^the egriss secretariat conducts the"),
+  LOC01_lab     = pick(main_raw, "^are you filling information on behalf of a national statistical office"),
+  LOC03         = pick(main_raw, "^what country is your organization located in"),
+  LOC04_lab     = pick(main_raw, "^are you reporting on examples at the national level"),
+  organization  = main_raw[["organization"]],
+  morganization = main_raw[["morganization"]],
+  FOC02         = pick(main_raw, "^please provide information about your position in"),
+  PRO01         = yn(pick(main_raw, "^has x started planning, implementing or has completed any example")),
+  PRO01A        = yn(pick(main_raw, "^if there were no relevant activities to report on from")),
+  count_PRO02A  = num(main_raw[["count_PRO02A"]]),
+  FPR01         = yn(pick(main_raw, "^are there specific upcoming relevant examples in")),
+  ACT02         = yn(pick(main_raw, "would x be interested in finding out more about egriss membership")),
+  ACT03         = yn(pick(main_raw, "^have you ever seen or received any of the egriss publications")),
+  ACT05         = yn(pick(main_raw, "^did x impact your work or organization")),
+  FOL04         = pick(main_raw, "^do you have any additional comments or suggestions")
+) %>% mutate(
+  year = survey_year, pindex2 = as.numeric(sprintf("%d%04d", survey_year, index)),
+  LOC01 = case_when(str_detect(LOC01_lab, "^Country NSS") ~ 1, str_detect(LOC01_lab, "^International") ~ 2,
+                    str_detect(LOC01_lab, "^Civil society|^Academia") ~ 3, TRUE ~ NA_real_),
+  LOC04 = case_when(str_detect(LOC04_lab, "^National") ~ 1, str_detect(LOC04_lab, "^Sub") ~ 2, !is.na(LOC04_lab) ~ 6, TRUE ~ NA_real_),
+  morganization = str_to_upper(coalesce(morganization, organization)), mcountry = LOC03,
+  # FOC02A (position scope) was coded by hand in earlier rounds; this is a keyword draft for 2026, flagged for review
+  FOC02A = case_when(is.na(FOC02) | str_squish(FOC02) == "" ~ 9,
+                     str_detect(str_to_lower(FOC02), "director|head|chief|deputy|commissioner|president|chair|representative|manager of the") ~ 3,
+                     str_detect(str_to_lower(FOC02), "migra") ~ 1,
+                     str_detect(str_to_lower(FOC02), "refugee|idp|displac|stateless|asylum|protection") ~ 2,
+                     TRUE ~ 8),
+  FOC02A_auto = 1)
+# ACT04 publications seen, ACT06 impacts (multi-select dummies, 2025 letters)
+act4 <- c(A = "irrs recommendations", B = "iris recommendations", C = "iross recommendations", D = "external publications", E = "annual report",
+          F = "promotional materials", G = "revised compilers manual", H = "methodological paper", I = "gain tables", J = "webinars", X = "other", Z = "don't know")
+for (k in names(act4)) main[[paste0("ACT04.", k)]] <- num(pick(main_raw, paste0("^what egriss publications have you ever received or seen\\?/", act4[[k]])))
+# 2026 align: 2025 letters are A-E (2025 step 20 renamed ACT06/B..F to ACT06.A..E; ACT06 itself is the list), plus X other and Z don't know
+act6 <- c(A = "increased general knowledge", B = "enhanced data collection", C = "supported training", D = "aided in effective dissemination", E = "facilitated data integration",
+          X = "other$", Z = "don't know$")
+for (k in names(act6)) main[[paste0("ACT06.", k)]] <- num(pick(main_raw, paste0("impact your organization\\?/", act6[[k]])))
+
+# 2026 align: respondent fields carried by 2021-2025 (2025 var_main names), same sheet (main), same coding as 2025
+lst <- function(x) str_replace_all(str_to_upper(str_squish(x)), "DON'T KNOW", "DON\u2019T KNOW")   # multi-select list: upper-case labels joined by spaces, 2025 apostrophe
+up_lab <- function(x) ifelse(is.na(x) | x == "Other", x, str_to_upper(str_squish(x)))             # select_one organisation labels were upper-case in 2024-2025 ("Other" kept)
+inst <- function(n) pick(main_raw, "^name of your institution/organization:$", nth = n)            # 1 academia, 2 international org, 3 national (NSS), 4 CSO/other (form order)
+main <- bind_cols(main, tibble(   # tibble(), not mutate(): inside mutate() dplyr reads pick() as its own verb
+  today         = main_raw[["today"]],
+  LOC01A        = case_when(pick(main_raw, "^are you providing information about work of your civil society organization") == "Global" ~ 1,
+                            pick(main_raw, "^are you providing information about work of your civil society organization") == "National" ~ 2, TRUE ~ NA_real_),  # 2025 step 21: GLOBAL 1, NATIONAL 2
+  LOC01B        = up_lab(pick(main_raw, "^please select your organization\\.$")),
+  LOC01B_label  = main_raw[["LOC01B_label"]],
+  LOC02         = pick(main_raw, "^what region is your organization located in\\?$"),
+  LOC04A        = pick(main_raw, "^please elaborate on other administrative level you are reporting on"),
+  LOC05         = pick(main_raw, "^what administrative unit within the country are you reporting for"),
+  LOC06         = up_lab(inst(2)),
+  LOC06_UNCT    = pick(main_raw, "^please select the country of the un country team"),
+  LOC06A        = up_lab(inst(3)),
+  UNHCR_Level   = str_to_upper(pick(main_raw, "^are you providing information on behalf of regional unhcr bureau or a country office")),
+  Bureau        = pick(main_raw, "^what bureau is your office located in"),
+  LOC06C        = pick(main_raw, "^which country office are you located in"),
+  LOC06_3       = coalesce(inst(4), inst(1)),   # free-text name (CSO/other); academia (a 2026 list) went here in 2025 too
+  LOC06_2_other = pick(main_raw, "^if other, please specify$"),
+  LOC06_2_label = main_raw[["LOC06_2_label"]], LOC06_2_label2 = main_raw[["LOC06_2_label2"]],
+  LOC06_label   = main_raw[["LOC06_label"]],   LOC06_label2   = main_raw[["LOC06_label2"]], LOC06_4 = main_raw[["LOC06_4"]],
+  FOC01A        = pick(main_raw, "^first name\\?$", nth = 1), FOC01B = pick(main_raw, "^last name\\?$", nth = 1),
+  FOC01C        = pick(main_raw, "^title \\(mr, ms"), NameFOC01 = main_raw[["NameFOC01"]],
+  FOC03A        = pick(main_raw, "^please provide your email\\.$"),
+  FOC04A        = yn(pick(main_raw, "^are there any more people from x you would like to acknowledge")),
+  !!!setNames(lapply(1:10, function(i) main_raw[[paste0("NameFOC04_", i)]]), paste0("NameFOC04_", 1:10)),
+  FOL01         = yn(pick(main_raw, "^are there any additional focal points for follow-up questions")),
+  FOL02A        = pick(main_raw, "^first name\\?$", nth = 2), FOL02B = pick(main_raw, "^last name\\?$", nth = 2),
+  FOL02C        = pick(main_raw, "^title \\(mr, mrs"), FOL02D = pick(main_raw, "^email address\\?$"),
+  FOL03         = pick(main_raw, "^can you please provide a focal person's email"),
+  `_status`     = main_raw[["_status"]],
+  UPD01         = pick(main_raw, "^based on information provided in previous egriss monitoring surveys"),
+  count_prev_projects = main_raw[["count_prev_projects"]],
+  count_FPR02   = main_raw[["count_FPR02"]], organizationGRF = main_raw[["organizationGRF"]], pledgesavailable = main_raw[["pledgesavailable"]],
+  GRF02         = yn(pick(main_raw, "^are you aware of the multistakeholder pledges on the inclusion")),
+  GRF03         = pick(main_raw, "has submitted this pledge/these pledges during grf"),
+  count_pledges = main_raw[["count_pledges"]],
+  ACT04         = lst(pick(main_raw, "^what egriss publications have you ever received or seen\\?$")), count_ACT04 = main_raw[["count_ACT04"]],
+  ACT06         = lst(pick(main_raw, "^how did x impact your organization\\?$")),
+  ACT06_other   = pick(main_raw, "^please specify how else x impacted your organization"),
+  END01         = pick(main_raw, "^thank you for taking the time to participate in our survey")))
+
+# ---------- examples (group roster) ----------
+G <- group_raw
+src_code <- c("Survey" = "SURVEY", "Administrative data" = "ADMINISTRATIVE DATA", "Census" = "CENSUS", "Data integration" = "DATA INTEGRATION",
+              "Non-traditional" = "NON-TRADITIONAL", "Strategy" = "STRATEGY", "Guidance/toolkit" = "GUIDANCE/TOOLKIT", "Workshop/training" = "WORKSHOP/TRAINING", "Other" = "OTHER")
+src_letter <- c(A = "survey", B = "administrative data", C = "census", D = "data integration", E = "non-traditional", F = "strategy", G = "guidance/toolkit", H = "workshop/training", X = "other")
+grp <- tibble(
+  index = num(G[["_index"]]), parent_index = num(G[["_parent_index"]]), parent_table_name = G[["_parent_table_name"]],
+  submission__id = G[["_submission__id"]], submission__uuid = G[["_submission__uuid"]], submission__submission_time = G[["_submission__submission_time"]],
+  PRO02A = G[["_PRO02A"]],
+  PRO03B_lab = pick(G, "^is (the )?x implemented on global, regional or country level"),
+  PRO03C = pick(G, "^please select the country:?$"),
+  PRO03D_lab = pick(G, "^is x led mainly by a national organization or by an international"),
+  PRO04 = pick(G, "^what year did x start"), PRO05 = pick(G, "^what year is x intended to be finished"),
+  phase_lab = pick(G, "^in which phase of implementation is the x currently in"),
+  PRO06A = pick(G, "^please elaborate on other phase of implementation"),
+  PRO07 = pick(G, "^which of these populations is x focusing on\\?$"),
+  PRO07.A = dummy(G, "which of these populations is x focusing on\\?", "refugees"),
+  PRO07.B = dummy(G, "which of these populations is x focusing on\\?", "idps"),
+  PRO07.C = dummy(G, "which of these populations is x focusing on\\?", "stateless"),
+  PRO07.X = dummy(G, "which of these populations is x focusing on\\?", "other"),
+  PRO07.H = dummy(G, "which of these populations is x focusing on\\?", "host communities"),
+  PRO07a = pick(G, "^please elaborate on other populations captured in"),
+  PRO08_lab = pick(G, "^what is the main data source or tool used to collect data on"),
+  PRO08_other = pick(G, "^please elaborate on other sources used for"),
+  PRO08A = yn(pick(G, "^in addition to x, does x use any other data sources or tools")),
+  PRO08B_other = pick(G, "^please specify what other data sources or tools are used for"),
+  PRO08C_lab = pick(G, "^does x cover only x, or the national population as well"),
+  PRO09 = yn(G[["PRO09"]]),
+  PRO10 = pick(G, "^which recommendations developed within egriss have you included in your x\\?$"),
+  PRO10.A = dummy(G, "which recommendations developed within egriss have you included", "irrs"),
+  PRO10.B = dummy(G, "which recommendations developed within egriss have you included", "iris"),
+  PRO10.C = dummy(G, "which recommendations developed within egriss have you included", "iross"),
+  PRO10.Z = dummy(G, "which recommendations developed within egriss have you included", "don't know"),
+  count_recommendations = num(G[["count_recommendations"]]), recommendations = na_if(str_squish(str_remove_all(G[["recommendations"]], "\\bundefined\\b")), ""),
+  PRO13 = pick(G, "^please provide a short description of the x:?$"),
+  PRO13B = yn(pick(G, "^does your organization use identification questions to collect data")),
+  PRO13CA = dummy(G, "which of the identification question have been used", "forced to flee"),
+  PRO13CB = dummy(G, "which of the identification question have been used", "habitual residency"),
+  PRO13CC = dummy(G, "which of the identification question have been used", "crossing a border"),
+  PRO13CD = dummy(G, "which of the identification question have been used", "citizenship"),
+  PRO13CE = dummy(G, "which of the identification question have been used", "international protection"),
+  PRO13CX = dummy(G, "which of the identification question have been used", "other"),
+  PRO13C_other = pick(G, "^please specify the other identification questions used"),
+  PRO14 = yn(pick(G, "^are results \\(complete or partial\\) of the x publicly available")),
+  PRO14A = pick(G, "^please share a link to the result of the x"),
+  PRO14B_lab = pick(G, "have the results of the x been used, or are they planned to be used, for any of the following\\?$"),
+  PRO14C = pick(G, "^please provide a short description of how the results of this example are being used"),
+  PRO15 = yn(pick(G, "^is the questionnaire for the x available")),
+  PRO16 = pick(G, "^please share a link to the questionnaire used for the x"),
+  PRO17 = yn(pick(G, "^next to x, were any partners, national or international ones, involved")),
+  PRO18 = pick(G, "^please list partners that were involved in the x"),
+  PRO19 = yn(pick(G, "^while implementing the x did your organization face any challenges\\?$")),
+  PRO20A = pick(G, "^can you specify what other type of challenges you have faced"),
+  PRO21 = yn(pick(G, "challenges in implementing recommendations")),
+  # 2026 recode: the combined list columns 2024-2025 carry (ticked options as upper-case labels), built from the Kobo list columns
+  PRO20  = str_to_upper(str_squish(pick(G, "^can you identify what type of challenges you have faced with the x\\?$"))),
+  PRO22  = str_to_upper(str_squish(pick(G, "^what challenges did your organization face when implementing the recommendations in x\\?$"))),
+  PRO13C = str_to_upper(str_squish(pick(G, "^which of the identification question have been used in x\\?$"))),
+  PRO08B = str_to_upper(str_squish(pick(G, "^in addition to x, what other data sources or tools does x use\\?$"))),
+  PRO22AA = pick(G, "^can you specify the other challenges your organization faced when implementing the recommendations")
+)
+p20 <- c(A = "non-response bias", B = "sampling errors", C = "identification of popu", D = "data confidentiality", E = "resource constraints", F = "political issues",
+         G = "safety concerns", H = "timeliness and data qu", I = "limited technical capa", J = "lack of accessible gui", K = "no suitable sampling f", X = "other", Z = "don't know")
+for (k in names(p20)) grp[[paste0("PRO20.", k)]] <- num(pick(G, paste0("challenges you have faced with the x\\?/", p20[[k]])))
+p22 <- strip(names(G))[str_detect(strip(names(G)), "^what challenges did your organization face when implementing the recommendations in x\\?/")]
+p22_letters <- c("A", "B", "C", "D", "E", "F")[seq_len(min(6, length(p22) - 1))]
+for (i in seq_along(p22_letters)) grp[[paste0("PRO22", p22_letters[i])]] <- num(G[[which(strip(names(G)) == p22[i])]])
+grp[["PRO22X"]] <- num(pick(G, "^what challenges did your organization face when implementing the recommendations in x\\?/oth"))
+for (k in names(src_letter)) {
+  add <- num(pick(G, paste0("^in addition to x, what other data sources or tools does x use\\?/", str_replace_all(src_letter[[k]], "/", "\\\\/"), "$")))
+  grp[[paste0("PRO08B.", k)]] <- add
+}
+
+# partner type (2025 PRO18.A national, .B international, .C academia) is no longer asked: derive it from the partner names
+IGO_RX  <- "united nations|\\bun[- ]?[a-z]{2,}\\b|unhcr|unicef|unfpa|undp|unops|unrwa|unesco|ocha|iom\\b|international organi[sz]ation for migration|world bank|\\bwb\\b|\\bilo\\b|\\bwho\\b|\\bwfp\\b|\\bfao\\b|european|\\beu\\b|eurostat|jips|idmc|impact initiatives|\\breach\\b|nrc|norwegian refugee|drc|danish refugee|irc\\b|international|giz|usaid|fcdo|sida|african union|statafric|igad|ecowas|comesa|sesric|escwa|eca\\b|eclac|escap|unece|jdc|joint data|oecd|gates"
+ACAD_RX <- "universit|univ\\.|college|academ|school of|research institute|institute of development|isdc|ifpri"
+split_partners <- function(x) str_split(str_to_lower(coalesce(x, "")), "\\s*(,|;|\\n|/|\\band\\b|&)\\s*")
+ptype <- lapply(split_partners(grp$PRO18), function(v) { v <- v[nchar(v) > 2]
+  c(A = any(!str_detect(v, IGO_RX) & !str_detect(v, ACAD_RX)), B = any(str_detect(v, IGO_RX)), C = any(str_detect(v, ACAD_RX))) })
+grp$PRO18.A <- ifelse(sapply(ptype, `[[`, "A"), 1, NA); grp$PRO18.B <- ifelse(sapply(ptype, `[[`, "B"), 1, NA); grp$PRO18.C <- ifelse(sapply(ptype, `[[`, "C"), 1, NA)
+grp$PRO18_type_derived <- 1
+
+grp <- grp %>% mutate(
+  year = survey_year, ryear = survey_year, pindex1 = parent_index, pindex2 = as.numeric(sprintf("%d%04d", survey_year, parent_index)),
+  PRO03B = case_when(PRO03B_lab == "Global" ~ 1, PRO03B_lab == "Regional" ~ 2, PRO03B_lab == "Country" ~ 3, PRO03B_lab == "Don't know" ~ 8, TRUE ~ NA_real_),
+  PRO03D = case_when(str_detect(PRO03D_lab, "^National") ~ 1, str_detect(PRO03D_lab, "^International") ~ 2, TRUE ~ NA_real_),
+  PRO04_year = yr(PRO04), PRO05_year = yr(PRO05),
+  PRO06 = case_when(phase_lab == "Design/planning" ~ 1, phase_lab == "Implementation" ~ 2, phase_lab == "Completed" ~ 3,
+                    phase_lab == "Ongoing or recurring activity" ~ 4, phase_lab == "Other" ~ 6, phase_lab == "Don't know" ~ 8, TRUE ~ NA_real_),
+  phase = str_to_upper(phase_lab),
+  PRO08 = unname(src_code[PRO08_lab]), PRO08_label = PRO08,
+  PRO08C = case_when(str_detect(PRO08C_lab, "^Only") ~ 1, str_detect(PRO08C_lab, "^The national") ~ 2, PRO08C_lab == "Don't know" ~ 8, TRUE ~ NA_real_),
+  PRO14B = case_when(is.na(PRO14B_lab) ~ NA_real_, PRO14B_lab == "Don't know" ~ 8, str_detect(PRO14B_lab, "^No\\b|Not used") ~ 2, TRUE ~ 1),   # 1 yes, 2 no, 8 don't know (as 2021-2024)
+  PRO07 = str_replace_all(str_to_upper(PRO07), "\\bSTATELESS\\b", "STATELESSNESS"),   # 2026 recode: 2024-2025 wrote STATELESSNESS
+  PRO10 = rec26(PRO10), recommendations = rec26(recommendations)
+) %>% mutate(
+  # 2026 align: 2025 step 39 copies PRO02A to PRO03 for the survey year
+  PRO03 = PRO02A,
+  # 2026 align: 2025 step 51 UPD25 = coalesce(UPD02, PRO06); 2026 updates of earlier examples are in repeat_prev_projects, not on 2026 examples, so UPD25 = PRO06
+  UPD25 = PRO06)
+# all sources = main source + the additional ones (2025 PRO08B covered both)
+for (k in names(src_letter)) {
+  main_is <- !is.na(grp$PRO08_lab) & str_to_lower(grp$PRO08_lab) == src_letter[[k]]
+  grp[[paste0("PRO08B.", k)]] <- ifelse(main_is | coalesce(grp[[paste0("PRO08B.", k)]], 0) == 1, 1, ifelse(is.na(grp$PRO08_lab), NA, 0))
+}
+
+# recommendations used (2025 step 45, same rule)
+grp <- grp %>% mutate(g_recuse = case_when(
+  PRO09 == 1 & PRO10.A == 1 & coalesce(PRO10.B, 0) != 1 & coalesce(PRO10.C, 0) != 1 ~ "IRRS",
+  PRO09 == 1 & coalesce(PRO10.A, 0) != 1 & PRO10.B == 1 & coalesce(PRO10.C, 0) != 1 ~ "IRIS",
+  PRO09 == 1 & coalesce(PRO10.A, 0) != 1 & coalesce(PRO10.B, 0) != 1 & PRO10.C == 1 ~ "IROSS",
+  PRO09 == 1 & rowSums(cbind(PRO10.A, PRO10.B, PRO10.C), na.rm = TRUE) > 1 ~ "Mixed",
+  TRUE ~ "Undetermined"))
+
+# lead, organisation and country from the respondent (2025 steps 22, 33, 34)
+grp <- grp %>% left_join(main %>% select(index, gLOC01 = LOC01, morganization, mcountry_main = mcountry), by = c("parent_index" = "index")) %>%
+  mutate(g_conled = case_when(gLOC01 == 1 ~ 1, gLOC01 == 2 & PRO03D == 1 ~ 1, gLOC01 == 2 ~ 2, gLOC01 == 3 ~ 3, TRUE ~ NA_real_),
+         mcountry = coalesce(na_if(PRO03C, "NA"), na_if(mcountry_main, "NA"))) %>% select(-mcountry_main)
+
+# organisation crosswalk (2025 step 16b)
+if ("inst_code_errata" %in% excel_sheets(clean_wb)) {
+  cw <- read_excel(clean_wb, sheet = "inst_code_errata") %>% filter(!is.na(old_name), !is.na(canonical_name)) %>% distinct(old_name, .keep_all = TRUE)
+  grp  <- grp  %>% left_join(cw %>% transmute(morganization = str_to_upper(old_name), canon = canonical_name), by = "morganization") %>% mutate(morganization = coalesce(canon, morganization)) %>% select(-canon)
+  main <- main %>% left_join(cw %>% transmute(morganization = str_to_upper(old_name), canon = canonical_name), by = "morganization") %>% mutate(morganization = coalesce(canon, morganization)) %>% select(-canon)
+}
+
+# country names and regions (2025 steps 36-37)
+rename_cty <- c("United Kingdom of Great Britain and Northern Ireland" = "United Kingdom", "Côte d’Ivoire" = "Côte d'Ivoire", "Palestinian Territories" = "State of Palestine",
+                "Turkey" = "Turkiye", "Türkiye" = "Turkiye", "Rep. of Chad" = "Chad", "Moldova" = "Republic of Moldova", "Congo - Kinshasa" = "Democratic Republic of the Congo",
+                "Congo - Brazzaville" = "Republic of the Congo", "Netherlands" = "Netherlands (Kingdom of the)", "Cape Verde" = "Cabo Verde")
+fix_cty <- function(x) ifelse(x %in% names(rename_cty), unname(rename_cty[x]), x)
+grp$mcountry <- fix_cty(grp$mcountry); main$mcountry <- fix_cty(main$mcountry); grp$PRO03C <- fix_cty(grp$PRO03C)
+regions <- read_excel(clean_wb, sheet = "country_name") %>% distinct(mcountry, .keep_all = TRUE)
+# countries new in 2026 (not in the 2025 country_name sheet); add them to that sheet next year
+regions <- bind_rows(regions, tibble(
+  mcountry      = c("Solomon Islands", "Dominican Republic", "Cabo Verde", "United Republic of Tanzania", "Monaco"),
+  egriss_region = c("Oceania", "North America", "Africa", "Africa", "Europe"),
+  unhcr_region  = c("Asia and the Pacific", "Americas", "West and Central Africa", "Eastern and Southern Africa", "Europe"))) %>%
+  mutate(egriss_region = str_replace_all(egriss_region, "\u00a0", " ")) %>% distinct(mcountry, .keep_all = TRUE)
+grp <- grp %>% left_join(regions %>% select(any_of(c("mcountry", "egriss_region", "unhcr_region"))), by = "mcountry") %>%
+  mutate(egriss_region = ifelse(is.na(egriss_region), "Other", egriss_region))
+unmapped <- grp %>% filter(!is.na(mcountry), egriss_region == "Other") %>% distinct(mcountry)
+if (nrow(unmapped)) message("Countries without a region (add to country_name): ", paste(unmapped$mcountry, collapse = "; "))
+
+# ---------- review decisions: duplicates, repeats, below GAIN threshold ----------
+ex_dec <- dec %>% filter(!is.na(gindex), gindex != "", kind != "dup_submission") %>% mutate(gindex = as.numeric(gindex))
+flag_of <- function(kinds) ex_dec %>% filter(kind %in% kinds, final == "exclude") %>% pull(gindex) %>% as.numeric()
+grp <- grp %>% mutate(
+  g_dup       = as.numeric(index %in% flag_of(c("dup_example", "dup_all"))),
+  g_repeat    = as.numeric(index %in% flag_of("repeat")),
+  g_threshold = as.numeric(index %in% flag_of("threshold")),
+  g_threshold_reason = ex_dec$reason_label[match(paste("threshold", index), paste(ex_dec$kind, ex_dec$gindex))],
+  g_check     = as.numeric(index %in% as.numeric(ex_dec$gindex[ex_dec$final == "keep" & ex_dec$claude_proposal == "Check"])))
+drop_forms <- dec %>% filter(kind == "dup_submission", final == "exclude") %>% pull(index) %>% as.numeric()
+consent_no <- main$index[main$INT02 %in% "No"]
+grp <- grp %>% mutate(g_dup = ifelse(parent_index %in% drop_forms, 1, g_dup),
+                      g_exclude = as.numeric(g_dup == 1 | g_repeat == 1 | g_threshold == 1 | parent_index %in% consent_no))
+write.xlsx(grp, file.path(out_dir, "audit_2026_examples.xlsx"), overwrite = TRUE)
+message(sprintf("2026 examples: %d in export, %d excluded (dup %d, repeat %d, below threshold %d), %d kept; %d kept but flagged Check",
+                nrow(grp), sum(grp$g_exclude), sum(grp$g_dup), sum(grp$g_repeat), sum(grp$g_threshold), sum(grp$g_exclude == 0), sum(grp$g_check)))
+main_keep <- main %>% filter(!index %in% c(drop_forms, consent_no))
+grp_keep  <- grp %>% filter(g_exclude == 0) %>% select(-ends_with("_lab"))
+
+# ---------- append to the 2021-2025 history ----------
+hist_g <- read.xlsx(file.path(hist_dir, "analysis_ready_group_roster.xlsx"))
+hist_m <- read.xlsx(file.path(hist_dir, "analysis_ready_main_roster.xlsx"))
+align <- function(new, old) {  # keep the history's columns in its order, add new ones at the end; types follow the history
+  for (nm in intersect(names(new), names(old))) if (is.numeric(old[[nm]]) && !is.numeric(new[[nm]])) new[[nm]] <- num(new[[nm]]) else if (!is.numeric(old[[nm]])) new[[nm]] <- as.character(new[[nm]])
+  bind_rows(old, new)[, union(names(old), names(new))]
+}
+for (v in c("g_exclude", "g_dup", "g_repeat", "g_threshold", "g_check")) if (!v %in% names(hist_g)) hist_g[[v]] <- 0
+# duplicates inside 2021-2025 found by the all-years scan and excluded on the review board
+hist_drop <- dec %>% filter(kind == "dup_all", final == "exclude", !is.na(hist_year), hist_year != "") %>% transmute(year = as.numeric(hist_year), index = as.numeric(hist_index))
+if (nrow(hist_drop)) {
+  n0 <- nrow(hist_g); hist_g <- hist_g %>% anti_join(hist_drop, by = c("year", "index"))
+  message("Dropped ", n0 - nrow(hist_g), " duplicate example(s) from GAIN 2021-2025: ", paste(hist_drop$year, hist_drop$index, sep = "#", collapse = ", "))
+}
+group_all <- align(grp_keep, hist_g %>% filter(year != survey_year)) %>%
+  mutate(across(any_of(c("egriss_region", "unhcr_region", "region")), ~ str_replace_all(.x, "\u00a0", " ")))   # history used non-breaking spaces ("North\u00a0America")
+main_all  <- align(main_keep %>% select(-ends_with("_lab")), hist_m %>% filter(year != survey_year))
+hist_fix <- function(d) { for (v in intersect(c("mcountry", "PRO03C", "LOC03"), names(d))) d[[v]] <- fix_cty(d[[v]]); if ("recommendations" %in% names(d)) d$recommendations[d$recommendations %in% "undefined"] <- NA; d }   # one spelling per country across 2021-2026
+group_all <- hist_fix(group_all); main_all <- hist_fix(main_all)
+write.xlsx(group_all, file.path(out_dir, "analysis_ready_group_roster.xlsx"), overwrite = TRUE)
+write.xlsx(main_all,  file.path(out_dir, "analysis_ready_main_roster.xlsx"),  overwrite = TRUE)
+readr::write_excel_csv(group_all, file.path(out_dir, "analysis_ready_group_roster.csv"), na = "")   # UTF-8 with BOM: accents, Arabic, Cyrillic open cleanly in Excel
+readr::write_excel_csv(main_all,  file.path(out_dir, "analysis_ready_main_roster.csv"),  na = "")
+message("Examples by year: ", paste(names(table(group_all$year)), table(group_all$year), sep = "=", collapse = ", "))
+
+# ---------- future examples (group_roster2): 2026 answers about 2027, in the 2025 file's layout ----------
+h2 <- read.xlsx(file.path(hist_dir, "analysis_ready_group_roster2.xlsx"), check.names = FALSE)
+fpr_src <- c(Survey = 11, `Administrative data` = 12, Census = 13, `Data integration` = 14, `Non-traditional` = 15, Strategy = 16, `Guidance/toolkit` = 17, `Workshop/training` = 18, Other = 96)
+g2 <- g2_raw
+r2 <- tibble(`_FPR02` = g2[["_FPR02"]],
+             FPR05 = unname(fpr_src[pick(g2, "through x\\? please select one\\.$")]),
+             FPR06 = pick(g2, "^please provide a short description of the x"),
+             FPR07_lab = pick(g2, "quarter of x will the x start"),
+             `_index` = g2[["_index"]], `_parent_index` = g2[["_parent_index"]], `_submission__submission_time` = g2[["_submission__submission_time"]]) %>%
+  mutate(pindex1 = num(`_parent_index`), year = survey_year, pindex2 = as.numeric(sprintf("%d%04d", survey_year, pindex1)),
+         FPR07 = FPR07_lab, q_next = num(str_extract(FPR07_lab, "(?<=Q|Quarter )[1-4]|^[1-4]"))) %>%
+  left_join(main %>% select(pindex1 = index, LOC01, morganization, mcountry), by = "pindex1") %>%
+  left_join(regions %>% select(any_of(c("mcountry", "egriss_region", "unhcr_region"))), by = "mcountry") %>% mutate(egriss_region = ifelse(is.na(egriss_region), "Other", egriss_region))
+pop_cols <- c(A = "refugees", B = "idps", C = "stateless", X = "other", H = "host communities")
+for (k in names(pop_cols)) r2[[paste0("FPR04.", k)]] <- num(pick(g2, paste0("focus on in x\\?/", pop_cols[[k]], "$")))
+for (k in names(src_letter)) r2[[paste0("FPR05.", k)]] <- num(pick(g2, paste0("please select all that apply\\./", str_replace_all(src_letter[[k]], "/", "\\\\/"), "$")))
+r2 <- r2 %>% filter(!pindex1 %in% c(drop_forms, consent_no))   # after the option columns are filled, so lengths match
+write.xlsx(r2, file.path(out_dir, "analysis_ready_group_roster2.xlsx"), overwrite = TRUE)
+message("Future examples (planned for ", survey_year + 1, "): ", nrow(r2), " (2025 file had ", nrow(h2), " for ", survey_year, ")")
+
+# ---------- components used (repeat PRO11/PRO12), 2025 + 2026 ----------
+hr <- read.xlsx(file.path(hist_dir, "analysis_ready_repeat_PRO11_PRO12.xlsx"), check.names = FALSE)
+R <- rep_raw
+p11 <- c(A = "in a population census", B = "running a stand-alone survey of refugees", C = "running a stand-alone survey of idps", D = "running a stand-alone survey of stateless",
+         E = "using government administrative data", F = "sources of operational data", G = "non-traditional data sources", H = "national statistical systems", X = "other \\(specify\\)", Z = "don't know")
+p12 <- c(A = "statistical framework", B = "recommendations on data sources", C = "coordination", D = "data sharing", E = "analysis", F = "indicator selection",
+         G = "data integration", H = "dissemination", I = "institutional or sectoral strategy", X = "other \\(specify\\)", Z = "don't know")
+rr <- tibble(`_recommendation` = rec26(R[["_recommendation"]]), `_index` = R[["_index"]], `_parent_index` = num(R[["_parent_index"]]), `_submission__submission_time` = R[["_submission__submission_time"]])
+for (k in names(p11)) rr[[paste0("PRO11", k)]] <- num(pick(R, paste0("did you use the x recommendations\\?/.*", p11[[k]])))
+for (k in names(p12)) rr[[paste0("PRO12", k)]] <- num(pick(R, paste0("design or implementation of x\\?/", p12[[k]])))
+# 2026 align: list, other-text, relevance (A, B, C, AB, ... kept as Kobo writes them) and parent-table columns the 2025 file carries
+rr <- bind_cols(rr, tibble(
+  `_parent_table_name` = R[["_parent_table_name"]],
+  !!!setNames(lapply(c("A", "B", "C", "AB", "AC", "ABC", "BC"), function(k) R[[k]]), c("A", "B", "C", "AB", "AC", "ABC", "BC")),
+  PRO11   = lst(pick(R, "^for what purpose in x did you use the x recommendations\\?$")),
+  PRO11_A = pick(R, "^for what other purpose in x did you use the x recommendations"),
+  PRO12   = lst(pick(R, "^which elements of the x recommendations have been/are being used within the design or implementation of x\\?$")) %>%
+              str_replace_all(fixed("STATISTICAL FRAMEWORK / POPULATION GROUP"), "STATISTICAL FRAMEWORK/ POPULATION GROUP") %>%
+              str_replace_all(fixed("DISSEMINATION"), "DISSEMENATION"),   # 2025 option labels, spelling as written in 2025
+  PRO12_A = pick(R, "^please describe how you applied the x recommendations in your")))
+rr <- rr %>% mutate(year = survey_year) %>%
+  left_join(grp %>% select(`_parent_index` = index, ex_parent = parent_index, g_conled, gLOC01, morganization, mcountry, egriss_region, g_exclude, recommendations,
+                           gPRO04 = PRO04, gPRO05 = PRO05), by = "_parent_index") %>%   # 2026 align: parent example's start/end (2025 step 42)
+  filter(coalesce(g_exclude, 0) == 0) %>% select(-g_exclude, -ex_parent) %>%
+  mutate(region = egriss_region)   # 2026 align: 2025 region = parent example's egriss_region
+rep_all <- align(rr, hr %>% filter(year != survey_year)) %>%
+  mutate(across(any_of(c("egriss_region", "region")), ~ str_replace_all(.x, "\u00a0", " ")))   # 2026 align: one spelling of regions, as in the group roster
+write.xlsx(rep_all, file.path(out_dir, "analysis_ready_repeat_PRO11_PRO12.xlsx"), overwrite = TRUE)
+
+# GRF pledge files are not part of the 2026 form change: carry the 2025 versions for tables 5.1/5.2
+for (f in c("Stat_Inclusion_Pledges_Upd.xlsx", "GRF06_roster_clean.xlsx")) if (!file.exists(file.path(out_dir, f))) file.copy(file.path(hist_dir, f), file.path(out_dir, f))
+message("Done. Files in: ", out_dir)

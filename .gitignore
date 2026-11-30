@@ -1,0 +1,15 @@
+# data never goes in this repository
+*.xlsx
+*.xls
+*.csv
+*.docx
+*.pdf
+*.sav
+*.dta
+*.rds
+freq.json
+data/
+outputs/
+.DS_Store
+.Rhistory
+.RData

@@ -1,0 +1,1571 @@
+<title>GAIN Survey Portal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* EGRISS look, same tokens as the GAIN Alignment Review: navy band, teal actions, IBM Plex, Exo 2 display.
+   Layout: status strip on top (who is waiting on whom), list of outreach threads on the left, the open thread on the right
+   with its contacts, a composer and the timeline of everything sent and received. */
+:root {
+  --bg: #ffffff; --band: #eff7ff; --panel: #ffffff; --panel-2: #f4f8fd; --line: #dde4ef; --grid: #e9eef6;
+  --ink: #14234c; --ink-2: #3b4868; --ink-3: #5f6b87;
+  --navy: #1c2d5a; --teal: #4cc3c9; --teal-ink: #0b4f53; --blue: #3b71b9; --accent-ink: #0d2b45; --sel: #e3f4f5;
+  --todo: #c27a00; --todo-bg: #fbf0dc; --wait: #3b71b9; --wait-bg: #e6eef9; --reply: #b23a3b; --reply-bg: #fde8e8;
+  --done: #1f8a68; --done-bg: #e3f4ee; --mute: #7a849b; --mute-bg: #eef1f6; --draft: #6b4fa8; --draft-bg: #efe9f8;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Exo 2", "IBM Plex Sans", system-ui, sans-serif;
+  --fs-xs: 11px; --fs-s: 12.5px; --fs-m: 14px; --fs-l: 16px; --fs-xl: 22px; --r-s: 3px; --r-m: 6px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0a1430; --band: #13234b; --panel: #0e1b3d; --panel-2: #13234b; --line: #22355f; --grid: #1c2d55;
+  --ink: #ffffff; --ink-2: #cfe0f4; --ink-3: #95a2bd; --navy: #13234b; --sel: #17345a; --teal-ink: #8fe0e4; --blue: #8db8e3;
+  --todo: #f5b041; --todo-bg: #3a2c12; --wait: #8db8e3; --wait-bg: #182c55; --reply: #ff9b9c; --reply-bg: #3d1c25;
+  --done: #5cc99a; --done-bg: #10352f; --mute: #95a2bd; --mute-bg: #18264a; --draft: #c3aef0; --draft-bg: #2a2150; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0a1430; --band: #13234b; --panel: #0e1b3d; --panel-2: #13234b; --line: #22355f; --grid: #1c2d55;
+  --ink: #ffffff; --ink-2: #cfe0f4; --ink-3: #95a2bd; --navy: #13234b; --sel: #17345a; --teal-ink: #8fe0e4; --blue: #8db8e3;
+  --todo: #f5b041; --todo-bg: #3a2c12; --wait: #8db8e3; --wait-bg: #182c55; --reply: #ff9b9c; --reply-bg: #3d1c25;
+  --done: #5cc99a; --done-bg: #10352f; --mute: #95a2bd; --mute-bg: #18264a; --draft: #c3aef0; --draft-bg: #2a2150; color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 var(--fs-m)/1.5 var(--sans); }
+.wrap { max-width: 1440px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 700; text-wrap: balance; }
+h2 { font-size: var(--fs-xl); } h3 { font-size: var(--fs-m); }
+button, select, input, textarea { font: inherit; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+a { color: var(--blue); }
+.hint { font-size: var(--fs-xs); color: var(--ink-3); }
+.eyebrow { font: 500 var(--fs-xs)/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+
+.brand { background: var(--navy); color: #fff; }
+.brand .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; justify-content: space-between; padding-block: 14px; }
+.mark { display: flex; align-items: center; gap: 14px; }
+.logo { font: 700 26px/1 var(--display); letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
+.logo i { width: 6px; height: 26px; background: linear-gradient(#4cc3c9, #4cc3c9 33%, #3b71b9 33%, #3b71b9 66%, #8db8e3 66%); border-radius: 1px; }
+.tag { font: 600 var(--fs-s)/1.25 var(--sans); text-transform: uppercase; letter-spacing: .04em; color: #cfe0f4; border-left: 1px solid rgba(255,255,255,.25); padding-left: 14px; }
+.who { font-size: var(--fs-s); color: #cfe0f4; }
+
+.strip { background: var(--band); border-bottom: 1px solid var(--line); }
+.strip .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding-block: 12px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 12px; text-align: left; cursor: pointer; display: grid; gap: 2px; border-top: 3px solid var(--c, var(--line)); }
+.stat b { font: 700 26px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: var(--fs-s); color: var(--ink-2); }
+.stat[aria-pressed="true"] { background: var(--sel); border-color: var(--teal); border-top-color: var(--c); }
+
+main { padding-block: 16px 48px; }
+.note { background: var(--todo-bg); border: 1px solid var(--todo); border-radius: var(--r-m); padding: 10px 12px; font-size: var(--fs-s); margin-bottom: 14px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 4px 12px; font-size: var(--fs-s); font-weight: 600; cursor: pointer; color: var(--ink-2); min-height: 30px; }
+.chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.chip .n { font: 500 var(--fs-xs) var(--mono); opacity: .8; margin-left: 4px; }
+select, input[type=text], input[type=search], input[type=email], input[type=date], textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 6px 8px; font-size: var(--fs-s); max-width: 100%; }
+input[type=search] { min-width: 200px; flex: 1 1 200px; }
+.btn { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 6px 12px; cursor: pointer; font-size: var(--fs-s); font-weight: 600; min-height: 32px; }
+.btn:hover { border-color: var(--teal); }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--accent-ink); }
+.btn.ghost { border-color: transparent; background: none; color: var(--blue); padding-inline: 6px; }
+.btn:disabled { opacity: .45; cursor: default; }
+@media (pointer: coarse) { .btn, .chip, .row { min-height: 44px; } }
+
+.grid { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m); min-width: 0; }
+.list { position: sticky; top: env(safe-area-inset-top, 0px); max-height: calc(100vh - 16px); overflow: auto; }
+.lhead { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--grid); border-left: 3px solid transparent; padding: 9px 12px 9px 10px; cursor: pointer; }
+.row:hover { background: var(--panel-2); }
+.row[aria-current="true"] { background: var(--sel); }
+.row .o { font-weight: 600; font-size: var(--fs-s); overflow-wrap: anywhere; }
+.row .p { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.row .d { font: 500 var(--fs-xs) var(--mono); color: var(--ink-3); white-space: nowrap; text-align: right; }
+.row .d.late { color: var(--reply); font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 8px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--c); background: var(--cb); }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.camp { font-size: var(--fs-xs); color: var(--ink-3); }
+.empty { padding: 28px 18px; color: var(--ink-3); display: grid; gap: 6px; }
+.empty b { color: var(--ink); }
+
+.detail { padding: 18px; display: grid; gap: 18px; }
+.dh { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-start; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-s); color: var(--ink-2); margin-top: 4px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; }
+.fields label { display: grid; gap: 3px; font-size: var(--fs-xs); color: var(--ink-3); font-weight: 600; }
+.fields .wide { grid-column: 1 / -1; }
+.sec { display: grid; gap: 10px; }
+.sh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 2px solid var(--teal); padding-bottom: 4px; }
+.contacts { display: grid; gap: 6px; }
+.ct { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 10px; }
+.ct.on { border-color: var(--teal); background: var(--sel); }
+.ct .nm { font-weight: 600; font-size: var(--fs-s); }
+.ct .em { font: 400 var(--fs-xs) var(--mono); color: var(--ink-2); overflow-wrap: anywhere; user-select: all; }
+.ct .rl { font-size: var(--fs-xs); color: var(--ink-3); }
+.sugg { font-size: var(--fs-xs); color: var(--todo); font-weight: 600; }
+.addct { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) auto; gap: 6px; }
+.ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ex li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: var(--fs-s); padding: 5px 0; border-top: 1px solid var(--grid); }
+.ex .ans { font: 600 var(--fs-xs) var(--mono); color: var(--ink-3); }
+.compose { border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; display: grid; gap: 8px; background: var(--panel-2); }
+.compose .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.compose input[type=text] { width: 100%; }
+.compose textarea { width: 100%; min-height: 220px; line-height: 1.55; font-size: var(--fs-m); resize: vertical; }
+.to { font: 400 var(--fs-xs) var(--mono); color: var(--ink-2); overflow-wrap: anywhere; user-select: all; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.st { font-size: var(--fs-s); color: var(--ink-3); }
+.tl { list-style: none; margin: 0; padding: 0; display: grid; }
+.tl li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--grid); }
+.tl .when { font: 500 var(--fs-xs) var(--mono); color: var(--ink-3); }
+.tl .k { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--c); }
+.tl .s { font-weight: 600; font-size: var(--fs-s); }
+.tl .b { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-s); color: var(--ink-2); max-height: 9.5em; overflow: hidden; }
+.tl .b.open { max-height: none; }
+.tl .more { margin-top: 2px; }
+.logbox { display: grid; gap: 6px; }
+.logbox textarea { min-height: 80px; width: 100%; }
+.logbox .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+details.how { background: var(--band); border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: var(--r-m); padding: 10px 16px; margin-bottom: 14px; }
+details.how summary { cursor: pointer; font-weight: 600; }
+details.how ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; font-size: var(--fs-s); }
+.newform { display: grid; gap: 8px; padding: 14px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.strip .wrap { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.lane { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-m); display: grid; gap: 8px; padding: 10px 12px; min-width: 0; }
+.lane.on { border-color: var(--teal); box-shadow: inset 0 3px 0 var(--teal); }
+.lane-h { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: grid; gap: 1px; }
+.lane-h .lt { font: 700 var(--fs-l)/1.2 var(--display); color: var(--ink); }
+.lane-h .ln { font: 500 var(--fs-xs) var(--mono); color: var(--ink-3); }
+.lane-h .lh { font-size: var(--fs-xs); color: var(--ink-3); }
+.lbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--grid); }
+.lbar i { display: block; height: 100%; }
+.lp { display: flex; flex-wrap: wrap; gap: 4px; }
+.lp button { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-s); padding: 3px 8px; font-size: var(--fs-xs); cursor: pointer; color: var(--ink-2); min-height: 28px; }
+.lp button b { color: var(--c); font: 700 var(--fs-m) var(--display); }
+.lp button[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.lp button:disabled { opacity: .45; cursor: default; }
+.ghead { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 8px 12px 4px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink-3); position: sticky; top: 52px; background: var(--panel); z-index: 1; }
+.ghead b { color: var(--c); font: 700 var(--fs-s) var(--sans); text-transform: uppercase; letter-spacing: .05em; }
+.ghead span { flex-basis: 100%; }
+@media (pointer: coarse) { .lp button { min-height: 44px; } }
+.qbar { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; background: var(--wait-bg); border: 1px solid var(--wait); border-radius: var(--r-m); padding: 8px 12px; margin-bottom: 12px; font-size: var(--fs-s); }
+.qbar > b { color: var(--wait); text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-xs); }
+.qbar .sync { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qbar .ss { font-size: var(--fs-xs); color: var(--muted); }
+.qbar .ss.req { color: var(--wait); font-weight: 600; }
+.syncbox { flex-basis: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px 10px; margin-top: 6px; }
+.syncbox code { display: block; user-select: all; background: var(--bg); padding: 6px 8px; border-radius: var(--r-s); margin: 4px 0; white-space: pre-wrap; }
+.qb { font-size: var(--fs-xs); font-weight: 600; border-radius: var(--r-s); padding: 0 6px; }
+.qb.q { color: var(--wait); background: var(--wait-bg); } .qb.d { color: var(--draft); background: var(--draft-bg); } .qb.f { color: var(--reply); background: var(--reply-bg); }
+.qline { border-radius: var(--r-s); padding: 6px 10px; font-size: var(--fs-s); }
+.qline.q { background: var(--wait-bg); color: var(--ink); } .qline.d { background: var(--draft-bg); color: var(--ink); } .qline.f { background: var(--reply-bg); color: var(--ink); }
+details.backup summary { cursor: pointer; font-size: var(--fs-s); color: var(--ink-2); }
+details.backup[open] { display: grid; gap: 6px; }
+/* Ready tick beside rows that have a draft */
+.rowwrap { position: relative; }
+.rowwrap.has-tick .row { padding-left: 74px; }
+.rtick { position: absolute; left: 8px; top: 9px; z-index: 1; display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--draft); background: var(--draft-bg); border-radius: var(--r-s); padding: 2px 6px; cursor: pointer; }
+.rtick input { margin: 0; accent-color: var(--draft); }
+.guide { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+.guide textarea { min-height: 52px; font-size: var(--fs-s); }
+.guide.need { background: var(--reply-bg); border: 1px dashed var(--reply); border-radius: var(--r-s); padding: 6px 8px; color: var(--reply); }
+/* status flow: one row of steps joined by labelled arrows */
+#camps { flex: 1 1 100%; display: block; }
+.flowbar { display: flex; gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
+.fall { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-m); padding: 8px 14px; cursor: pointer; display: grid; place-content: center; text-align: center; color: var(--ink-2); }
+.fall b { font: 700 22px/1 var(--display); color: var(--ink); }
+.fall span { font-size: var(--fs-xs); }
+.fall[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; } .fall[aria-pressed="true"] b { color: #fff; }
+.fsteps { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; flex: 1; min-width: 720px; }
+.fstep { flex: 1 1 0; display: grid; gap: 4px; min-width: 0; }
+.fstep > button:first-child { width: 100%; border: 1px solid var(--line); border-top: 4px solid var(--c); background: var(--panel); border-radius: var(--r-m); padding: 6px 10px 8px; cursor: pointer; text-align: left; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; }
+.fstep > button:first-child[aria-pressed="true"] { background: var(--sel); border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.fstep .fn { grid-row: span 3; font: 500 var(--fs-xs) var(--mono); color: var(--ink-3); }
+.fstep b { font: 700 19px/1.1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.fstep .fl { font-weight: 600; font-size: var(--fs-s); color: var(--ink); }
+.fstep .fd { font-size: var(--fs-xs); color: var(--ink-2); }
+.farrow { flex: 0 0 64px; display: grid; place-items: center; position: relative; }
+.farrow::before { content: ""; position: absolute; left: 4px; right: 10px; top: 50%; border-top: 2px solid var(--tube-line, var(--line)); }
+.farrow::after { content: ""; position: absolute; right: 4px; top: calc(50% - 5px); border: 5px solid transparent; border-left: 7px solid var(--ink-3); }
+.farrow span { position: relative; background: var(--bg); padding: 0 3px; font: 500 10px/1.2 var(--mono); color: var(--ink-3); text-align: center; margin-top: -26px; }
+.floop { border: 1px dashed var(--reply); background: var(--reply-bg); color: var(--reply); border-radius: var(--r-m); padding: 4px 8px; font-size: var(--fs-xs); cursor: pointer; text-align: left; display: grid; }
+.floop b { font-weight: 700; }
+.floop span { color: var(--ink-3); font-size: 10.5px; }
+.floop[aria-pressed="true"] { border-style: solid; }
+.floop:disabled { background: var(--panel); border-color: var(--line); color: var(--ink-3); cursor: default; }
+.prio { display: inline-flex; align-items: center; gap: 4px; font: 700 var(--fs-xs)/1.4 var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--c); border: 1px solid var(--c); border-radius: var(--r-s); padding: 0 6px; white-space: nowrap; }
+.row { border-left-color: var(--pc, transparent); }
+.row .sm { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.summary { background: var(--panel-2); border: 1px solid var(--line); border-left: 4px solid var(--pc, var(--line)); border-radius: var(--r-m); padding: 10px 12px; display: grid; gap: 6px; }
+.summary p { margin: 0; white-space: pre-wrap; font-size: var(--fs-s); max-width: 90ch; }
+.summary .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+/* view tabs and the Tracker view */
+.vtabs { display: flex; gap: 4px; margin-right: auto; margin-left: 12px; }
+.vtabs button { background: none; border: 0; color: #cfe0f4; padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: var(--fs-s); border-bottom: 3px solid transparent; }
+.vtabs button[aria-selected="true"] { color: #fff; border-bottom-color: var(--teal); }
+.vtabs button:focus-visible { outline-color: var(--teal); }
+.thead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; }
+.seg button { border: 0; border-left: 1px solid var(--line); background: var(--panel); padding: 8px 14px; cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--ink-2); min-height: 36px; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.seg .n { font: 500 var(--fs-xs) var(--mono); opacity: .8; margin-left: 4px; }
+.tfigs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tfig { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c, var(--teal)); border-radius: var(--r-m); padding: 8px 12px; display: grid; gap: 2px; }
+.tfig b { font: 700 26px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.tfig b small { font: 500 var(--fs-s) var(--sans); color: var(--ink-3); margin-left: 4px; }
+.tfig span { font-size: var(--fs-s); color: var(--ink-2); }
+.tbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--grid); margin-top: 4px; }
+.tbar i { display: block; height: 100%; background: var(--c, var(--teal)); }
+.ttwrap { overflow-x: auto; }
+.ttbl { width: 100%; border-collapse: collapse; font-size: var(--fs-s); min-width: 860px; }
+.ttbl th { text-align: left; font: 600 var(--fs-xs) var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); padding: 8px; border-bottom: 2px solid var(--line); vertical-align: bottom; background: var(--panel); position: sticky; top: 0; }
+.ttbl td { padding: 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+.ttbl .o { font-weight: 600; color: var(--ink); }
+.ttbl .c { color: var(--ink-3); font-size: var(--fs-xs); }
+.ttbl ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ttbl li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 4px; }
+.yn { font-weight: 700; } .yn.y { color: var(--done); } .yn.n { color: var(--reply); } .yn.m { color: var(--ink-3); font-weight: 500; }
+.tnote { font-size: var(--fs-xs); color: var(--todo); }
+.oc { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--c); background: var(--cb); }
+.tsrc { font-size: var(--fs-xs); color: var(--ink-3); margin-top: 10px; }
+.knote { font-size: 12px; color: var(--done); font-weight: 600; filter: brightness(.85); }
+.ttbl td.said { max-width: 520px; }
+.rvlist { display: grid; gap: 8px; }
+.gthead { display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: flex-start; padding: 14px 16px; margin-bottom: 12px; }
+.gtfig { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: var(--fs-s); color: var(--ink-2); } .gtfig b { font: 700 var(--fs-l) var(--display); color: var(--ink); }
+.gtact { display: grid; gap: 6px; justify-items: end; } .gtact a.btn { text-decoration: none; color: var(--ink); } @media (max-width: 900px) { .gtact { justify-items: start; } }
+.gtgrid { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; } @media (max-width: 900px) { .gtgrid { grid-template-columns: minmax(0, 1fr); } }
+.gtnav { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; padding-bottom: 6px; }
+.gtsec { padding: 10px 12px 4px; font: 600 var(--fs-xs) var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 1px solid var(--line); } .gtsec:first-child { border-top: 0; }
+.gtitem { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 6px 12px; cursor: pointer; font-size: var(--fs-s); color: var(--ink-2); }
+.gtitem:hover { background: var(--panel-2); } .gtitem[aria-current="true"] { background: var(--sel); border-left-color: var(--teal); color: var(--ink); } .gtitem b { font-family: var(--mono); font-weight: 500; color: var(--ink-3); margin-right: 4px; }
+.gtview { padding: 10px 12px; min-width: 0; } .gtvh { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-bottom: 8px; font-size: var(--fs-s); }
+.fqv { margin-bottom: 6px; padding: 0; } .fqv > summary { padding: 8px 12px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--fs-s); } .fqv > summary code { font-weight: 700; }
+.fqb { padding: 4px 12px 12px; overflow-x: auto; } .fqflag { margin: 4px 0 8px; font-size: var(--fs-s); line-height: 1.45; }
+.fqt { border-collapse: collapse; font-size: var(--fs-s); margin: 6px 0; font-variant-numeric: tabular-nums; } .fqt th, .fqt td { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: right; } .fqt th[scope=row] { text-align: left; font-weight: 500; max-width: 420px; } .fqt tr:first-child th { color: var(--ink-3); font-weight: 600; } .fqt .fqn td, .fqt .fqn th { color: var(--ink-3); } .fqt td.fqall { color: var(--reply); font-weight: 700; }
+.fqask { margin: 2px 0 8px; } .fqrm { align-items: center; justify-content: center; background: rgba(10,25,50,.45); } .fqrbox { width: min(760px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; display: grid; gap: 10px; }
+.fqrh { display: flex; justify-content: space-between; align-items: center; } .fqrbox h3 { margin: 0; font-size: 16px; } .fqrbox pre { white-space: pre-wrap; font-size: 12px; background: var(--band); padding: 8px 10px; border-radius: var(--r-s); max-height: 200px; overflow: auto; margin: 6px 0 0; }
+.fqrbox textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); } .fqrrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fqal { margin: 4px 0 10px; padding: 8px 12px; border-left: 4px solid var(--teal); background: var(--band); border-radius: var(--r-s); font-size: var(--fs-s); line-height: 1.5; } .fqal p { margin: 2px 0; } .fqal code { font-size: 12px; }
+.fqt td.fqna { color: var(--ink-3); font-style: italic; background: var(--band); }
+.hhero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; margin: 6px 0 16px; } .hhero h1 { font: 700 28px/1.2 var(--display); margin: 0 0 4px; } .hhero p { margin: 0; color: var(--ink-2); }
+.hstat { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--fs-s); color: var(--ink-2); } .hstat b { font: 700 22px var(--display); color: var(--ink); }
+.hnext { padding: 12px 16px; margin-bottom: 16px; } .hnext h2 { font-size: var(--fs-m, 16px); margin: 0 0 8px; } .hdos { display: flex; flex-wrap: wrap; gap: 8px; }
+.hdo { border: 1px solid var(--line); background: var(--band); border-radius: 999px; padding: 6px 14px; font-size: var(--fs-s); cursor: pointer; color: var(--ink); } .hdo b { color: var(--reply); }
+.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.hcard { display: grid; gap: 6px; align-content: start; text-align: left; padding: 16px; border: 1px solid var(--line); border-top: 4px solid var(--teal); border-radius: var(--r-m); background: var(--panel); cursor: pointer; color: var(--ink); min-height: 190px; font: inherit; }
+.hcard:hover, .hcard:focus-visible { box-shadow: 0 2px 10px rgba(0,0,0,.08); border-color: var(--teal); }
+.hk { font: 600 var(--fs-xs) var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); } .ht { font-size: 17px; } .hbig { color: var(--ink-2); font-size: var(--fs-s); } .hbig b { font: 700 30px var(--display); color: var(--ink); }
+.hl { display: grid; gap: 2px; font-size: var(--fs-s); color: var(--ink-2); } .hcta { margin-top: auto; font-weight: 600; color: var(--teal); font-size: var(--fs-s); }
+.hfoot { margin-top: 16px; font-size: var(--fs-s); color: var(--ink-3); }
+.fqtopi { padding: 10px 16px; margin-bottom: 12px; } .fqtopi ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: var(--fs-s); line-height: 1.45; } .fqtop { margin: 4px 0; padding-left: 18px; font-size: var(--fs-s); }
+.viewer { position: fixed; inset: 0; z-index: 1000; background: var(--bg, #f4f6f8); display: flex; flex-direction: column; } .viewer[hidden] { display: none; }
+.vwbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.08); } .vwbar b { font-size: var(--fs-s); } .vwsp { flex: 1; } .vwbar a.btn { text-decoration: none; color: var(--ink); }
+#vwF { flex: 1; width: 100%; border: 0; background: #fff; }
+.gtframe { width: 100%; height: 70vh; border: 0; background: #fff; border-radius: var(--r-s); }
+.kboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .kboard { grid-template-columns: minmax(0, 1fr); } }
+.kcol { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-m); min-height: 200px; display: grid; grid-template-rows: auto 1fr; transition: box-shadow .15s, border-color .15s; }
+.kcol.over { border-color: var(--teal); box-shadow: inset 0 0 0 2px var(--teal); }
+.kcol-keep .kch { border-top: 4px solid var(--done); } .kcol-exclude .kch { border-top: 4px solid var(--reply); } .kcol-todo .kch { border-top: 4px solid var(--todo); }
+.kch { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 12px; background: var(--panel); border-radius: var(--r-m) var(--r-m) 0 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
+.kch b { font: 700 var(--fs-l) var(--display); } .kch .n { font: 500 var(--fs-xs) var(--mono); color: var(--ink-3); margin-right: auto; }
+.kcl { display: grid; gap: 8px; padding: 10px; align-content: start; max-height: 75vh; overflow: auto; }
+.kempty { border: 2px dashed var(--line); border-radius: var(--r-m); padding: 24px; text-align: center; color: var(--ink-3); font-size: var(--fs-s); }
+.kc { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--todo); border-radius: var(--r-m); padding: 8px 10px; display: grid; gap: 4px; cursor: grab; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.kc:hover { border-color: var(--teal); } .kc.on { box-shadow: 0 0 0 2px var(--teal); } .kc.dragging { opacity: .45; }
+.kc.kv-include, .kc.kv-lean-include { border-left-color: var(--done); } .kc.kv-exclude, .kc.kv-lean-exclude { border-left-color: var(--reply); }
+.kt { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; color: var(--ink); cursor: pointer; font-size: var(--fs-s); overflow-wrap: anywhere; }
+.kt:hover { color: var(--blue); text-decoration: underline; }
+.korig { font-size: var(--fs-xs); color: var(--ink-3); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kr { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: var(--fs-s); }
+.kw { font-size: var(--fs-s); color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.kb2 { display: flex; gap: 4px; justify-content: flex-end; }
+.btn.mini { min-height: 26px; padding: 2px 8px; font-size: var(--fs-xs); }
+.kfocus { padding: 14px; margin-bottom: 12px; border-left: 4px solid var(--teal); }
+.kfh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; } @media (max-width: 900px) { .kfh { grid-template-columns: minmax(0, 1fr); } }
+.kfh h3 { font-size: var(--fs-l); margin: 2px 0; }
+.kfb { display: flex; flex-wrap: wrap; gap: 6px; } .kfb .btn.on-k { background: var(--done); border-color: var(--done); color: #fff; } .kfb .btn.on-x { background: var(--reply); border-color: var(--reply); color: #fff; } .kfb .btn.on-t { background: var(--todo); border-color: var(--todo); color: #fff; }
+.kdesc { font-size: var(--fs-s); color: var(--ink-2); margin-top: 6px; max-width: 100ch; }
+.linkbtn { background: none; border: 0; color: var(--blue); cursor: pointer; padding: 2px 0; font-size: var(--fs-s); text-decoration: underline; justify-self: start; }
+.rvx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+@media (max-width: 900px) { .rvx { grid-template-columns: minmax(0, 1fr); } }
+.rvcol { min-width: 0; display: grid; gap: 6px; align-content: start; }
+.rvph { font-size: var(--fs-s); }
+.rvf { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: var(--fs-s); }
+.rvf dt { color: var(--ink-3); font-weight: 600; } .rvf dd { margin: 0; overflow-wrap: anywhere; }
+.rvdesc { white-space: pre-wrap; color: var(--ink-2); }
+.rvp { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rvp li { border-left: 3px solid var(--done); padding: 2px 0 2px 8px; font-size: var(--fs-s); }
+.rvsb { width: 100%; border-collapse: collapse; font-size: var(--fs-s); margin-top: 8px; table-layout: fixed; }
+.rvsb th, .rvsb td { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+.rvsb thead th { color: var(--ink-3); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; }
+.rvsb tbody th { width: 150px; color: var(--ink-3); font-weight: 600; }
+.rvsb tr.t td { font-weight: 600; color: var(--ink); }
+.rvsb tr.same td { background: var(--done-bg); }
+.rv { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; }
+.rv.done.exclude { border-left-color: var(--reply); } .rv.done.keep { border-left-color: var(--done); }
+.rv.done { background: var(--panel-2); }
+.rvm { display: grid; gap: 3px; min-width: 0; }
+.rvt { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.rvo { font-size: var(--fs-s); color: var(--ink-2); }
+.rvd { font-size: var(--fs-s); color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rvw { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 2px; }
+.rvb { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; justify-content: flex-end; }
+.rvb .btn.on-x { background: var(--reply); border-color: var(--reply); color: #fff; } .rvb .btn.on-k { background: var(--done); border-color: var(--done); color: #fff; }
+.rvb .c { flex-basis: 100%; text-align: right; }
+@media (max-width: 700px) { .rv { grid-template-columns: minmax(0, 1fr); } .rvb { justify-content: flex-start; } .rvb .c { text-align: left; } }
+.ttbl .wd, .ttbl .wd a { color: var(--ink-3); text-decoration: line-through; }
+.ttbl .sb { font-weight: 600; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dashbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: var(--fs-s); color: var(--ink-2); }
+.dashbar a.btn { text-decoration: none; color: var(--ink); }
+.dashwrap { overflow: hidden; }
+.dashbar a.btn.primary { color: var(--accent-ink); }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.dcard { padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
+.hbars { display: grid; gap: 6px; }
+.hb { display: grid; grid-template-columns: 150px minmax(0, 1fr) 34px; gap: 8px; align-items: center; font-size: var(--fs-s); }
+.hb .hl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.hb .ht { height: 12px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.hb .ht i { display: block; height: 100%; border-radius: 3px; }
+.hb b { text-align: right; font-variant-numeric: tabular-nums; }
+.days { display: flex; align-items: flex-end; gap: 2px; height: 140px; }
+.days span { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.days i { display: block; width: 100%; background: var(--teal); border-radius: 2px 2px 0 0; }
+.days-l { display: flex; justify-content: space-between; }
+.kb { font-size: var(--fs-xs); font-weight: 600; color: var(--done); background: var(--done-bg); border-radius: var(--r-s); padding: 0 6px; white-space: nowrap; }
+.rc { display: inline-block; font: 600 var(--fs-xs) var(--mono); border-radius: var(--r-s); padding: 1px 6px; margin-left: 6px; white-space: nowrap; background: var(--wait-bg); color: var(--wait); }
+.rc.no { background: var(--reply-bg); color: var(--reply); } .rc.dk { background: var(--todo-bg); color: var(--todo); }
+.ttbl ul.kx li { display: block; }
+@media (max-width: 900px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .list { position: static; max-height: 360px; }
+  .tag { display: none; }
+}
+</style>
+
+<header class="brand"><div class="wrap">
+  <div class="mark"><span class="logo"><i aria-hidden="true"></i>EGRISS</span><span class="tag">GAIN 2026<br>Survey Portal</span></div>
+  <nav class="vtabs" role="tablist" aria-label="Views"><button role="tab" data-tab="home" aria-selected="true">Home</button><button role="tab" data-tab="out" aria-selected="false">Outreach</button><button role="tab" data-tab="trk" aria-selected="false">Tracker</button><button role="tab" data-tab="rev" aria-selected="false">Data review</button><button role="tab" data-tab="gt" aria-selected="false">GAIN tables</button><button role="tab" data-tab="fq" aria-selected="false">Frequencies</button></nav>
+  <div class="who" id="who"></div>
+</div></header>
+
+<div class="strip" id="stripBand"><div class="wrap" id="strip">
+  <div class="hint">Loading the outreach list…</div>
+</div></div>
+
+<main class="wrap">
+  <div class="note" id="note" hidden></div>
+  <section id="view-home"><div class="empty"><b>Loading…</b></div></section>
+  <section id="view-fq" hidden><div class="empty"><b>Loading the frequencies…</b></div></section>
+  <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="vwT"><div class="vwbar"><button class="btn primary" id="vwClose" aria-label="Close and go back to the desk">✕ Close</button><b id="vwT"></b><span class="vwsp"></span><button class="btn" id="vwPrint">Print / save as PDF</button><a class="btn" id="vwNew" target="_blank" rel="noopener">Open in a new tab</a></div><iframe id="vwF" title="Document viewer"></iframe></div>
+  <section id="view-gt" hidden><div class="empty"><b>Loading the GAIN tables…</b></div></section>
+  <section id="view-rev" hidden><div class="empty"><b>Loading the data review…</b></div></section>
+  <section id="view-trk" hidden><div class="empty"><b>Loading the tracker…</b></div></section>
+  <div id="view-out">
+  <div class="qbar" id="qbar" hidden></div>
+  <details class="how" id="how"><summary>How to use this desk</summary><ol>
+    <li>The four cards at the top are the four kinds of follow-up: <b>Dissemination</b>, <b>Pre-identified examples</b>, <b>After the alignment review</b> and <b>Other</b>. Click a card to see its list, or click a count (Urgent, Moderate, Not urgent) to jump straight to those.</li>
+    <li>The chips under the cards narrow it further by where a conversation stands: <b>Our move</b> (they replied), <b>Not contacted</b>, <b>Waiting for them</b>, <b>Follow-up due</b>, <b>Closed</b>. Closed ones are hidden unless you pick Closed.</li>
+    <li>Open a row. Check the contact (suggested contacts are matched from the contact list by organisation name, so confirm before sending).</li>
+    <li>Most drafts are prepared for you in advance: read them and tick <b>Ready</b> in the list. For urgent ones, write a line in <b>Your guidance for Claude</b> and press <b>Draft with Claude</b> first.</li>
+    <li>Press <b>Sync with Outlook</b> at the top, or let the automatic check do it (every 30 minutes on weekdays). Claude opens your Outlook in Chrome, picks up new replies, and puts each Ready draft in your Drafts as Reply all in the existing chain. Nothing is sent: you check and press Send in Outlook.</li>
+    <li>After you send, the next sync logs it here and sets a follow-up date. You can also press <b>Log as sent</b> yourself. Replies that arrive by email are added by the sync; anything else (a call, a note) goes under <b>Log a reply or note</b>.</li>
+    <li>Each row has a priority: <b>Urgent</b> (they are waiting on you, or something may be lost), <b>Moderate</b> (you need an answer, a check or a new contact), <b>Not urgent</b> (a cordial note at most). Change it in the conversation.</li>
+    <li>Backup, if Claude in Chrome isn’t available: under <b>Other ways to get it into Outlook</b>, copy the text or save it as an .eml draft.</li>
+  </ol></details>
+
+  <div class="toolbar">
+    <div class="chips" id="camps"></div>
+    <select id="fprio" aria-label="Priority"><option value="">Any priority</option><option value="urgent">Urgent</option><option value="followup">Moderate</option><option value="courtesy">Not urgent</option></select>
+    <input type="search" id="q" placeholder="Search organisation, person, email, country" aria-label="Search">
+  </div>
+
+  <div class="grid">
+    <nav class="panel list" aria-label="Outreach threads">
+      <div class="lhead"><div><h3 id="lcount">Outreach</h3><div class="hint">Urgent first, then moderate, then not urgent</div></div><div class="acts"><button class="btn" id="zipAll" title="Backup: every saved draft as .eml files in one .zip">All drafts as .eml</button><button class="btn" id="newBtn">New</button></div></div>
+      <div id="newForm" hidden></div>
+      <div id="rows"><div class="empty"><b>Loading the outreach list…</b><span>Threads appear here once the store answers.</span></div></div>
+    </nav>
+    <article class="panel" id="detail" aria-live="polite">
+      <div class="empty"><b>Pick a conversation on the left.</b><span>Its contacts, a draft email and everything sent and received open here.</span></div>
+    </article>
+  </div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="dash.js"></script>
+<script>
+(function () {
+  'use strict';
+  var STATUS = {
+    todo: { label: 'Not contacted', c: 'var(--todo)', cb: 'var(--todo-bg)' },
+    drafted: { label: 'Draft ready', c: 'var(--draft)', cb: 'var(--draft-bg)' },
+    waiting: { label: 'Waiting for them', c: 'var(--wait)', cb: 'var(--wait-bg)' },
+    replied: { label: 'Our move', c: 'var(--reply)', cb: 'var(--reply-bg)' },
+    done: { label: 'Closed', c: 'var(--done)', cb: 'var(--done-bg)' },
+    nocontact: { label: 'No contact needed', c: 'var(--mute)', cb: 'var(--mute-bg)' }
+  };
+  var PRIO = {
+    urgent: { label: 'Urgent', c: 'var(--reply)', rank: 0, hint: 'They are waiting on us, or something may be lost' },
+    followup: { label: 'Moderate', c: 'var(--todo)', rank: 1, hint: 'We need an answer, a check or a new contact' },
+    courtesy: { label: 'Not urgent', c: 'var(--done)', rank: 2, hint: 'A cordial note at most' }
+  };
+  var LANES = [
+    { k: 'diss', label: 'Dissemination follow-up', hint: 'Replies to the announcement, reminders and focal-point emails', camps: ['announce', 'focal', 'mailbox'] },
+    { k: 'preid', label: 'Pre-identified examples', hint: 'Organisations we pointed to specific examples', camps: ['preid'] },
+    { k: 'review', label: 'After the alignment review', hint: 'Emails that come out of the review decisions', camps: ['review'] },
+    { k: 'other', label: 'Other', hint: 'Anything else', camps: ['other'] }
+  ];
+  function laneOf(t) { for (var i = 0; i < LANES.length; i++) if (LANES[i].camps.indexOf(t.campaign) >= 0) return LANES[i].k; return 'other'; }
+  function isClosed(t) { return t.status === 'done' || t.status === 'nocontact'; }
+  // suggested priority, from where the conversation stands; a priority someone picked always wins
+  function suggestPrio(t) {
+    var tag = t.tag || '', st = t.status;
+    if (st === 'done' || st === 'nocontact') return { p: 'courtesy', why: 'closed' };
+    if (st === 'replied' && /Question|query|Open question/i.test(tag)) return { p: 'urgent', why: 'they asked us a question' };
+    if (st === 'replied' && /Redirect|Replace|Add contact|New contact|Possible redirect/i.test(tag)) return { p: 'followup', why: 'they named a new contact to write to' };
+    if (st === 'replied') return { p: 'followup', why: 'they replied; our move' };
+    if (st === 'waiting' && t.follow_up_on && addWorkdays(t.follow_up_on, 5) <= today()) return { p: 'urgent', why: 'follow-up more than a week overdue' };
+    if (st === 'waiting' && t.follow_up_on && t.follow_up_on <= today()) return { p: 'followup', why: 'follow-up date has passed' };
+    if (t.campaign === 'review' && (t.examples || []).some(function (e) { return e.outcome === 'edit'; })) return { p: 'urgent', why: 'we changed their answer: they need to hear before the objection deadline' };
+    if (t.campaign === 'review' && (t.examples || []).some(function (e) { return e.outcome === 'outreach'; })) return { p: 'followup', why: 'share the recommendations' };
+    if (t.campaign === 'review' && st === 'todo') return { p: 'followup', why: 'review still open' };
+    if (st === 'waiting' && /Will respond|Acknowledged|Circulated|Will forward|Info/i.test(tag)) return { p: 'courtesy', why: 'they said they would respond: a cordial nudge at most' };
+    if (st === 'waiting') return { p: 'courtesy', why: 'waiting, not yet due' };
+    if (st === 'drafted') return { p: 'followup', why: 'draft ready to send' };
+    return { p: 'followup', why: 'not contacted yet' };
+  }
+  // Outlook hand-off: the desk queues, Claude (in chat, through Chrome) writes the draft in Outlook and marks it in_drafts
+  function qState(t) { return t.outlook && t.outlook.state || ''; }
+  function qBadge(t) { var s = qState(t); return s === 'queued' ? '<span class="qb q">Queued for Outlook</span>' : s === 'in_drafts' ? '<span class="qb d">In Outlook drafts</span>' : s === 'failed' ? '<span class="qb f">Outlook draft failed</span>' : ''; }
+  function outlookLine(t) {
+    var o = t.outlook, s = qState(t); if (!s) return '';
+    var when = function (x) { return x ? fmt(String(x).slice(0, 10)) : ''; };
+    var txt = s === 'queued' ? 'Queued for Outlook on ' + when(o.queued_at) + (o.mode === 'new' ? ', as a new email.' : ', as Reply all in the existing email chain, so the earlier messages and people in copy stay on it.') + ' Waiting for Claude to write it in Outlook.'
+      : s === 'in_drafts' ? 'In your Outlook Drafts since ' + when(o.drafted_at) + (o.note ? ' (' + o.note + ')' : '') + '. Check it, press Send in Outlook, then Log as sent here.'
+      : 'Claude could not write this draft in Outlook' + (o.note ? ': ' + o.note : '') + '. Try again or use the backup options below.';
+    return '<div class="qline ' + (s === 'in_drafts' ? 'd' : s === 'failed' ? 'f' : 'q') + '">' + esc(txt) + '</div>';
+  }
+  function prioOf(t) { return t.priority && PRIO[t.priority] ? t.priority : suggestPrio(t).p; }
+  function prioTag(t) { var p = PRIO[prioOf(t)]; return '<span class="prio" style="--c:' + p.c + '">' + esc(p.label) + '</span>'; }
+  var CAMP = { mailbox: 'Outlook GAIN 2026 folders', preid: 'Pre-identified examples', review: 'Alignment review', announce: 'Announcement replies', focal: 'Regional focal points', other: 'Other' };
+  var KIND = { sent: { label: 'Sent', c: 'var(--wait)' }, reply: { label: 'Reply', c: 'var(--reply)' }, note: { label: 'Note', c: 'var(--ink-3)' }, call: { label: 'Call or meeting', c: 'var(--done)' } };
+  var SIGN = 'Filip Mitrovic\nEGRISS Secretariat';
+  var TPL = {
+    blank: { name: 'Blank', subject: '', body: 'Dear {greet},\n\n\n\nBest regards,\n' + SIGN },
+    followup: { name: 'Gentle follow-up', subject: 'Re: {subject}', body: 'Dear {greet},\n\nI am following up on my message of {last}. {asknext}\n\nIf someone else in {org} is better placed to answer, please let me know and I will write to them directly.\n\nBest regards,\n' + SIGN },
+    thanks: { name: 'Thank you for your reply', subject: 'Re: {subject}', body: 'Dear {greet},\n\nThank you for getting back to us. \n\nBest regards,\n' + SIGN },
+    redirect: { name: 'Write to a new contact (redirect)', subject: 'GAIN 2026: EGRISS survey on displacement statistics', body: 'Dear {greet},\n\n[Colleague] suggested that you are the right person in {org} for the GAIN survey, the annual EGRISS survey on how countries and organisations produce statistics on refugees, IDPs and stateless people.\n\nThe survey asks about statistical work done in 2026, such as surveys, censuses, administrative data and training. [Survey link]\n\nIf it helps, we are happy to walk you through it on a short call.\n\nBest regards,\n' + SIGN },
+    answer: { name: 'Answer their question', subject: 'Re: {subject}', body: 'Dear {greet},\n\nThank you for your question. [Answer]\n\nPlease let us know if anything else is unclear.\n\nBest regards,\n' + SIGN },
+    preid_missing: { name: 'Pre-identified: thanks, and the example left out', subject: 'GAIN 2026: thank you, and one more example', body: 'Dear {greet},\n\nThank you for {org}’s GAIN 2026 submission. Before the survey opened we wrote to you about published work that looked relevant to GAIN:\n\n{examples}\n\nWe did not see it in your answer. Could you let us know whether it should be included? If so, we can add it for you with a short description, or you can tell us why it does not fit. Either answer helps us report your work accurately.\n\nBest regards,\n' + SIGN },
+    preid_nudge: { name: 'Pre-identified: last nudge', subject: 'GAIN 2026: your work on {first}', body: 'Dear {greet},\n\nWe wrote to you earlier about {org}’s work that looks relevant to GAIN 2026:\n\n{examples}\n\nThe survey is still open for you until Wednesday 2 December. If it is easier, reply to this email with a few lines on the work and we will enter it for you.\n\nBest regards,\n' + SIGN },
+    review_edit: { name: 'Review: we recorded it as using the recommendations', subject: 'GAIN 2026: how we recorded your {exword}', body: 'Dear {greet},\n\nThank you for {org}’s GAIN 2026 submission. Reviewing {exthe}, we found that it follows the EGRISS recommendations:\n\n{examples}\n\n[Paste the reasons and paragraph references from the Emails to send tab of the alignment review.]\n\nWe have therefore recorded it as using the recommendations. If you see it differently, just reply and we will restore your original answer.\n\nWith thanks,\n' + SIGN },
+    review_out: { name: 'Review: share the recommendations', subject: 'GAIN 2026: the EGRISS recommendations for your work', body: 'Dear {greet},\n\nThank you for {org}’s GAIN 2026 submission. You mentioned you are not familiar with the EGRISS recommendations. For work like\n\n{examples}\n\nthe International Recommendations on Refugee Statistics (IRRS), on IDP Statistics (IRIS) and on Statelessness Statistics (IROSS) may be useful: https://egrisstats.org/recommendations/\n\nThe EGRISS e-learning gives a short introduction, and we would be glad to set up a call.\n\nWith thanks,\n' + SIGN },
+    review_ask: { name: 'Review: a quick question', subject: 'GAIN 2026: a quick question on {first}', body: 'Dear {greet},\n\nThank you for {org}’s GAIN 2026 submission. For {first} you answered that the EGRISS recommendations were not used or that you did not know. Could you check with the team whether the recommendations informed it, for example [touch point]? If so, a line on which part was used would be very helpful.\n\nIf they were not used, that is perfectly fine. We only want to record it accurately.\n\nBest regards,\n' + SIGN }
+  };
+  var S = { tab: 'home', fq: { d: null, file: '', q: '', sec: '', lv: 'align', open: {} }, gt: { idx: null, sel: '1.1', err: '', job: null }, rv: { items: {}, dec: {}, open: {}, n: 0, loaded: false, focus: '', kind: 'threshold', f: '', q: '', reason: '' }, tab: 'out', trk: {}, tv: 'replies', tf: '', tq: '', threads: {}, log: {}, sel: null, camp: '', stat: '', owner: '', q: '', prio: '', dl: null, sync: null, syncOpen: false, sumBusy: false, db: null, user: null, me: null, names: {}, sample: null, loaded: false, compose: {}, busy: false };
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function note(m) { $('note').textContent = m || ''; $('note').hidden = !m; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function addWorkdays(iso, n) { var d = new Date(iso + 'T12:00:00'); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n--; } return d.toISOString().slice(0, 10); }
+  function fmt(iso) { if (!iso) return ''; if (/^\d{4}-\d{2}$/.test(iso)) return new Date(iso + '-15T12:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }); var d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? String(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+  function niceOrg(o) {
+    o = String(o || ''); var L = o.replace(/[^A-Za-zÀ-ÿ]/g, ''); if (!L || L.replace(/[^A-ZÀ-Þ]/g, '').length / L.length < 0.7) return o;
+    var small = /^(of|and|for|the|on|in|de|del|la|las|los|el|y|et|du|des|le)$/i;
+    return o.toLowerCase().replace(/[\wÀ-ÿ']+/g, function (w, i) { return i > 0 && small.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); }).replace(/\(([^)]+)\)/g, function (m, x) { return '(' + x.toUpperCase() + ')'; });
+  }
+  function ago2(iso) {
+    var x = String(iso); if (/^\d{4}-\d{2}$/.test(x)) x += '-15'; var d = new Date(x.slice(0, 10) + 'T12:00:00'); if (isNaN(d)) return String(iso);
+    var n = Math.round((new Date(today() + 'T12:00:00') - d) / 864e5);
+    return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? n + ' days ago' : n < 60 ? Math.round(n / 7) + ' weeks ago' : Math.round(n / 30) + ' months ago';
+  }
+  function overdue(t) { return t.status === 'waiting' && t.follow_up_on && t.follow_up_on <= today(); }
+  function bucket(t) { return overdue(t) ? 'late' : t.status; }
+  function pill(t) { var s = STATUS[t.status] || STATUS.todo; return '<span class="pill" style="--c:' + s.c + ';--cb:' + s.cb + '">' + esc(s.label) + '</span>' + (overdue(t) ? ' <span class="pill" style="--c:var(--reply);--cb:var(--reply-bg)">Follow-up due</span>' : ''); }
+  function primary(t) { var cs = t.contacts || []; return cs.filter(function (c) { return c.primary; })[0] || cs[0] || null; }
+  function logsOf(id) { return Object.keys(S.log).map(function (k) { return Object.assign({ id: k }, S.log[k]); }).filter(function (l) { return l.thread === id; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || String(b.created_at || '').localeCompare(String(a.created_at || '')); }); }
+  try { if (localStorage.getItem('odHowOpen')) $('how').open = true; } catch (x) {}
+  setTab('home');   // the desk always opens on Home
+  $('how').addEventListener('toggle', function () { try { if ($('how').open) localStorage.setItem('odHowOpen', '1'); else localStorage.removeItem('odHowOpen'); } catch (x) {} });
+
+  // ---------- data ----------
+  var timer = setTimeout(function () { if (!S.loaded) note('Still loading your conversations. If nothing shows after a minute, check your connection and reload.'); }, 10000);
+  Promise.resolve(window.claude && window.claude.use ? Promise.all([window.claude.use('db'), window.claude.use('user'), window.claude.use('sample'), window.claude.use('downloads')]) : [null, null, null, null]).then(function (r) {
+    S.db = r[0]; S.user = r[1]; S.sample = r[2]; S.dl = r[3];
+    if (!S.db) { clearTimeout(timer); note('The desk can’t load your conversations right now. Reload the page, signed in to claude.ai.'); $('rows').innerHTML = '<div class="empty"><b>Your conversations didn’t load.</b><span>Reload the page to try again.</span></div>'; return; }
+    if (S.user) S.user.id().then(function (id) { S.me = id; resolveNames(); }).catch(function () {});
+    S.db.collection('threads').onSnapshot(function (snap) {
+      var t = {}; snap.docs.forEach(function (d) { t[d.id] = d.data(); }); S.threads = t;
+      if (!snap.metadata.fromCache) { S.loaded = true; clearTimeout(timer); note(''); }
+      render();
+    }, function (e) { clearTimeout(timer); note('The list stopped updating (' + e.code + '). Reload the page to reconnect.'); });
+    S.db.collection('jobs').doc('tables').onSnapshot(function (d) { S.gt.job = d.exists ? d.data() : null; if (S.tab === 'gt') renderGT(); }, function () {});
+    var rvSubs = {};
+    S.db.collection('cleaning').doc('dupall_meta').onSnapshot(function (m) {
+      var n = m.exists ? (m.data().n || 0) : 0; S.rv.dn = n;
+      for (var k = 1; k <= n; k++) (function (id) {
+        if (rvSubs[id]) return; rvSubs[id] = true;
+        S.db.collection('cleaning').doc(id).onSnapshot(function (d) { S.rv.items[id] = d.exists ? (d.data().items || []) : []; if (S.tab === 'rev') renderRev(); }, function () {});
+      })('dupall_' + k);
+    }, function () {});
+    S.db.collection('cleaning').doc('meta').onSnapshot(function (m) {
+      var n = m.exists ? (m.data().n || 0) : 3; S.rv.n = n;
+      for (var k = 1; k <= n; k++) (function (id) {
+        if (rvSubs[id]) return; rvSubs[id] = true;
+        S.db.collection('cleaning').doc(id).onSnapshot(function (d) { S.rv.items[id] = d.exists ? (d.data().items || []) : []; S.rv.loaded = Object.keys(S.rv.items).length >= S.rv.n; if (S.tab === 'rev') renderRev(); }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
+      })('items_' + k);
+    }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
+    S.db.collection('cleaning_dec').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.rv.dec = o; if (S.tab === 'rev') renderRev(); }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
+    // one listener per tracker doc (a whole-collection listener stalls once the data is large)
+    var trkRaw = {}, trkRows = {}, rowSubs = {}, trkSeen = S.trkSeen = {};
+    var trkUpd = function () {
+      var o = {}; Object.keys(trkRaw).forEach(function (k) { o[k] = trkRaw[k]; });
+      if (o.kobo) { o.kobo = Object.assign({}, o.kobo); var rr = []; for (var i = 1; i <= (o.kobo.row_docs || 0); i++) rr = rr.concat(trkRows[i] || []); o.kobo.rows = rr; }
+      S.trk = o; S.trkLoaded = trkSeen.preid && trkSeen.review && trkSeen.kobo; S.trkErr = '';
+      if (S.tab === 'trk') renderTrk(); else { renderRows(); renderDetail(); }
+    };
+    var trkErr = function (e) { S.trkErr = e && e.code || 'error'; S.trkLoaded = true; if (S.tab === 'trk') renderTrk(); };
+    ['preid', 'review', 'kobo'].forEach(function (id) {
+      S.db.collection('tracker').doc(id).onSnapshot(function (d) {
+        trkSeen[id] = true; if (d.exists) trkRaw[id] = d.data(); else delete trkRaw[id];
+        if (id === 'kobo' && d.exists) for (var n = 1; n <= (trkRaw.kobo.row_docs || 0); n++) (function (n) {
+          if (rowSubs[n]) return; rowSubs[n] = true;
+          S.db.collection('tracker').doc('kobo_rows_' + n).onSnapshot(function (r) { trkRows[n] = r.exists ? (r.data().rows || []) : []; trkUpd(); }, trkErr);
+        })(n);
+        trkUpd();
+      }, trkErr);
+    });
+    S.db.collection('sync').doc('state').onSnapshot(function (d) { S.sync = d.exists ? d.data() : null; render(); }, function () {});
+    S.db.collection('log').onSnapshot(function (snap) {
+      var l = {}; snap.docs.forEach(function (d) { l[d.id] = d.data(); }); S.log = l; resolveNames(); renderDetail(); renderRows(); if (S.tab === 'trk' && S.tv === 'replies') renderTrk();
+    }, function (e) { note('The history stopped updating (' + e.code + '). Reload the page to reconnect.'); });
+  });
+  function resolveNames() {
+    if (!S.user || !S.user.profiles) return;
+    var ids = Object.keys(S.log).map(function (k) { return S.log[k].by_id; }).concat([S.me]).filter(function (x, i, a) { return x && a.indexOf(x) === i && !S.names[x]; });
+    if (!ids.length) { renderWho(); return; }
+    S.user.profiles(ids).then(function (ps) { ids.forEach(function (id) { S.names[id] = (ps[id] && ps[id].name) || 'A colleague'; }); renderWho(); renderDetail(); }).catch(function () {});
+  }
+  function renderWho() { $('who').textContent = S.me && S.names[S.me] ? 'Signed in as ' + S.names[S.me] : ''; }
+
+  // ---------- filters and list ----------
+  function matches(t, ignoreStat) {
+    if (S.lane && laneOf(t) !== S.lane) return false;
+    if (!ignoreStat && isClosed(t) && S.stat !== 'done') return false;
+    if (S.owner && (t.owner || 'Unassigned') !== S.owner) return false;
+    if (S.prio && (prioOf(t) !== S.prio || t.status === 'done' || t.status === 'nocontact')) return false;
+    if (!ignoreStat && S.stat && S.stat !== 'done' && bucket(t) !== S.stat && !(S.stat === 'waiting' && t.status === 'waiting')) return false;
+    if (!ignoreStat && S.stat === 'done' && !isClosed(t)) return false;
+    if (S.q) {
+      var hay = [t.org, t.country, t.next_action, t.notes, t.tag].concat((t.contacts || []).map(function (c) { return c.name + ' ' + c.email; })).concat((t.examples || []).map(function (e) { return e.title; })).join(' ').toLowerCase();
+      if (S.q.toLowerCase().split(/\s+/).some(function (w) { return w && hay.indexOf(w) < 0; })) return false;
+    }
+    return true;
+  }
+  var ORDER = { late: 0, replied: 1, todo: 2, drafted: 3, waiting: 4, done: 5, nocontact: 6 };
+  function ids(ignoreStat) {
+    return Object.keys(S.threads).filter(function (k) { return matches(S.threads[k], ignoreStat); }).sort(function (a, b) {
+      var A = S.threads[a], B = S.threads[b];
+      var closed = function (t) { return t.status === 'done' || t.status === 'nocontact' ? 1 : 0; };
+      return (closed(A) - closed(B)) || (PRIO[prioOf(A)].rank - PRIO[prioOf(B)].rank) || (ORDER[bucket(A)] - ORDER[bucket(B)]) || String(A.follow_up_on || '9').localeCompare(String(B.follow_up_on || '9')) || niceOrg(A.org).localeCompare(niceOrg(B.org));
+    });
+  }
+  // top: one card per lane, with its open conversations split by priority
+  function renderStrip() {
+    var all = Object.keys(S.threads).map(function (k) { return S.threads[k]; });
+    $('strip').innerHTML = LANES.map(function (l) {
+      var ts = all.filter(function (t) { return laneOf(t) === l.k; }), open = ts.filter(function (t) { return !isClosed(t); });
+      var c = { urgent: 0, followup: 0, courtesy: 0 }; open.forEach(function (t) { c[prioOf(t)]++; });
+      var tot = open.length || 1;
+      return '<div class="lane' + (S.lane === l.k ? ' on' : '') + '"><button class="lane-h" data-lane="' + l.k + '" aria-pressed="' + (S.lane === l.k) + '"><span class="lt">' + esc(l.label) + '</span><span class="ln">' + open.length + ' open' + (ts.length - open.length ? ' · ' + (ts.length - open.length) + ' closed' : '') + '</span><span class="lh">' + esc(l.hint) + '</span></button>' +
+        '<div class="lbar" aria-hidden="true">' + Object.keys(PRIO).map(function (p) { return c[p] ? '<i style="width:' + (100 * c[p] / tot) + '%;background:' + PRIO[p].c + '"></i>' : ''; }).join('') + '</div>' +
+        '<div class="lp">' + Object.keys(PRIO).map(function (p) { return '<button data-lanep="' + l.k + '|' + p + '" aria-pressed="' + (S.lane === l.k && S.prio === p) + '" style="--c:' + PRIO[p].c + '"' + (c[p] ? '' : ' disabled') + '><b>' + c[p] + '</b> ' + esc(PRIO[p].label) + '</button>'; }).join('') + '</div></div>';
+    }).join('');
+    var base = all.filter(function (t) { return !S.lane || laneOf(t) === S.lane; }), n = function (f) { return base.filter(f).length; };
+    // the life of a conversation, left to right; each arrow says what moves it on
+    var steps = [
+      ['todo', 'Not contacted', n(function (t) { return t.status === 'todo'; }), 'Write the email', STATUS.todo.c],
+      ['drafted', 'Draft to review', n(function (t) { return t.status === 'drafted'; }), 'Read it, then tick Ready', STATUS.drafted.c],
+      ['waiting', 'Waiting for them', n(function (t) { return t.status === 'waiting'; }), 'Wait for the reply', STATUS.waiting.c],
+      ['replied', 'Our move', n(function (t) { return t.status === 'replied'; }), 'Answer or act', STATUS.replied.c],
+      ['done', 'Closed', n(isClosed), 'Nothing left to do', STATUS.done.c]
+    ];
+    var arrows = ['save draft', 'log as sent', 'they reply', 'resolved'];
+    var late = n(overdue), allOpen = n(function (t) { return !isClosed(t); });
+    $('camps').innerHTML = '<div class="flowbar"><button class="fall" data-stat="" aria-pressed="' + (S.stat === '') + '"><b>' + allOpen + '</b><span>All open</span></button>' +
+      '<ol class="fsteps">' + steps.map(function (s, i) {
+        var step = '<li class="fstep"><button data-stat="' + s[0] + '" aria-pressed="' + (S.stat === s[0]) + '" style="--c:' + s[4] + '"><span class="fn">' + (i + 1) + '</span><b>' + s[2] + '</b><span class="fl">' + esc(s[1]) + '</span><span class="fd">' + esc(s[3]) + '</span></button>' +
+          (s[0] === 'waiting' ? '<button class="floop" data-stat="late" aria-pressed="' + (S.stat === 'late') + '"' + (late ? '' : ' disabled') + '>↺ <b>' + late + '</b> follow-up due<span>no reply by the date: chase, then log again</span></button>' : '') + '</li>';
+        return step + (i < arrows.length ? '<li class="farrow" aria-hidden="true"><span>' + esc(arrows[i]) + '</span></li>' : '');
+      }).join('') + '</ol></div>';
+    $('fprio').value = S.prio;
+    var nq = all.filter(function (t) { return qState(t) === 'queued'; }).length, nd = all.filter(function (t) { return qState(t) === 'in_drafts'; }).length;
+    var sy = S.sync || {}, pending = sy.status === 'requested' || sy.status === 'running';
+    var ago = function (iso) { if (!iso) return ''; var m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+    var stLine = pending ? '<span class="ss req">' + (sy.status === 'running' ? 'Claude is updating from Outlook now…' : 'Sync asked ' + esc(ago(sy.requested_at)) + ': Claude picks it up within 30 min' + (sy.note ? ' (' + esc(sy.note) + ')' : '')) + '</span>'
+      : sy.finished_at ? '<span class="ss" title="' + esc(sy.summary || '') + '">Synced ' + esc(ago(sy.finished_at)) + (sy.summary ? ' · ' + esc(String(sy.summary).split(/\s[(–-]\s?|,|;/)[0].trim()) : '') + '</span>' : '<span class="ss">Not synced yet</span>';
+    $('qbar').hidden = false;
+    $('qbar').innerHTML = '<b>Outlook</b>' + (nq ? '<span><b>' + nq + '</b> ticked Ready to go into Outlook Drafts.</span>' : '') + (nd ? '<span><b>' + nd + '</b> waiting in your Outlook Drafts: send them there, then Log as sent here.</span>' : '') + (!nq && !nd ? '<span>Nothing queued.</span>' : '') +
+      '<span class="sync">' + stLine + '<button class="btn primary" id="syncBtn" data-sync="1">' + (pending ? 'Sync asked ✓' : 'Sync with Outlook') + '</button></span>' +
+      (S.syncOpen ? '<div class="syncbox"><b>Request saved.</b> Claude checks every 30 minutes on weekdays (08:00\u201320:00) and runs the sync in Chrome by itself, as long as your Mac is awake, the Claude app is open and Outlook is signed in. Your request is saved' + (nq ? ' with the ' + nq + ' Ready draft' + (nq > 1 ? 's' : '') : '') + '. Make sure <a href="https://outlook.office.com/mail/" target="_blank" rel="noopener">Outlook</a> is open and signed in in Chrome, or, to run it right now, paste this into your Claude Code chat (it\u2019s on your clipboard):<code id="syncTxt">' + esc(syncText(nq)) + '</code><button class="btn" data-synccopy="1">Copy again</button> <button class="btn ghost" data-syncclose="1">Close</button>' + (pending ? ' <button class="btn ghost" data-synccancel="1">Cancel the request</button>' : '') + '</div>' : '');
+  }
+  function syncText(nq) { return 'Sync the GAIN GAIN Survey Portal with Outlook: sweep the Inbox and GAIN 2026 folders for new replies and update the threads' + (nq ? ', then put the ' + nq + ' Ready draft' + (nq > 1 ? 's' : '') + ' in Outlook as Reply all (leave them unsent)' : '') + '.'; }
+  function copyTxt(t) { try { navigator.clipboard.writeText(t).catch(function () {}); } catch (x) {} }
+  function renderRows() {
+    if (!S.loaded && !Object.keys(S.threads).length) return;
+    var ks = ids(false);
+    var ln = LANES.filter(function (l) { return l.k === S.lane; })[0];
+    $('lcount').textContent = (ln ? ln.label : 'All lanes') + ' · ' + ks.length;
+    if (!Object.keys(S.threads).length) { $('rows').innerHTML = '<div class="empty"><b>No conversations yet.</b><span>Press New to add one, or ask Claude in chat to load contacts from the review.</span></div>'; return; }
+    if (!ks.length) { $('rows').innerHTML = '<div class="empty"><b>Nothing matches.</b><span>Clear the search or pick another box above.</span></div>'; return; }
+    var lastG = null;
+    $('rows').innerHTML = ks.map(function (k) {
+      var t = S.threads[k], p = primary(t), late = overdue(t);
+      var g = isClosed(t) ? 'closed' : prioOf(t), head = '';
+      if (g !== lastG) { lastG = g; var cnt = ks.filter(function (x) { var y = S.threads[x]; return (isClosed(y) ? 'closed' : prioOf(y)) === g; }).length;
+        head = '<div class="ghead" style="--c:' + (g === 'closed' ? 'var(--ink-3)' : PRIO[g].c) + '"><b>' + (g === 'closed' ? 'Closed' : esc(PRIO[g].label)) + '</b> ' + cnt + (g === 'closed' ? '' : '<span>' + esc(PRIO[g].hint) + '</span>') + '</div>'; }
+      var when = t.status === 'waiting' && t.follow_up_on ? (late ? 'due ' : 'follow up ') + fmt(t.follow_up_on) : t.last_contact_on ? ago2(t.last_contact_on) : '';
+      var open = t.status !== 'done' && t.status !== 'nocontact';
+      var canTick = open && !!t.draft, ticked = qState(t) === 'queued';
+      var tick = canTick ? '<label class="rtick" title="Approved: put this draft in Outlook"><input type="checkbox" data-ready="' + esc(k) + '"' + (ticked ? ' checked' : '') + '><span>Ready</span></label>' : '';
+      return head + '<div class="rowwrap' + (canTick ? ' has-tick' : '') + '">' + tick + '<button class="row" data-id="' + esc(k) + '" aria-current="' + (S.sel === k) + '" style="--pc:' + (open ? PRIO[prioOf(t)].c : 'transparent') + '"><span class="o">' + esc(niceOrg(t.org)) + '</span><span class="d' + (late ? ' late' : '') + '">' + esc(when) + '</span>' +
+        (t.summary ? '<span class="sm">' + esc(t.summary) + '</span>' : '') +
+        '<span class="p">' + pill(t) + qBadge(t) + kobTag(k) + '<span class="camp">' + esc(CAMP[t.campaign] || 'Other') + '</span>' + (p ? '<span>' + esc(p.name || p.email) + (p.suggested ? ' (suggested)' : '') + '</span>' : '<span>No contact yet</span>') + '</span></button></div>';
+    }).join('');
+  }
+  function render() { renderStrip(); renderRows(); renderDetail(); if (S.tab === 'trk') renderTrk(); }
+
+  // ---------- tracker tab ----------
+  function setTab(tab) {
+    S.tab = tab; try { localStorage.setItem('odTab', tab); } catch (x) {}
+    document.querySelectorAll('.vtabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
+    $('view-out').hidden = tab !== 'out'; $('stripBand').hidden = tab !== 'out'; $('view-trk').hidden = tab !== 'trk'; $('view-rev').hidden = tab !== 'rev'; $('view-gt').hidden = tab !== 'gt'; $('view-fq').hidden = tab !== 'fq'; $('view-home').hidden = tab !== 'home';
+    if (tab === 'trk') renderTrk(); if (tab === 'rev') renderRev(); if (tab === 'gt') renderGT(); if (tab === 'fq') renderFQ(); if (tab === 'home') renderHome();
+  window.scrollTo(0, 0);
+  }
+  var OUTC = { edit: ['var(--done)', 'var(--done-bg)'], aligned: ['var(--wait)', 'var(--wait-bg)'], outreach: ['var(--todo)', 'var(--todo-bg)'], '': ['var(--draft)', 'var(--draft-bg)'] };
+  function yn(v, title) { return '<span class="yn ' + (v ? 'y' : 'n') + '" title="' + esc(title || '') + '">' + (v ? '✓' : '✗') + '</span>'; }
+  function convCell(tid) {
+    var t = tid && S.threads[tid]; if (!t) return '<span class="c">No conversation</span>';
+    return pill(t) + ' <button class="btn ghost" data-open="' + esc(tid) + '">Open</button>';
+  }
+  function tfig(n, of, label, c) { return '<div class="tfig" style="--c:' + (c || 'var(--teal)') + '"><b>' + n + (of != null ? '<small>of ' + of + '</small>' : '') + '</b><span>' + esc(label) + '</span>' + (of ? '<div class="tbar"><i style="width:' + (100 * n / of) + '%"></i></div>' : '') + '</div>'; }
+  function tchips(opts) { return '<div class="chips">' + opts.map(function (o) { return '<button class="chip" data-tf="' + o[0] + '" aria-pressed="' + (S.tf === o[0]) + '">' + esc(o[1]) + '<span class="n">' + o[2] + '</span></button>'; }).join('') + '</div>'; }
+  function tmatch(hay) { return !S.tq || S.tq.toLowerCase().split(/\s+/).every(function (w) { return !w || hay.toLowerCase().indexOf(w) >= 0; }); }
+  function openThread(tid) { var ot = S.threads[tid]; if (!ot) return; curDraft(); S.sel = tid; S.lane = ''; S.prio = ''; S.q = ''; $('q').value = ''; S.stat = isClosed(ot) ? 'done' : ''; S.confirmDel = null; setTab('out'); render(); $('detail').scrollIntoView({ block: 'start' }); }
+  function kobDetail(tid) { var k = kobOf(tid); if (!S.trk.kobo) return ''; return k ? '<span class="kb" title="' + esc(k.orgs.join('; ')) + '">Submitted in Kobo: ' + k.examples + ' example' + (k.examples === 1 ? '' : 's') + ', last ' + esc(fmt(k.last)) + '</span>' : '<span class="hint">No submission found in Kobo under this name' + (S.threads[tid] && S.threads[tid].country ? ' and country' : '') + '</span>'; }
+  function kobOf(tid) { var K = S.trk.kobo; return K && K.by_thread && K.by_thread[tid] || null; }
+  function kobTag(tid) { var k = kobOf(tid); return k ? '<span class="kb" title="' + esc('In the GAIN 2026 submissions feed as ' + k.orgs.join('; ')) + '">In Kobo · ' + k.examples + ' example' + (k.examples === 1 ? '' : 's') + '</span>' : ''; }
+  function recPill(r) { var x = String(r || ''); if (!x) return ''; var no = /none|not used/i.test(x), dk = /don/i.test(x); return '<span class="rc' + (no ? ' no' : dk ? ' dk' : '') + '">' + esc(no ? 'Not used' : dk ? 'Don’t know' : x.replace(/;/g, ' + ')) + '</span>'; }
+  function kobView(K) {
+    if (!K) return '<div class="empty"><b>The submissions feed hasn’t been loaded yet.</b></div>';
+    var groups = {}, rows = K.rows || [];
+    rows.forEach(function (r) { if (!r.org && !r.title) return; var k = (r.org || '(no organisation)') + '|' + r.country; var g = groups[k] = groups[k] || { org: r.org || '(no organisation given)', country: r.country, lead: r.lead, ex: [], rids: {}, last: '', threads: {} }; g.rids[r.rid] = 1; if (r.at > g.last) g.last = r.at; if (r.kind === 'example') g.ex.push(r); (r.threads || []).forEach(function (t) { g.threads[t] = 1; }); });
+    var gl = Object.keys(groups).map(function (k) { var g = groups[k]; g.tids = Object.keys(g.threads).filter(function (t) { return S.threads[t]; }); g.nodk = g.ex.some(function (e) { return /none|not used|don/i.test(e.recs); }); return g; });
+    var F = { '': function () { return true; }, linked: function (g) { return g.tids.length > 0; }, unlinked: function (g) { return !g.tids.length; }, nodk: function (g) { return g.nodk; }, noex: function (g) { return !g.ex.length; } };
+    var cnt = function (k) { return gl.filter(F[k]).length; };
+    var nex = rows.filter(function (r) { return r.kind === 'example'; }).length, nresp = Object.keys(rows.reduce(function (a, r) { a[r.rid] = 1; return a; }, {})).length;
+    var h = '<div class="tfigs">' + tfig(nresp, null, 'questionnaires submitted', 'var(--teal)') + tfig(nex, null, 'examples reported', 'var(--done)') + tfig(gl.length, null, 'organisations', 'var(--wait)') + tfig(cnt('linked'), gl.length, 'have a conversation in this desk', 'var(--draft)') + tfig(cnt('nodk'), null, 'organisations with a Not used or Don’t know answer', 'var(--todo)') + '</div>';
+    h += '<div class="toolbar">' + tchips([['', 'All', cnt('')], ['linked', 'Has a conversation', cnt('linked')], ['unlinked', 'No conversation here', cnt('unlinked')], ['nodk', 'Not used or Don’t know', cnt('nodk')], ['noex', 'Submitted without examples', cnt('noex')]]) + '</div>';
+    var list = gl.filter(F[S.tf] || F['']).filter(function (g) { return tmatch([g.org, g.country, g.lead].concat(g.ex.map(function (e) { return e.title; })).join(' ')); }).sort(function (a, b) { return String(b.last).localeCompare(String(a.last)); });
+    h += '<div class="panel ttwrap"><table class="ttbl"><thead><tr><th>Organisation</th><th>Examples and the Recommendations they report</th><th>Last submitted</th><th>Conversation here</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (g) {
+        return '<tr><td><div class="o">' + esc(niceOrg(g.org)) + '</div><div class="c">' + esc([g.country, g.lead].filter(Boolean).join(' · ')) + (Object.keys(g.rids).length > 1 ? ' · ' + Object.keys(g.rids).length + ' questionnaires' : '') + '</div></td>' +
+          '<td>' + (g.ex.length ? '<ul class="kx">' + g.ex.map(function (e) { return '<li><span>' + esc(e.title.length > 120 ? e.title.slice(0, 117) + '…' : e.title) + '</span>' + recPill(e.recs) + '</li>'; }).join('') + '</ul>' : '<span class="c">No examples in this questionnaire</span>') + '</td>' +
+          '<td class="c">' + esc(fmt(g.last)) + '</td><td>' + (g.tids.length ? g.tids.slice(0, 3).map(function (t) { return '<div>' + convCell(t) + '</div>'; }).join('') + (g.tids.length > 3 ? '<div class="c">and ' + (g.tids.length - 3) + ' more</div>' : '') : '<span class="c">No conversation</span>') + '</td></tr>';
+      }).join('') : '<tr><td colspan="4"><div class="empty"><b>Nothing matches.</b><span>Clear the search or pick another filter.</span></div></td></tr>') + '</tbody></table></div>';
+    h += '<div class="tsrc">From the GAIN 2026 submissions tracker (egrisstats.github.io/GAIN-story/dashboard), latest submission ' + esc(fmt(K.feed_latest)) + '. Matched to conversations by organisation and country; check a match before acting on it. Loaded into the desk ' + esc(ago2(K.built_at)) + '.</div>';
+    return h;
+  }
+  var RB = [
+    ['question', 'Asked us a question', 'var(--reply)', 'var(--reply-bg)', /question|query/i],
+    ['redirect', 'Sent us to someone else', 'var(--draft)', 'var(--draft-bg)', /redirect|replace|add contact|new contact|will forward|change: email/i],
+    ['promise', 'Will reply or submit', 'var(--todo)', 'var(--todo-bg)', /will respond|circulated/i],
+    ['submitted', 'Says they submitted', 'var(--done)', 'var(--done-bg)', null],
+    ['nowork', 'No 2026 work', 'var(--mute)', 'var(--mute-bg)', /no 2026 work/i],
+    ['info', 'Thanks or information', 'var(--wait)', 'var(--wait-bg)', /acknowledged|relevant work|^info|e-learning/i]
+  ];
+  function repBucket(t, l) {
+    var tag = String(t && t.tag || ''), body = String(l.body || '') + ' ' + String(l.subject || '');
+    for (var i = 0; i < RB.length; i++) if (RB[i][4] && RB[i][4].test(tag)) return RB[i];
+    if (/submit|complet|filled|answered the survey|sent (the|our) (answers|responses)/i.test(body)) return RB[3];
+    if (/no (relevant |statistical )?(work|activit|example)|nothing to report|not applicable/i.test(body)) return RB[4];
+    if (/\?|could you|can you|how (do|should|can)|whether/i.test(body)) return RB[0];
+    if (/contact|colleague|forward|refer|focal point/i.test(body)) return RB[1];
+    if (/will (respond|reply|complete|submit|fill|share)|shortly|next week|in progress/i.test(body)) return RB[2];
+    return RB[5];
+  }
+  function repView() {
+    var reps = Object.keys(S.log).map(function (k) { return Object.assign({ id: k }, S.log[k]); }).filter(function (l) { return l.kind === 'reply' && S.threads[l.thread]; })
+      .map(function (l) { var t = S.threads[l.thread]; return { l: l, t: t, b: repBucket(t, l), k: kobOf(l.thread) }; })
+      .sort(function (a, b) { return String(b.l.at).localeCompare(String(a.l.at)); });
+    // latest reply per conversation decides its bucket for the counts
+    var last = {}; reps.forEach(function (r) { if (!last[r.l.thread]) last[r.l.thread] = r; });
+    var lastL = Object.keys(last).map(function (k) { return last[k]; });
+    var promisedNoKobo = function (r) { return (r.b[0] === 'promise' || r.b[0] === 'redirect') && !r.k && !isClosed(r.t); };
+    var F = { '': function () { return true; }, chase: promisedNoKobo, open: function (r) { return r.t.status === 'replied'; } };
+    RB.forEach(function (b) { F[b[0]] = function (r) { return r.b[0] === b[0]; }; });
+    var cntL = function (k) { return lastL.filter(F[k]).length; };
+    var h = '<div class="tfigs">' + tfig(lastL.length, null, 'conversations with a reply', 'var(--teal)') +
+      tfig(cntL('open'), null, 'still waiting on us (Our move)', 'var(--reply)') +
+      tfig(cntL('question'), null, 'asked us a question', 'var(--reply)') +
+      tfig(cntL('redirect'), null, 'sent us to someone else', 'var(--draft)') +
+      tfig(cntL('chase'), null, 'promised or redirected, nothing in Kobo yet', 'var(--todo)') + '</div>';
+    h += '<div class="toolbar">' + tchips([['', 'All', lastL.length], ['chase', 'Promised, not in Kobo yet', cntL('chase')], ['open', 'Waiting on us', cntL('open')]].concat(RB.map(function (b) { return [b[0], b[1], cntL(b[0])]; }))) +
+      '<label class="hint"><input type="checkbox" id="allrep"' + (S.allRep ? ' checked' : '') + '> every reply, not only the latest</label></div>';
+    var list = (S.allRep ? reps : lastL).filter(F[S.tf] || F['']).filter(function (r) { return tmatch([r.t.org, r.t.country, r.l.body, r.l.subject, r.t.tag].join(' ')); });
+    h += '<div class="panel ttwrap"><table class="ttbl"><thead><tr><th>Replied</th><th>Organisation</th><th>What they said</th><th>Type</th><th>In Kobo</th><th>Conversation</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (r) {
+        return '<tr><td class="c">' + esc(fmt(r.l.at)) + '</td><td><div class="o">' + esc(niceOrg(r.t.org)) + '</div><div class="c">' + esc(r.t.country || '') + '</div></td>' +
+          '<td class="said"><div class="sb" title="' + esc(r.l.body || '') + '">' + esc(r.l.body || '(no summary)') + '</div>' + (r.l.subject ? '<div class="c">' + esc(r.l.subject) + '</div>' : '') + '</td>' +
+          '<td><span class="oc" style="--c:' + r.b[2] + ';--cb:' + r.b[3] + '" title="' + esc(r.t.tag || '') + '">' + esc(r.b[1]) + '</span></td>' +
+          '<td>' + (r.k ? '<span class="yn y">✓</span> ' + r.k.examples + '<div class="c">' + esc(fmt(r.k.last)) + '</div>' : '<span class="yn m">Not yet</span>') + '</td><td>' + convCell(r.l.thread) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6"><div class="empty"><b>Nothing matches.</b><span>Clear the search or pick another filter.</span></div></td></tr>') + '</tbody></table></div>';
+    h += '<div class="tsrc">Replies logged in this desk by the Outlook sweeps and syncs, or by hand. The type comes from the reply label or, without one, from the wording of the summary: check it before acting.</div>';
+    return h;
+  }
+  var DASH = 'https://egrisstats.github.io/GAIN-story/dashboard/';
+  function dashView(K) {
+    var top = '<div class="dashbar"><span>Summary of the public GAIN 2026 submissions tracker, from the same feed. claude.ai doesn’t allow the full dashboard inside this page.</span><a class="btn primary" href="' + DASH + '" target="_blank" rel="noopener">Open the full dashboard</a></div>';
+    if (!K) return top + '<div class="empty"><b>The submissions feed hasn’t been loaded yet.</b></div>';
+    var rows = K.rows || [], ex = rows.filter(function (r) { return r.kind === 'example'; });
+    var rids = {}, ctys = {}; rows.forEach(function (r) { rids[r.rid] = 1; }); ex.forEach(function (r) { if (r.country) ctys[r.country] = (ctys[r.country] || 0) + 1; });
+    var cl = ex.filter(function (r) { return /country/i.test(r.lead); }).length;
+    var cat = function (r) { var x = String(r.recs || ''); if (/none|not used/i.test(x)) return 'Not used'; if (/don/i.test(x)) return 'Don’t know'; if (/undetermined/i.test(x)) return 'Used, which not said'; var c = x.split(';').filter(Boolean); return c.length > 1 ? 'Mixed use' : c[0] || 'No answer'; };
+    var cc = {}; ex.forEach(function (r) { var c = cat(r); cc[c] = (cc[c] || 0) + 1; });
+    var using = ex.length - (cc['Not used'] || 0) - (cc['Don’t know'] || 0) - (cc['No answer'] || 0);
+    var h = top + '<div class="tfigs">' + tfig(Object.keys(rids).length, null, 'questionnaires', 'var(--teal)') + tfig(ex.length, null, 'examples (GAIN 2025: 117)', 'var(--done)') +
+      tfig(Object.keys(ctys).length, null, 'countries with an example', 'var(--wait)') + tfig(cl, ex.length, 'country-led · ' + (ex.length - cl) + ' institution-led', 'var(--draft)') +
+      tfig(using, ex.length, 'examples using the Recommendations (' + Math.round(100 * using / Math.max(1, ex.length)) + '%)', 'var(--todo)') + '</div>';
+    var order = ['IRRS', 'IRIS', 'IROSS', 'Mixed use', 'Used, which not said', 'Not used', 'Don’t know', 'No answer'];
+    var col = { 'IRRS': 'var(--wait)', 'IRIS': 'var(--teal)', 'IROSS': 'var(--draft)', 'Mixed use': 'var(--done)', 'Used, which not said': 'var(--mute)', 'Not used': 'var(--reply)', 'Don’t know': 'var(--todo)', 'No answer': 'var(--line)' };
+    var mx = Math.max.apply(null, order.map(function (k) { return cc[k] || 0; }).concat([1]));
+    var bars = function (items, max) { return '<div class="hbars">' + items.map(function (it) { return '<div class="hb"><span class="hl">' + esc(it[0]) + '</span><span class="ht"><i style="width:' + (100 * it[1] / max) + '%;background:' + (it[2] || 'var(--teal)') + '"></i></span><b>' + it[1] + '</b></div>'; }).join('') + '</div>'; };
+    var days = {}; ex.forEach(function (r) { var d = String(r.at).slice(0, 10); if (d) days[d] = (days[d] || 0) + 1; });
+    var dk = Object.keys(days).sort(), dm = Math.max.apply(null, dk.map(function (d) { return days[d]; }).concat([1])), run = 0;
+    var spark = '<div class="days" role="img" aria-label="Examples submitted per day">' + dk.map(function (d) { run += days[d]; return '<span title="' + esc(fmt(d) + ': ' + days[d] + ' examples, ' + run + ' in total') + '"><i style="height:' + Math.max(4, 100 * days[d] / dm) + '%"></i></span>'; }).join('') + '</div><div class="c days-l"><span>' + esc(fmt(dk[0])) + '</span><span>' + esc(fmt(dk[dk.length - 1])) + '</span></div>';
+    var topc = Object.keys(ctys).sort(function (a, b) { return ctys[b] - ctys[a]; }).slice(0, 10).map(function (c) { return [c, ctys[c]]; });
+    h += '<div class="dgrid"><div class="panel dcard"><h3>Use of the Recommendations, by example</h3>' + bars(order.filter(function (k) { return cc[k]; }).map(function (k) { return [k, cc[k], col[k]]; }), mx) + '</div>' +
+      '<div class="panel dcard"><h3>Examples submitted per day</h3>' + spark + '</div>' +
+      '<div class="panel dcard"><h3>Countries with the most examples</h3>' + bars(topc, topc.length ? topc[0][1] : 1) + '</div></div>';
+    h += '<div class="tsrc">From the feed behind egrisstats.github.io/GAIN-story/dashboard, latest submission ' + esc(fmt(K.feed_latest)) + '. Loaded into the desk ' + esc(ago2(K.built_at)) + '; each Outlook sync refreshes it.</div>';
+    return h;
+  }
+  var RK = [['threshold', 'Below GAIN threshold'], ['dup_submission', 'Duplicate forms'], ['dup_example', 'Duplicate examples 2026'], ['repeat', 'Repeats of earlier rounds'], ['dup_all', 'Duplicates 2021–2026'], ['', 'All']];
+  var RTR = { T1: 'Service delivery', T2: 'Own operational data', T3: 'Not displacement', T4: 'Policy or planning', T5: 'Research or event', T6: 'No 2026 work', T7: 'Too little information' };
+  function rvAll() { var a = []; for (var k = 1; k <= (S.rv.n || 3); k++) a = a.concat(S.rv.items['items_' + k] || []); for (var j = 1; j <= (S.rv.dn || 0); j++) a = a.concat(S.rv.items['dupall_' + j] || []); return a; }
+  function rvDec(it) { var d = S.rv.dec[it.id]; return d && d.decision || ''; }
+  function rvCall(p) { return p === 'Exclude' ? ['Exclude', 'var(--reply)', 'var(--reply-bg)'] : p === 'Keep' ? ['Keep', 'var(--done)', 'var(--done-bg)'] : ['Check', 'var(--todo)', 'var(--todo-bg)']; }
+  var RVF = [['title_en', 'Title (English)'], ['org', 'Organisation'], ['otype', 'Type of organisation'], ['country', 'Country'], ['lead', 'Lead'], ['level', 'Level'], ['start', 'Start'], ['end', 'End'], ['phase', 'Phase'],
+    ['pops', 'Populations'], ['src', 'Main data source'], ['src2', 'Other sources'], ['use', 'Used the Recommendations'], ['recs', 'Which'], ['partners', 'Partners'], ['public', 'Results public'],
+    ['person', 'Respondent'], ['examples', 'Examples in form'], ['future', 'Future examples'], ['action', 'Our proposal'], ['desc', 'Description'], ['desc_en', 'Description (English)']];
+  function rvVal(c, k) { var v = c && c[k]; if (v == null || v === '' || v === 'NA') return ''; if (k === 'org') return niceOrg(v); return String(v); }
+  function rvFacts(c) {
+    if (!c) return '<div class="c">Not found</div>';
+    return '<dl class="rvf">' + RVF.map(function (f) { var v = rvVal(c, f[0]); return v ? '<dt>' + esc(f[1]) + '</dt><dd' + (f[0] === 'desc' ? ' class="rvdesc"' : '') + '>' + esc(v) + '</dd>' : ''; }).join('') +
+      (c.link ? '<dt>Link</dt><dd><a href="' + esc(c.link) + '" target="_blank" rel="noopener">' + esc(c.link.slice(0, 60)) + '</a></dd>' : '') + '</dl>';
+  }
+  function rvSide(a, b, la, lb) {
+    var keys = RVF.filter(function (f) { return rvVal(a, f[0]) || rvVal(b, f[0]); });
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    return '<table class="rvsb"><thead><tr><th></th><th>' + esc(la) + '</th><th>' + esc(lb) + '</th></tr></thead><tbody>' +
+      '<tr class="t"><th>Title</th><td>' + esc(a && a.title || '') + '</td><td>' + esc(b && b.title || '') + '</td></tr>' +
+      keys.map(function (f) { var x = rvVal(a, f[0]), y = rvVal(b, f[0]), same = x && y && norm(x) === norm(y);
+        return '<tr' + (same ? ' class="same"' : '') + '><th>' + esc(f[1]) + '</th><td' + (/^desc/.test(f[0]) ? ' class="rvdesc"' : '') + '>' + esc(x) + '</td><td' + (/^desc/.test(f[0]) ? ' class="rvdesc"' : '') + '>' + esc(y) + '</td></tr>'; }).join('') +
+      '</tbody></table><div class="c">Shaded rows are the same in both.</div>';
+  }
+  function rvPrec(it) {
+    var p = it.precedents || [];
+    return '<div class="rvph"><b>Earlier GAIN examples</b> <span class="c">' + esc(it.precedent_note || '') + '</span></div>' +
+      (p.length ? '<ul class="rvp">' + p.map(function (c) { return '<li><span class="oc" style="--c:var(--done);--cb:var(--done-bg)">GAIN ' + esc(c.year) + '</span> <b>' + esc(c.title_en || c.title) + '</b>' + (c.title_en ? '<div class="korig">Original: ' + esc(c.title) + '</div>' : '') + '<div class="c">' +
+        esc([niceOrg(c.org), c.country, c.lead, c.src, c.use ? 'used the Recommendations: ' + c.use : '', c.recs].filter(Boolean).join(' · ')) + '</div><div class="c"><i>' + esc(c.why) + '</i></div>' +
+        (c.desc ? '<div class="rvd">' + esc(c.desc) + '</div>' : '') + '</li>'; }).join('') + '</ul>' : '<div class="c">None found in 2021-2025.</div>');
+  }
+  function rvDetail(it) {
+    if (it.kind === 'threshold') return '<div class="rvx"><div class="rvcol"><div class="rvph"><b>This example (GAIN 2026)</b></div>' + rvFacts(it.detail) + '</div><div class="rvcol">' + rvPrec(it) + '</div></div>';
+    if (it.kind === 'dup_example') return rvSide(it.detail, it.other, 'This example (2026, row ' + (it.gindex || '') + ')', 'Possible duplicate (2026, row ' + ((it.other || {}).gindex || '') + ')');
+    if (it.kind === 'repeat') return rvSide(it.detail, it.other, 'This example (GAIN 2026)', 'Earlier example (GAIN ' + ((it.other || {}).year || '?') + ')');
+    if (it.kind === 'dup_all') return '<div class="c">' + esc(it.reason_label || '') + (it.in_2026_review ? ' · also in the 2026 checks' : '') + ' · Exclude drops the later one (left column).</div>' +
+      rvSide(it.detail, it.other, 'GAIN ' + ((it.detail || {}).year || '') + ' #' + ((it.detail || {}).index || ''), 'GAIN ' + ((it.other || {}).year || '') + ' #' + ((it.other || {}).index || ''));
+    if (it.kind === 'dup_submission') return (it.others || []).length ? it.others.map(function (o) { return rvSide(it.detail, o, 'This form (index ' + (it.index || '') + ')', 'Other form (index ' + (o.index || '') + ')'); }).join('') : rvFacts(it.detail);
+    return '';
+  }
+  function rvVerdict(it) { var v = it.assess && it.assess.verdict; if (v) return v; return it.proposal === 'Exclude' ? 'exclude' : it.proposal === 'Keep' ? 'include' : 'unsure'; }
+  function rvEn(it) { var a = it.assess || {}; return { title: a.title_en || '', desc: a.desc_en || '' }; }
+  var VLAB = { include: ['Include', 'var(--done)', 'var(--done-bg)'], 'lean include': ['Lean include', 'var(--done)', 'var(--done-bg)'], unsure: ['Unsure', 'var(--todo)', 'var(--todo-bg)'],
+               'lean exclude': ['Lean exclude', 'var(--reply)', 'var(--reply-bg)'], exclude: ['Exclude', 'var(--reply)', 'var(--reply-bg)'] };
+  var KLAB = { threshold: 'Below threshold?', dup_example: 'Duplicate example?', dup_submission: 'Duplicate form?', repeat: 'Repeat of earlier round?', dup_all: 'Duplicate, 2021–2026?' };
+  function rvCard(it) {
+    var v = rvVerdict(it), vl = VLAB[v] || VLAB.unsure, en = rvEn(it), d = rvDec(it), t = en.title || it.title || '';
+    var reason = (it.assess && it.assess.reason) || it.why || '';
+    return '<article class="kc kv-' + v.replace(' ', '-') + (S.rv.focus === it.id ? ' on' : '') + '" draggable="true" data-kc="' + esc(it.id) + '">' +
+      '<div class="c">' + esc([niceOrg(it.org), it.country].filter(Boolean).join(' · ')) + (it.kind === 'dup_all' ? ' · ' + esc(it.reason_label || '') : '') + '</div>' +
+      '<button class="kt" data-rvfocus="' + esc(it.id) + '">' + esc(t.length > 150 ? t.slice(0, 147) + '…' : t) + '</button>' +
+      (en.title && en.title !== it.title ? '<div class="korig" title="' + esc(it.title) + '">Original: ' + esc(String(it.title).slice(0, 90)) + '</div>' : '') +
+      (it.kind === 'dup_all' && it.other ? '<div class="korig" title="' + esc(it.other.title) + '">vs GAIN ' + esc(it.other.year) + ': ' + esc(String(it.other.title).slice(0, 90)) + '</div>' : '') +
+      '<div class="kr"><span class="oc" style="--c:' + vl[1] + ';--cb:' + vl[2] + '">Claude: ' + esc(vl[0]) + '</span> <span class="c">' + esc(KLAB[it.kind] || '') + (it.kind === 'threshold' && RTR[it.reason] ? ' · ' + esc(RTR[it.reason]) : '') + '</span></div>' +
+      '<div class="kw">' + esc(reason) + '</div>' +
+      '<div class="kb2">' + (d !== 'keep' ? '<button class="btn mini" data-rvmove="' + esc(it.id) + '|' + (d === 'exclude' ? 'todo' : 'keep') + '" title="Move left">←</button>' : '') +
+      (d !== 'exclude' ? '<button class="btn mini" data-rvmove="' + esc(it.id) + '|' + (d === 'keep' ? 'todo' : 'exclude') + '" title="Move right">→</button>' : '') +
+      '<button class="btn mini ghost" data-rvfocus="' + esc(it.id) + '">Details</button></div></article>';
+  }
+  function rvFocus(it) {
+    var v = rvVerdict(it), vl = VLAB[v] || VLAB.unsure, en = rvEn(it), d = rvDec(it);
+    return '<div class="panel kfocus"><div class="kfh"><div><div class="c">' + esc([niceOrg(it.org), it.country, it.ref].filter(Boolean).join(' · ')) + '</div><h3>' + esc(en.title || it.title || '') + '</h3>' +
+      (en.title && en.title !== it.title ? '<div class="korig">Original: ' + esc(it.title) + '</div>' : '') +
+      '<div class="kr"><span class="oc" style="--c:' + vl[1] + ';--cb:' + vl[2] + '">Claude: ' + esc(vl[0]) + '</span> <span>' + esc((it.assess && it.assess.reason) || it.why || '') + '</span></div>' +
+      (it.assess && it.why ? '<div class="c">First pass: ' + esc(it.proposal) + ' · ' + esc(it.why) + '</div>' : '') +
+      (en.desc ? '<div class="kdesc"><b>Description (English):</b> ' + esc(en.desc) + '</div>' : '') + '</div>' +
+      '<div class="kfb"><button class="btn' + (d === 'keep' ? ' on-k' : '') + '" data-rvmove="' + esc(it.id) + '|keep">Include in GAIN</button><button class="btn' + (!d ? ' on-t' : '') + '" data-rvmove="' + esc(it.id) + '|todo">To decide</button>' +
+      '<button class="btn' + (d === 'exclude' ? ' on-x' : '') + '" data-rvmove="' + esc(it.id) + '|exclude">Exclude</button><button class="btn ghost" data-rvfocus="">Close</button></div></div>' + rvDetail(it) + '</div>';
+  }
+  function rvMove(id, col) {
+    var ref = S.db.collection('cleaning_dec').doc(id), cur = S.rv.dec[id] && S.rv.dec[id].decision;
+    var p = col === 'todo' ? (cur ? ref.delete() : Promise.resolve()) : (cur === col ? Promise.resolve() : ref.set({ decision: col, at: new Date().toISOString(), by: S.me || '' }));
+    return p.catch(function (e) { note('Not saved (' + e.code + '). Try again.'); });
+  }
+  function renderGT() {
+    var el = $('view-gt'), G = S.gt;
+    if (!G.idx && !G.loading && !G.err) {
+      G.loading = true;
+      fetch('tables/index.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { G.idx = j; G.loading = false; renderGT(); }).catch(function (e) { G.err = String(e.message || e); G.loading = false; renderGT(); });
+    }
+    if (G.err) { el.innerHTML = '<div class="empty"><b>The tables index didn’t load (' + esc(G.err) + ').</b><span>Ask Claude to recompute the tables.</span></div>'; return; }
+    if (!G.idx) { el.innerHTML = '<div class="empty"><b>Loading the GAIN tables…</b></div>'; return; }
+    var I = G.idx, ex = I.examples || {}, all = rvAll(), dn = all.filter(function (it) { return rvDec(it); }).length, job = G.job || {};
+    var pending = job.status === 'requested' || job.status === 'running';
+    var h = '<div class="gthead panel"><div><h2>GAIN tables 2026</h2><div class="c">Computed ' + esc(String(I.built_at || '').replace('T', ' ')) + ' · based on ' + esc(I.basis || '') + '</div>' +
+      '<div class="gtfig">' + [[ex.export, '2026 examples in Kobo'], [ex.kept, 'kept in the tables'], [ex.excluded, 'excluded'], [ex.threshold, 'below GAIN threshold'], [ex.dup, 'duplicates'], [ex.repeat, 'repeats']].map(function (x) { return x[0] == null ? '' : '<span><b>' + x[0] + '</b> ' + esc(x[1]) + '</span>'; }).join('') + '</div></div>' +
+      '<div class="gtact"><button class="btn primary" data-view="tables/print.html" data-vt="GAIN tables 2026: print layout">Print layout: page by page, with charts</button><button class="btn" data-view="' + esc(I.all || 'tables/all.html') + '" data-vt="GAIN tables 2026: all tables">All tables on one page</button>' +
+      '<button class="btn primary" id="gtRun"' + (pending ? ' disabled' : '') + '>' + (pending ? (job.status === 'running' ? 'Claude is recomputing…' : 'Recompute requested ✓') : 'Recompute with my decisions') + '</button>' +
+      '<div class="c">' + dn + ' of ' + all.length + ' review items decided by you' + (job.finished_at ? ' · last recompute ' + esc(ago2(job.finished_at)) + (job.summary ? ': ' + esc(job.summary) : '') : '') + (job.note ? ' · ' + esc(job.note) : '') + '</div>' + (I.docx_path ? '<div class="c">Word version: ' + esc(I.docx_path) + '</div>' : '') + '</div></div>';
+    if (G.confirm) h += '<div class="note">Ask Claude to rerun the 2026 cleaning and all tables with your Data review decisions (anything you have not moved stays in)? It runs at the next automatic check (every 30 minutes on weekdays) or right away if you paste <code>Recompute the GAIN tables</code> in your Claude chat. <button class="btn primary" id="gtYes">Yes, recompute</button> <button class="btn" id="gtNo">Cancel</button></div>';
+    var secs = []; I.tables.forEach(function (t) { if (secs.indexOf(t.section) < 0) secs.push(t.section); });
+    var cur = I.tables.filter(function (t) { return t.id === G.sel; })[0] || I.tables[0];
+    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
+        return '<button class="gtitem" data-gt="' + esc(t.id) + '" aria-current="' + (t.id === cur.id) + '"><b>' + esc(t.id) + '</b> ' + esc(t.title) + (t.new ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">new</span>' : '') + '</button>'; }).join(''); }).join('') + '</nav>' +
+      '<article class="panel gtview"><div class="gtvh"><b>Table ' + esc(cur.id) + '</b> ' + esc(cur.title) + ' <button class="linkbtn" data-view="' + esc(cur.file) + '" data-vt="' + esc('Table ' + cur.id + ': ' + cur.title) + '">Open full screen</button></div>' +
+      '<iframe class="gtframe" id="gtframe" src="' + esc(cur.file) + '" title="' + esc('Table ' + cur.id) + '"></iframe></article></div>';
+    el.innerHTML = h;
+    var fr = $('gtframe'); if (fr) fr.addEventListener('load', function () { try { fr.style.height = Math.max(400, fr.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (x) { fr.style.height = '80vh'; } });
+  }
+  // ---------- frequencies tab (counts only; personal fields withheld) ----------
+  var FQL = { fix: ['Fix', 'var(--reply)', 'var(--reply-bg)'], check: ['Check', 'var(--todo)', 'var(--todo-bg)'], info: ['Info', 'var(--wait)', 'var(--wait-bg)'] };
+  function fqPill(l) { var x = FQL[l] || FQL.info; return '<span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + x[0] + '</span>'; }
+  function fqLevel(v) { var f = v.flags || []; return f.some(function (x) { return x.level === 'fix'; }) ? 'fix' : f.some(function (x) { return x.level === 'check'; }) ? 'check' : f.length ? 'info' : ''; }
+  // 2026 vs earlier years: is 2026 coded and labelled the way earlier years were?
+  function fqAlign(v, yrs) {
+    if (v.type === 'id' || v.type === 'personal' || v.type === 'numeric' || v.type === 'date' || /^(year|ryear|pindex\d*|parent_table_name|parent_index|_?submission|_index|_id|_uuid|__version__|start|end|today)/i.test(v.name)) return null;
+    var C = '2026', prev = yrs.filter(function (y) { return y !== C; }), nb = v.n_by_year || {};
+    if (!prev.length) return null;   // a file that only holds 2026 has nothing to align with
+    var asked = prev.filter(function (y) { return nb[y] > 0; });
+    if (!(nb[C] > 0) && asked.length) return { kind: 'gone', text: 'Not in the 2026 data (answered in ' + asked[0] + (asked.length > 1 ? '–' + asked[asked.length - 1] : '') + ')' };
+    if (nb[C] > 0 && !asked.length) return { kind: 'new', text: 'New in 2026: no earlier years to compare' };
+    if (!v.values || v.values.length > 40) return null;   // free-ish lists (countries, organisations) are not a coding question
+    var last = asked[asked.length - 1];
+    var only = v.values.filter(function (x) { return (x.by_year || {})[C] > 0 && prev.every(function (y) { return !((x.by_year || {})[y] > 0); }); });
+    var miss = v.values.filter(function (x) { return (x.by_year || {})[last] > 0 && !((x.by_year || {})[C] > 0); });
+    if (!only.length && !miss.length) return null;
+    return { kind: 'diff', only: only, miss: miss, last: last };
+  }
+  function fqAlignHtml(a) {
+    if (!a) return '';
+    if (a.kind !== 'diff') return '<p class="fqal"><b>' + esc(a.text) + '</b></p>';
+    var li = function (xs, y) { return xs.slice(0, 15).map(function (x) { return '<code>' + esc(x.v === '' ? '(blank)' : x.v) + '</code> <span class="c">' + ((x.by_year || {})[y] || 0) + '</span>'; }).join(' · ') + (xs.length > 15 ? ' …' : ''); };
+    return '<div class="fqal">' + (a.only.length ? '<p><b>Only in 2026:</b> ' + li(a.only, '2026') + '</p>' : '') + (a.miss.length ? '<p><b>Used in ' + a.last + ', not in 2026:</b> ' + li(a.miss, a.last) + '</p>' : '') +
+      '<p class="c">If these are the same answers written differently (case, language, code vs label), 2026 needs recoding to the earlier form.</p></div>';
+  }
+  function fqBody(v, yrs) {
+    var h = '', num = function (n) { return n == null ? '–' : String(n); };
+    var NA = function (y) { return v.type !== 'id' && !((v.n_by_year || {})[y] > 0); }, nac = '<td class="fqna">not asked</td>';
+    var rq = fqrOf(S.fq.file, v.name);
+    h += '<div class="fqask">' + (v.type === 'id' ? '' : '<button class="btn" data-fqask="' + esc(v.name) + '">Ask for a fix…</button>') + (rq.length ? ' <span class="c">' + rq.length + ' request' + (rq.length === 1 ? '' : 's') + ': ' + rq.map(function (x) { return esc(x.status); }).join(', ') + '</span>' : '') + '</div>';
+    h += fqAlignHtml(fqAlign(v, yrs));
+    (v.flags || []).forEach(function (f) { h += '<p class="fqflag">' + fqPill(f.level) + ' ' + esc(f.text) + '</p>'; });
+    var head = '<tr><th scope="col">Value</th>' + yrs.map(function (y) { return '<th scope="col">' + y + '</th>'; }).join('') + '<th scope="col">Total</th></tr>';
+    var nrow = '<tr class="fqn"><th scope="row">Rows</th>' + yrs.map(function (y) { return '<td>' + num((v.n_by_year || {})[y]) + '</td>'; }).join('') + '<td></td></tr>' +
+      '<tr class="fqn"><th scope="row">Missing</th>' + yrs.map(function (y) { if (NA(y)) return nac; var m = (v.missing_by_year || {})[y]; return '<td' + (m && m.pct >= 99.5 ? ' class="fqall"' : '') + '>' + (m ? m.n + ' <span class="c">(' + Math.round(m.pct) + '%)</span>' : '–') + '</td>'; }).join('') + '<td></td></tr>';
+    if (v.type === 'personal') return h + '<p class="c">Personal data: values are withheld. Only how often it is filled is shown.</p><table class="fqt">' + head + nrow + '</table>';
+    if (v.stats) h += '<table class="fqt"><tr><th scope="col">Statistic</th>' + yrs.map(function (y) { return '<th scope="col">' + y + '</th>'; }).join('') + '<th scope="col">All</th></tr>' + ['min', 'median', 'max'].map(function (k) {
+        return '<tr><th scope="row">' + k + '</th>' + yrs.concat(['total']).map(function (y) { if (y !== 'total' && NA(y)) return '<td class="fqna">·</td>'; var s = v.stats[y]; return '<td>' + (s ? num(s[k]) : '–') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' + (v.stats_note ? '<p class="c">' + esc(v.stats_note) + '</p>' : '');
+    if (v.values) {
+      var vals = v.values.slice().sort(function (a, b) { return b.total - a.total; }), more = vals.length > 25;
+      h += '<table class="fqt">' + head + nrow + vals.slice(0, 25).map(function (x) {
+        return '<tr><th scope="row">' + esc(x.v === '' ? '(blank)' : x.v) + '</th>' + yrs.map(function (y) { if (NA(y)) return '<td class="fqna">·</td>'; var n = (x.by_year || {})[y] || 0; return '<td' + (n ? '' : ' class="c"') + '>' + n + '</td>'; }).join('') + '<td><b>' + x.total + '</b></td></tr>'; }).join('') + '</table>' +
+        (more ? '<p class="c">Showing the 25 most frequent of ' + vals.length + ' values.</p>' : '');
+    } else if (v.text) {
+      var t = v.text;
+      h += '<table class="fqt">' + head.replace('Value', '') + nrow + '<tr><th scope="row">Answered</th>' + yrs.map(function (y) { return '<td>' + num((t.non_empty_by_year || {})[y]) + '</td>'; }).join('') + '<td><b>' + num(t.non_empty) + '</b></td></tr></table>' +
+        '<p class="c">' + num(t.distinct) + ' distinct answers' + (t.placeholder_n ? ' · ' + t.placeholder_n + ' placeholder answers (NA, N/A, --)' : '') + '</p>' +
+        (t.top5 && t.top5.length ? '<p class="c">Most repeated:</p><ul class="fqtop">' + t.top5.map(function (x) { return '<li>' + esc(x.v) + ' <span class="c">×' + x.n + '</span></li>'; }).join('') + '</ul>' : '');
+    } else if (!v.stats) h += '<table class="fqt">' + head + nrow + '</table>';
+    return h;
+  }
+  function renderFQ() {
+    var el = $('view-fq'), F = S.fq;
+    if (!F.d && !F.loading && !F.err) {
+      F.loading = true;
+      fetch('freq/freq.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { F.d = j; F.loading = false; renderFQ(); }).catch(function (e) { F.err = String(e.message || e); F.loading = false; renderFQ(); });
+    }
+    if (F.err) { el.innerHTML = '<div class="empty"><b>The frequencies didn’t load (' + esc(F.err) + ').</b><span>Ask Claude to rebuild them.</span></div>'; return; }
+    fqrSub();
+    if (!F.d) { el.innerHTML = '<div class="empty"><b>Loading the frequencies…</b></div>'; return; }
+    var D = F.d, file = D.files.filter(function (f) { return f.name === F.file; })[0] || D.files[0]; F.file = file.name;
+    var yrs = D.years.filter(function (y) { return (file.rows_by_year || {})[y]; });
+    var secs = []; file.vars.forEach(function (v) { if (secs.indexOf(v.section) < 0) secs.push(v.section); });
+    var q = (F.q || '').toLowerCase();
+    var lvOk = function (v) { return F.lv === 'align' ? !!fqAlign(v, yrs) : (!F.lv || fqLevel(v) === F.lv); };
+    var list = file.vars.filter(function (v) { return (!F.sec || v.section === F.sec) && lvOk(v) && (!q || (v.name + ' ' + v.label).toLowerCase().indexOf(q) >= 0); });
+    var cnt = function (l) { return file.vars.filter(function (v) { return l === 'align' ? !!fqAlign(v, yrs) : (!l || fqLevel(v) === l); }).length; };
+    var sm = D.summary || {};
+    var h = '<details class="how"><summary>What this shows</summary><ol><li>Every variable in the analysis-ready files (2021–2026 combined, after cleaning), counted by survey year, so a 2026 answer that is coded differently from earlier years shows up.</li>' +
+      '<li><b>Start with “2026 vs earlier years”</b>: the variables where 2026 answers are coded or labelled differently from the years before (values that appear only in 2026, earlier values missing in 2026, questions new in or missing from 2026). Open one to see both side by side.</li>' +
+      '<li><b>2021 and 2022 used a different questionnaire.</b> A question that had no answers at all in a year shows <i>not asked</i> for that year, not as missing, and no flag counts it.</li>' +
+      '<li><b>Fix</b> = a cleaning problem to correct; <b>Check</b> = needs your judgement; <b>Info</b> = for awareness.</li>' +
+      '<li>Counts only. Names, emails and phone numbers of respondents are withheld.</li>' +
+      '<li>Nothing here changes the data. Corrections to 2026 answers or to the published 2021–2025 data are made only when you ask.</li></ol></details>';
+    h += '<div class="gthead panel"><div><h2>Variable frequencies, 2021–2026</h2><div class="c">Built ' + esc(String(D.built_at || '').replace('T', ' ').slice(0, 16)) + ' from the analysis-ready files</div>' +
+      '<div class="gtfig"><span><b>' + (sm.fix || 0) + '</b> to fix</span><span><b>' + (sm.check || 0) + '</b> to check</span><span><b>' + (sm.info || 0) + '</b> for information</span></div></div></div>';
+    h += fqrPanel();
+    if ((sm.top || []).length) h += '<details class="panel fqtopi"' + (F.topOpen ? ' open' : '') + ' id="fqTopD"><summary><b>Main issues across all files</b> (' + sm.top.length + ')</summary><ul>' + sm.top.map(function (t) {
+        return '<li>' + fqPill(t.level) + ' <code>' + esc(t.var) + '</code> <span class="c">' + esc(t.file) + '</span><br>' + esc(t.text) + '</li>'; }).join('') + '</ul></details>';
+    h += '<div class="thead"><div class="seg" role="group" aria-label="File">' + D.files.map(function (f) { return '<button data-fqf="' + esc(f.name) + '" aria-pressed="' + (f.name === file.name) + '">' + esc(f.label) + '<span class="n">' + f.vars.length + '</span></button>'; }).join('') + '</div>' +
+      '<input type="search" id="fqq" placeholder="Search variable or label" aria-label="Search variables" value="' + esc(F.q || '') + '"></div>';
+    h += '<div class="toolbar"><div class="chips">' + [['align', '2026 vs earlier years'], ['', 'All variables'], ['fix', 'Fix'], ['check', 'Check'], ['info', 'Info']].map(function (o) { return '<button class="chip" data-fql="' + o[0] + '" aria-pressed="' + ((F.lv || '') === o[0]) + '">' + o[1] + '<span class="n">' + cnt(o[0]) + '</span></button>'; }).join('') + '</div>' +
+      '<select id="fqs" aria-label="Section"><option value="">All sections</option>' + secs.map(function (s) { return '<option' + (F.sec === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
+      '<span class="c">' + list.length + ' of ' + file.vars.length + ' variables · rows ' + yrs.map(function (y) { return y + ': ' + file.rows_by_year[y]; }).join(', ') + '</span></div>';
+    h += '<div class="fqlist">' + (list.length ? list.map(function (v) { var l = fqLevel(v), op = F.open[file.name + '|' + v.name];
+      var al = fqAlign(v, yrs), alp = al ? '<span class="oc" style="--c:var(--teal);--cb:var(--band)">' + (al.kind === 'gone' ? 'not in 2026' : al.kind === 'new' ? 'new in 2026' : '2026 differs') + '</span>' : '';
+      return '<details class="panel fqv" data-fqv="' + esc(v.name) + '"' + (op ? ' open' : '') + '><summary><code>' + esc(v.name) + '</code> <span>' + esc(v.label || '') + '</span> <span class="c">' + esc(v.type) + ' · ' + esc(v.section || '') + '</span> ' + alp + ' ' + (l ? fqPill(l) : '') + '</summary>' +
+        (op ? '<div class="fqb">' + fqBody(v, yrs) + '</div>' : '') + '</details>'; }).join('') : '<div class="empty"><b>No variables match.</b></div>') + '</div>';
+    el.innerHTML = h;
+  }
+  (function () {
+    var el = document.getElementById('view-fq'); if (!el) return;
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.fqf != null) { S.fq.file = b.dataset.fqf; S.fq.sec = ''; renderFQ(); }
+      else if (b.dataset.fql != null) { S.fq.lv = b.dataset.fql; renderFQ(); }
+    });
+    el.addEventListener('toggle', function (e) {
+      var d = e.target; if (!d.dataset) return;
+      if (d.id === 'fqTopD') { S.fq.topOpen = d.open; return; }
+      if (d.dataset.fqv == null) return;
+      var k = S.fq.file + '|' + d.dataset.fqv; if (!!S.fq.open[k] === d.open) return;
+      S.fq.open[k] = d.open;
+      if (d.open && !d.querySelector('.fqb')) { var v = (S.fq.d.files.filter(function (f) { return f.name === S.fq.file; })[0] || {}).vars.filter(function (x) { return x.name === d.dataset.fqv; })[0];
+        var yrs = S.fq.d.years.filter(function (y) { return ((S.fq.d.files.filter(function (f) { return f.name === S.fq.file; })[0] || {}).rows_by_year || {})[y]; });
+        if (v) d.insertAdjacentHTML('beforeend', '<div class="fqb">' + fqBody(v, yrs) + '</div>'); }
+    }, true);
+    el.addEventListener('input', function (e) { if (e.target.id === 'fqq') { S.fq.q = e.target.value; var p = e.target.selectionStart; renderFQ(); var i = $('fqq'); if (i) { i.focus(); i.setSelectionRange(p, p); } } });
+    el.addEventListener('change', function (e) { if (e.target.id === 'fqs') { S.fq.sec = e.target.value; renderFQ(); } });
+  })();
+  // ---------- full-screen viewer for the desk's own pages (print layout, all tables, one table) ----------
+  (function () {
+    var V = document.getElementById('viewer'), F = document.getElementById('vwF'), last = null;
+    function open(url, title) { last = document.activeElement; F.src = url; document.getElementById('vwT').textContent = title || ''; document.getElementById('vwNew').href = url; V.hidden = false; document.body.style.overflow = 'hidden'; document.getElementById('vwClose').focus(); }
+    function close() { V.hidden = true; F.src = 'about:blank'; document.body.style.overflow = ''; if (last && last.focus) last.focus(); }
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-view]'); if (b) { e.preventDefault(); open(b.getAttribute('data-view'), b.getAttribute('data-vt')); } }, true);
+    document.getElementById('vwClose').addEventListener('click', close);
+    document.getElementById('vwPrint').addEventListener('click', function () { try { F.contentWindow.focus(); F.contentWindow.print(); } catch (x) { window.open(F.src, '_blank'); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !V.hidden) close(); });
+    window.addEventListener('message', function (e) { if (e.data === 'gain-close-viewer' && !V.hidden) close(); });
+  })();
+  // ---------- home (starting page) ----------
+  function homeLoad() {
+    if (!S.gt.idx && !S.gt.loading && !S.gt.err) { S.gt.loading = true; fetch('tables/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { S.gt.idx = j; S.gt.loading = false; if (S.tab === 'home') renderHome(); else if (S.tab === 'gt') renderGT(); }).catch(function (e) { S.gt.loading = false; if (S.tab === 'gt') renderGT(); }); }
+    if (!S.fq.d && !S.fq.loading && !S.fq.err) { S.fq.loading = true; fetch('freq/freq.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) { S.fq.d = j; S.fq.loading = false; if (S.tab === 'home') renderHome(); else if (S.tab === 'fq') renderFQ(); }).catch(function (e) { S.fq.loading = false; S.fq.err = String(e && e.message || e); if (S.tab === 'fq') renderFQ(); }); }
+  }
+  function renderHome() {
+    homeLoad();
+    var el = $('view-home'); if (!el) return;
+    var T = Object.keys(S.threads).map(function (k) { return S.threads[k]; }), cnt = function (s) { return T.filter(function (t) { return t.status === s; }).length; };
+    var open = T.filter(function (t) { return !isClosed(t); }).length, od = T.filter(function (t) { return !isClosed(t) && overdue(t); }).length;
+    var K = S.trk && S.trk.kobo, kEx = K && K.rows ? K.rows.filter(function (r) { return r.kind === 'example'; }).length : null;
+    var all = S.rv.loaded ? rvAll() : [], dn = all.filter(function (it) { return rvDec(it); }).length, ex = all.filter(function (it) { return rvDec(it) === 'exclude'; }).length;
+    var I = S.gt.idx, ge = I && I.examples || {}, F = S.fq.d && S.fq.d.summary || null, job = S.gt.job || {};
+    var num = function (v) { return v == null ? '…' : String(v); };
+    var card = function (tab, kicker, title, big, bigl, lines, cta) {
+      return '<button class="hcard" data-tab="' + tab + '"><span class="hk">' + esc(kicker) + '</span><b class="ht">' + esc(title) + '</b>' +
+        '<span class="hbig"><b>' + esc(num(big)) + '</b> ' + esc(bigl) + '</span><span class="hl">' + lines.filter(Boolean).map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</span><span class="hcta">' + esc(cta) + ' →</span></button>';
+    };
+    var hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    var who = '';
+    var h = '<div class="hhero"><div><h1>' + hi + who + '</h1><p>The GAIN 2026 Survey Portal: outreach, submissions, data review, cleaning checks and the GAIN tables in one place.</p></div>' +
+      '<div class="hstat"><span><b>' + num(kEx) + '</b> examples in Kobo</span><span><b>' + num(ge.kept) + '</b> in the tables</span><span><b>' + open + '</b> open conversations</span></div></div>';
+    var todo = [];
+    if (cnt('replied')) todo.push('<button class="hdo" data-tab="out"><b>' + cnt('replied') + '</b> repl' + (cnt('replied') === 1 ? 'y waits' : 'ies wait') + ' for your answer</button>');
+    if (od) todo.push('<button class="hdo" data-tab="out"><b>' + od + '</b> follow-up' + (od === 1 ? ' is' : 's are') + ' overdue</button>');
+    if (all.length && dn < all.length) todo.push('<button class="hdo" data-tab="rev"><b>' + (all.length - dn) + '</b> review cards not yet decided</button>');
+    var nAl = 0; if (S.fq.d) S.fq.d.files.forEach(function (f) { var yy = S.fq.d.years.filter(function (y) { return (f.rows_by_year || {})[y]; }); f.vars.forEach(function (v) { var a = fqAlign(v, yy); if (a && a.kind === 'diff') nAl++; }); });
+    if (nAl) todo.push('<button class="hdo" data-tab="fq"><b>' + nAl + '</b> variables where 2026 is coded differently from earlier years</button>');
+    if (job.status === 'requested' || job.status === 'running') todo.push('<span class="hdo">Tables recompute ' + esc(job.status) + '</span>');
+    h += '<section class="hnext panel"><h2>Next for you</h2>' + (todo.length ? '<div class="hdos">' + todo.join('') + '</div>' : '<p class="c">Nothing waiting. Well done.</p>') + '</section>';
+    h += '<div class="hgrid">' +
+      card('out', '1 · Outreach', 'Conversations', open, 'open', ['<b>' + cnt('replied') + '</b> our move · <b>' + cnt('waiting') + '</b> waiting for them', '<b>' + cnt('drafted') + '</b> drafts ready · <b>' + cnt('todo') + '</b> not contacted'], 'Open outreach') +
+      card('trk', '2 · Tracker', 'Submissions and replies', kEx, 'examples submitted', ['Replies, Kobo submissions, pre-identified examples', 'and the GAIN 2026 dashboard'], 'Open tracker') +
+      card('rev', '3 · Data review', 'Duplicates and threshold', all.length ? dn : null, 'of ' + (all.length || '…') + ' decided', ['<b>' + ex + '</b> excluded by you', 'Anything you have not moved stays in GAIN'], 'Open data review') +
+      card('gt', '4 · GAIN tables', 'Tables 2026', I ? I.tables.length : null, 'tables', ['<b>' + num(ge.kept) + '</b> of ' + num(ge.export) + ' examples kept', 'Print layout, page by page, with charts'], 'Open tables') +
+      card('fq', '5 · Frequencies', '2026 vs earlier years', S.fq.d ? nAl : null, 'variables coded differently', ['Every variable, 2021–2026, by year', F ? 'Other checks: <b>' + F.fix + '</b> fix · <b>' + F.check + '</b> check' : ''], 'Open frequencies') +
+      '</div>';
+    h += '<div class="hfoot"><button class="linkbtn" data-view="tables/print.html" data-vt="GAIN tables 2026: print layout">Open the print layout</button> · <button class="linkbtn" data-tab="out" id="hSync">Sync with Outlook (Outreach tab)</button></div>';
+    el.innerHTML = h;
+  }
+  var homeSig = '';
+  setInterval(function () { if (S.tab !== 'home') return; var sig = [Object.keys(S.threads).length, JSON.stringify(Object.keys(S.threads).map(function (k) { return S.threads[k].status; })), S.rv.loaded, Object.keys(S.rv.dec || {}).length, !!S.gt.idx, !!S.fq.d, S.trk && S.trk.kobo ? 1 : 0, (S.gt.job || {}).status, S.me].join('|'); if (sig !== homeSig) { homeSig = sig; renderHome(); } }, 1500);
+  // ---------- fix requests from the Frequencies tab (a prompt window per variable; Claude picks them up) ----------
+  S.fqr = { items: {}, sub: false };
+  function fqrSub() {
+    if (S.fqr.sub || !S.db) return; S.fqr.sub = true;
+    S.db.collection('fixreq').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.fqr.items = o; if (S.tab === 'fq') renderFQ(); }, function () { S.fqr.sub = false; });
+  }
+  function fqrOf(file, name) { return Object.keys(S.fqr.items).map(function (k) { return Object.assign({ id: k }, S.fqr.items[k]); }).filter(function (r) { return r.file === file && r.var === name && r.status !== 'cancelled'; }); }
+  function fqContext(file, v, yrs) {
+    var L = ['File: ' + file, 'Variable: ' + v.name + ' (' + (v.label || '') + '), ' + v.type + ', section ' + (v.section || '')];
+    var a = fqAlign(v, yrs);
+    if (a && a.kind === 'diff') { if (a.only.length) L.push('Only in 2026: ' + a.only.slice(0, 12).map(function (x) { return x.v + ' (' + (x.by_year['2026'] || 0) + ')'; }).join('; ')); if (a.miss.length) L.push('Used in ' + a.last + ', not in 2026: ' + a.miss.slice(0, 12).map(function (x) { return x.v + ' (' + (x.by_year[a.last] || 0) + ')'; }).join('; ')); }
+    else if (a) L.push(a.text);
+    (v.flags || []).forEach(function (f) { L.push(f.level.toUpperCase() + ': ' + f.text); });
+    if (v.values && v.type !== 'personal') L.push('Top values by year: ' + v.values.slice().sort(function (x, y) { return y.total - x.total; }).slice(0, 10).map(function (x) { return x.v + ' [' + yrs.map(function (y) { return y.slice(2) + ':' + ((x.by_year || {})[y] || 0); }).join(' ') + ']'; }).join('; '));
+    return L.join('\n');
+  }
+  function fqrOpen(name) {
+    var D = S.fq.d, file = (D.files.filter(function (f) { return f.name === S.fq.file; })[0] || D.files[0]), v = file.vars.filter(function (x) { return x.name === name; })[0]; if (!v) return;
+    var yrs = D.years.filter(function (y) { return (file.rows_by_year || {})[y]; });
+    S.fqr.cur = { file: file.name, v: v, ctx: fqContext(file.name, v, yrs) };
+    var M = $('fqrModal');
+    $('fqrTitle').textContent = v.name + ': ' + (v.label || '');
+    $('fqrCtx').textContent = S.fqr.cur.ctx;
+    $('fqrText').value = ''; $('fqrScope').value = '2026'; $('fqrMsg').textContent = '';
+    $('fqrDraft').hidden = !S.sample;
+    M.hidden = false; $('fqrText').focus();
+  }
+  function fqrClose() { $('fqrModal').hidden = true; S.fqr.cur = null; }
+  (function () {
+    var m = document.createElement('div'); m.id = 'fqrModal'; m.className = 'viewer fqrm'; m.hidden = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'fqrTitle');
+    m.innerHTML = '<div class="fqrbox panel"><div class="fqrh"><b>Ask for a fix</b><button class="btn" id="fqrX" aria-label="Close">✕ Close</button></div>' +
+      '<h3 id="fqrTitle"></h3><details open><summary>What the data shows (sent along with your request)</summary><pre id="fqrCtx"></pre></details>' +
+      '<label for="fqrText"><b>What should change?</b> <span class="c">e.g. “recode NO SABE to DON’T KNOW”, “map HOST COMMUNITIES to OTHER in tables”, “leave as is, real new option”.</span></label>' +
+      '<textarea id="fqrText" rows="5"></textarea>' +
+      '<div class="fqrrow"><label>Apply to <select id="fqrScope"><option value="2026">2026 only</option><option value="all">all years 2021–2026</option><option value="tables">tables only (not the data)</option></select></label>' +
+      '<button class="btn" id="fqrDraft">Draft with Claude</button><span class="vwsp"></span><button class="btn" id="fqrCancel">Cancel</button><button class="btn primary" id="fqrSave">Save request</button></div>' +
+      '<p class="c" id="fqrMsg" aria-live="polite"></p><p class="c">Saved requests appear at the top of this tab. Claude applies them in the cleaning script when you say <code>Apply my fix requests</code> in your Claude chat, then marks each one done with a note.</p></div>';
+    document.body.appendChild(m);
+    $('fqrX').addEventListener('click', fqrClose); $('fqrCancel').addEventListener('click', fqrClose);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) fqrClose(); });
+    $('fqrDraft').addEventListener('click', function () {
+      var c = S.fqr.cur; if (!c || !S.sample) return; var b = $('fqrDraft'); b.disabled = true; b.textContent = 'Drafting…';
+      var prompt = 'You help clean the GAIN 2026 survey data (EGRISS). 2026 answers must be coded and labelled the same way as 2021-2025 (upper-case English labels; codes 1 yes, 2 no, 8 don\'t know, 9 no response). Given the variable below, propose the fix in one to three short plain sentences an analyst can approve: which 2026 values to recode to which earlier-year form, or say it is a genuinely new option to keep. No preamble.\n\n' + c.ctx + '\n\nReturn JSON {"fix": "..."}';
+      S.sample.json(prompt, { modelTier: 'default' }).then(function (r) { $('fqrText').value = (r && r.fix) || ''; }).catch(function (e) { $('fqrMsg').textContent = 'Claude could not draft it (' + ((e && e.code) || 'error') + '). Type it yourself.'; })
+        .then(function () { b.disabled = false; b.textContent = 'Draft with Claude'; });
+    });
+    $('fqrSave').addEventListener('click', function () {
+      var c = S.fqr.cur, t = $('fqrText').value.trim(); if (!c) return;
+      if (!t) { $('fqrMsg').textContent = 'Write what should change first.'; return; }
+      if (!S.db) { $('fqrMsg').textContent = 'Not connected; reload the page.'; return; }
+      var id = (c.file.replace(/[^A-Za-z0-9]+/g, '_').slice(0, 40) + '__' + c.v.name.replace(/[^A-Za-z0-9_.-]+/g, '_') + '__' + Date.now()).slice(0, 190);
+      $('fqrSave').disabled = true;
+      S.db.collection('fixreq').doc(id).set({ file: c.file, var: c.v.name, label: c.v.label || '', context: c.ctx, request: t, scope: $('fqrScope').value, status: 'requested', at: new Date().toISOString(), by: S.me || '' })
+        .then(function () { fqrClose(); note('Fix request saved for ' + c.v.name + '.'); }).catch(function (e) { $('fqrMsg').textContent = 'Not saved (' + ((e && e.code) || 'error') + '). Try again.'; })
+        .then(function () { $('fqrSave').disabled = false; });
+    });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-fqask]'); if (b) { e.preventDefault(); e.stopPropagation(); fqrOpen(b.getAttribute('data-fqask')); return; }
+      var c = e.target.closest && e.target.closest('[data-fqrcancel]'); if (c && S.db) { var id = c.getAttribute('data-fqrcancel'), r = S.fqr.items[id]; S.db.collection('fixreq').doc(id).update({ status: 'cancelled' }).catch(function () { note('Not saved. Try again.'); }); }
+    }, true);
+  })();
+  function fqrPanel() {
+    var all = Object.keys(S.fqr.items).map(function (k) { return Object.assign({ id: k }, S.fqr.items[k]); }).filter(function (r) { return r.status !== 'cancelled'; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    if (!all.length) return '';
+    var open = all.filter(function (r) { return r.status === 'requested' || r.status === 'running'; }).length;
+    var lab = { requested: ['Requested', 'var(--todo)', 'var(--todo-bg)'], running: ['Claude is applying', 'var(--wait)', 'var(--wait-bg)'], done: ['Done', 'var(--done)', 'var(--done-bg)'], declined: ['Not applied', 'var(--reply)', 'var(--reply-bg)'] };
+    return '<details class="panel fqtopi" open><summary><b>Your fix requests</b> (' + open + ' open, ' + (all.length - open) + ' done)</summary><ul>' + all.map(function (r) { var l = lab[r.status] || lab.requested;
+      return '<li><span class="oc" style="--c:' + l[1] + ';--cb:' + l[2] + '">' + l[0] + '</span> <code>' + esc(r.var) + '</code> <span class="c">' + esc(r.file) + ' · ' + esc({ '2026': '2026 only', all: 'all years', tables: 'tables only' }[r.scope] || '') + '</span><br>' + esc(r.request) +
+        (r.note ? '<br><span class="c">Claude: ' + esc(r.note) + '</span>' : '') + (r.status === 'requested' ? ' <button class="linkbtn" data-fqrcancel="' + esc(r.id) + '">Withdraw</button>' : '') + '</li>'; }).join('') + '</ul></details>';
+  }
+  function renderRev() { try { renderRev0(); } catch (e) { $('view-rev').innerHTML = '<div class="empty"><b>The data review hit an error.</b><span>' + esc(String(e && e.message || e)) + '</span></div>'; } }
+  function renderRev0() {
+    var el = $('view-rev'), R = S.rv;
+    if (R.err) { el.innerHTML = '<div class="empty"><b>The data review didn’t load (' + esc(R.err) + ').</b><span>Reload the page.</span></div>'; return; }
+    if (!R.loaded) { el.innerHTML = '<div class="empty"><b>Loading the data review…</b></div>'; return; }
+    var all = rvAll(), inK = all.filter(function (it) { return !R.kind || it.kind === R.kind; });
+    var dn = all.filter(function (it) { return rvDec(it); }).length;
+    var h = '<details class="how"><summary>How this board works</summary><ol><li>Every card is one item from Claude’s review of the GAIN 2026 Kobo export: an example that may be below the GAIN threshold, a duplicate, a repeat of an earlier round, or a duplicate questionnaire.</li>' +
+      '<li>Each card shows <b>Claude’s verdict</b> (include, lean include, lean exclude, exclude) and why. Titles in other languages are shown in English, with the original below.</li>' +
+      '<li><b>Drag</b> a card to <b>Include in GAIN</b> or <b>Exclude</b>, or use the ← → buttons. Drag it back to <b>To decide</b> to undo. Every move is saved at once.</li>' +
+      '<li>Click a title to open the full details: the example, earlier GAIN examples of the same kind, or the side-by-side comparison.</li>' +
+      '<li>Nothing is deleted from Kobo. Your columns decide what the cleaning script keeps: <b>a card you have not moved stays in GAIN</b>. Only cards you put in Exclude are left out of the tables.</li></ol></details>';
+    var cntK = function (k) { return all.filter(function (it) { return !k || it.kind === k; }).length; }, todoK = function (k) { return all.filter(function (it) { return (!k || it.kind === k) && !rvDec(it); }).length; };
+    h += '<div class="thead"><div class="seg" role="group" aria-label="Review">' + RK.map(function (k) { return '<button data-rk="' + k[0] + '" aria-pressed="' + (R.kind === k[0]) + '">' + esc(k[1]) + '<span class="n">' + todoK(k[0]) + ' / ' + cntK(k[0]) + '</span></button>'; }).join('') + '</div>' +
+      '<input type="search" id="rq" placeholder="Search organisation, country, title" aria-label="Search the review" value="' + esc(R.q) + '"></div>';
+    var VF = [['', 'All verdicts'], ['include', 'Claude: include'], ['lean include', 'Lean include'], ['lean exclude', 'Lean exclude'], ['exclude', 'Claude: exclude']];
+    var vc = function (v) { return inK.filter(function (it) { return !v || rvVerdict(it) === v; }).length; };
+    h += '<div class="toolbar"><div class="chips">' + VF.map(function (o) { return '<button class="chip" data-rf="' + o[0] + '" aria-pressed="' + ((R.f || '') === o[0]) + '">' + esc(o[1]) + '<span class="n">' + vc(o[0]) + '</span></button>'; }).join('') + '</div>';
+    if (R.kind === 'threshold') h += '<select id="rreason" aria-label="Reason"><option value="">Any reason</option>' + Object.keys(RTR).map(function (k) { return '<option value="' + k + '"' + (R.reason === k ? ' selected' : '') + '>' + esc(RTR[k]) + ' (' + inK.filter(function (it) { return it.reason === k; }).length + ')</option>'; }).join('') + '</select>';
+    h += (S.dl ? '<button class="btn" id="rvCsv">Download decisions (CSV)</button>' : '') + '<span class="c">' + dn + ' of ' + all.length + ' decided</span></div>';
+    var list = inK.filter(function (it) { return !R.f || rvVerdict(it) === R.f; }).filter(function (it) { return !R.reason || R.kind !== 'threshold' || it.reason === R.reason; })
+      .filter(function (it) { return !R.q || R.q.toLowerCase().split(/\s+/).every(function (w) { return [it.org, it.country, it.title, rvEn(it).title, it.other_title, it.desc].join(' ').toLowerCase().indexOf(w) >= 0; }); });
+    var foc = R.focus && all.filter(function (it) { return it.id === R.focus; })[0];
+    if (foc) h += rvFocus(foc);
+    var col = function (k) { return list.filter(function (it) { var d = rvDec(it); return k === 'todo' ? !d : d === k; }); };
+    var order = { include: 0, 'lean include': 1, unsure: 2, 'lean exclude': 3, exclude: 4 };
+    var todo = col('todo').sort(function (a, b) { return order[rvVerdict(a)] - order[rvVerdict(b)]; });
+    var nIn = todo.filter(function (it) { return rvVerdict(it) === 'include'; }).length, nEx = todo.filter(function (it) { return rvVerdict(it) === 'exclude'; }).length;
+    if (R.confirmBulk) { var nb = R.confirmBulk === 'keep' ? nIn : nEx;
+      h += '<div class="note">Move ' + nb + ' card' + (nb === 1 ? '' : 's') + ' that Claude marked <b>' + (R.confirmBulk === 'keep' ? 'include' : 'exclude') + '</b> to <b>' + (R.confirmBulk === 'keep' ? 'Include in GAIN' : 'Exclude') + '</b>? You can drag any of them back. <button class="btn primary" id="rvBulkYes">Yes, move them</button> <button class="btn" id="rvBulkNo">Cancel</button></div>'; }
+    var colHtml = function (k, title, items, extra) {
+      return '<section class="kcol kcol-' + k + '" data-col="' + k + '"><div class="kch"><b>' + esc(title) + '</b><span class="n">' + items.length + '</span>' + (extra || '') + '</div><div class="kcl">' +
+        (items.length ? items.map(rvCard).join('') : '<div class="kempty">Drop cards here</div>') + '</div></section>';
+    };
+    h += '<div class="kboard">' + colHtml('keep', 'Include in GAIN', col('keep')) +
+      colHtml('todo', 'To decide', todo, (nIn ? '<button class="btn mini" data-rvbulk="keep">Claude’s ' + nIn + ' “include” → Include</button>' : '') + (nEx ? '<button class="btn mini" data-rvbulk="exclude">Claude’s ' + nEx + ' “exclude” → Exclude</button>' : '')) +
+      colHtml('exclude', 'Exclude', col('exclude')) + '</div>';
+    var f = document.activeElement && document.activeElement.id === 'rq' ? document.activeElement.selectionStart : null;
+    el.innerHTML = h;
+    if (f != null) { var q = $('rq'); q.focus(); q.setSelectionRange(f, f); }
+  }
+  function rvSet(id, val) {
+    var cur = S.rv.dec[id] && S.rv.dec[id].decision, ref = S.db.collection('cleaning_dec').doc(id);
+    var p = cur === val ? ref.delete() : ref.set({ decision: val, at: new Date().toISOString(), by: S.me || '' });
+    return p.catch(function (e) { note('Decision not saved (' + e.code + '). Try again.'); });
+  }
+  function rvCsv() {
+    var rows = [['id', 'kind', 'ref', 'gindex', 'index', 'org', 'country', 'title', 'reason', 'claude_proposal', 'decision', 'decided_at']];
+    rvAll().forEach(function (it) { var d = S.rv.dec[it.id] || {}; rows.push([it.id, it.kind, it.ref, it.gindex == null ? '' : it.gindex, it.index == null ? '' : it.index, it.org, it.country, it.title, it.reason, it.proposal, d.decision || '', d.at || '']); });
+    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+    S.dl.save({ filename: 'GAIN_2026_review_decisions_' + today() + '.csv', data: new Blob([csv], { type: 'text/csv' }) }).catch(function () {});
+  }
+  function renderTrk() { try { renderTrk0(); } catch (e) { $('view-trk').innerHTML = '<div class="empty"><b>The tracker hit an error.</b><span>' + esc(String(e && e.message || e)) + '</span></div>'; } }
+  function renderTrk0() {
+    var el = $('view-trk'), P = S.trk.preid, R = S.trk.review, K = S.trk.kobo;
+    if (S.trkErr) { el.innerHTML = '<div class="empty"><b>The tracker didn’t load (' + esc(S.trkErr) + ').</b><span>Reload the page to try again.</span></div>'; return; }
+    if (!S.trkLoaded) { el.innerHTML = '<div class="empty"><b>Loading the tracker…</b><span class="hint">' + esc(Object.keys(S.trkSeen || {}).join(', ')) + '</span></div>'; return; }
+    if (!P && !R && !K) { el.innerHTML = '<div class="empty"><b>No tracker data yet.</b><span>Ask Claude in chat to load the pre-identified tracker and the alignment review into the desk.</span></div>'; return; }
+    var prow = ((P && P.rows) || []).map(function (r) { return Object.assign({}, r); }), rrow = (R && R.rows) || [];
+    var orgs = {}; prow.forEach(function (r) { (orgs[r.oid] = orgs[r.oid] || { oid: r.oid, org: r.org, country: r.country, rows: [] }).rows.push(r); });
+    var ol = Object.keys(orgs).map(function (k) { var o = orgs[k], rs = o.rows; o.submitted = rs.some(function (r) { return r.submitted || r.after_reminder; }); o.nin = rs.filter(function (r) { return r.example_in; }).length; o.reminder = rs.some(function (r) { return r.reminder; }); o.after = rs.some(function (r) { return r.after_reminder; }); o.bounced = rs.some(function (r) { return r.bounced; }); o.cnote = rs.map(function (r) { return r.contact_note; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · '); o.thread = rs[0].thread; var kp = K && K.preid && K.preid[o.oid]; o.kobo = kp || null;
+      var tx = (S.threads[o.thread] && S.threads[o.thread].examples) || [];
+      rs.forEach(function (r) { var m = kp && kp.ex.filter(function (e) { return e.example === r.example; })[0]; r.kmatch = m && m.match || ''; r.isin = r.example_in || !!r.kmatch;
+        var w = tx.filter(function (e) { return e.outcome === 'withdrawn' && String(e.title).trim() === String(r.example).trim(); })[0]; r.withdrawn = w ? (w.outcome_label || 'Withdrawn') : ''; });
+      o.act = rs.filter(function (r) { return !r.withdrawn; }).length; o.allw = o.act === 0;
+      o.nin = rs.filter(function (r) { return r.isin && !r.withdrawn; }).length; o.kdiff = !!kp && (kp.submitted !== o.submitted || rs.some(function (r) { return !r.example_in && r.kmatch; })); return o; });
+    var nrep = Object.keys(S.log).filter(function (k) { return S.log[k].kind === 'reply'; }).length;
+    var h = '<div class="thead"><div class="seg" role="group" aria-label="Tracker">' +
+      '<button data-tv="replies" aria-pressed="' + (S.tv === 'replies') + '">Replies<span class="n">' + nrep + '</span></button>' +
+      '<button data-tv="kobo" aria-pressed="' + (S.tv === 'kobo') + '">Submissions in Kobo<span class="n">' + (K ? K.rows.filter(function (r) { return r.kind === 'example'; }).length + ' examples' : '…') + '</span></button>' +
+      '<button data-tv="preid" aria-pressed="' + (S.tv === 'preid') + '">Pre-identified<span class="n">' + ol.length + '</span></button>' +
+      '<button data-tv="review" aria-pressed="' + (S.tv === 'review') + '">Alignment review<span class="n">' + rrow.length + '</span></button>' +
+      '<button data-tv="dash" aria-pressed="' + (S.tv === 'dash') + '">Dashboard</button></div>' +
+      '<input type="search" id="tq" placeholder="Search organisation, country, example" aria-label="Search the tracker" value="' + esc(S.tq) + '"></div>';
+    if (S.tv === 'preid') {
+      var F = { '': function () { return true; }, notsub: function (o) { return !o.submitted && !o.allw; }, missing: function (o) { return o.submitted && o.nin < o.act; }, inc: function (o) { return o.act > 0 && o.nin === o.act; }, withdrawn: function (o) { return o.rows.some(function (r) { return r.withdrawn; }); }, contact: function (o) { return o.bounced || !!o.cnote; }, kdiff: function (o) { return o.kdiff; } };
+      var cnt = function (k) { return ol.filter(F[k]).length; };
+      var olA = ol.filter(function (o) { return !o.allw; }), nsub = olA.filter(function (o) { return o.submitted; }).length, prA = prow.filter(function (r) { return !r.withdrawn; }), nin = prA.filter(function (r) { return r.isin; }).length, nw = prow.length - prA.length;
+      h += '<div class="tfigs">' + tfig(nsub, olA.length, 'organisations have submitted' + (ol.length > olA.length ? ' (' + (ol.length - olA.length) + ' withdrawn)' : ''), 'var(--done)') + tfig(nin, prA.length, 'pre-identified examples are in their answers' + (nw ? ' (' + nw + ' withdrawn)' : ''), 'var(--teal)') +
+        tfig(ol.filter(function (o) { return o.reminder; }).length, null, 'organisations got a reminder', 'var(--todo)') + tfig(ol.filter(function (o) { return o.after; }).length, null, 'submitted after the reminder', 'var(--wait)') +
+        tfig(cnt('contact'), null, 'bounced or contact changed', 'var(--reply)') + '</div>';
+      h += '<div class="toolbar">' + tchips([['', 'All', cnt('')], ['notsub', 'Not submitted', cnt('notsub')], ['missing', 'Submitted, example left out', cnt('missing')], ['inc', 'All examples in', cnt('inc')], ['contact', 'Bounced or contact changed', cnt('contact')], ['withdrawn', 'Withdrawn by us', cnt('withdrawn')]].concat(K ? [['kdiff', 'Kobo is ahead of the workbook', cnt('kdiff')]] : [])) + '</div>';
+      var list = ol.filter(F[S.tf] || F['']).filter(function (o) { return tmatch([o.org, o.country, o.cnote].concat(o.rows.map(function (r) { return r.example + ' ' + r.email; })).join(' ')); })
+        .sort(function (a, b) { return (a.submitted - b.submitted) || ((a.nin / a.rows.length) - (b.nin / b.rows.length)) || niceOrg(a.org).localeCompare(niceOrg(b.org)); });
+      h += '<div class="panel ttwrap"><table class="ttbl"><thead><tr><th>Organisation</th><th>Submitted</th><th>Pre-identified examples (✓ = in their answer)</th><th>In Kobo</th><th>Reminder</th><th>Contact</th><th>Conversation</th></tr></thead><tbody>' +
+        (list.length ? list.map(function (o) {
+          return '<tr><td><div class="o">' + esc(niceOrg(o.org)) + '</div><div class="c">' + esc(o.country) + '</div></td><td>' + (o.allw && !o.submitted ? '<span class="yn m" title="Nothing to submit: our example was withdrawn">–</span>' : yn(o.submitted, o.submitted ? 'Submitted' : 'Not submitted')) + '</td>' +
+            '<td><ul>' + o.rows.map(function (r) { return '<li>' + (r.withdrawn ? '<span class="yn m" title="Withdrawn">–</span>' : yn(r.isin, r.isin ? 'In their answer' : 'Not in their answer')) + '<span' + (r.withdrawn ? ' class="wd"' : '') + '>' + (r.link ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">' + esc(r.example) + '</a>' : esc(r.example)) + (r.withdrawn ? '<div class="c">' + esc(r.withdrawn) + '</div>' : '') + (!r.example_in && r.kmatch ? '<div class="knote">Found in Kobo, not yet in the workbook: “' + esc(r.kmatch) + '”</div>' : '') + '</span></li>'; }).join('') + '</ul></td>' +
+            '<td>' + (o.allw && !(o.kobo && o.kobo.submitted) ? '<span class="c">Not expected</span>' : !o.kobo ? '<span class="c">…</span>' : o.kobo.submitted ? '<span class="yn y">✓</span> ' + o.kobo.examples + ' example' + (o.kobo.examples === 1 ? '' : 's') + '<div class="c">last ' + esc(fmt(o.kobo.last)) + '</div>' : '<span class="yn m">Nothing yet</span>') + '</td>' +
+            '<td>' + (o.reminder ? 'Sent' + (o.after ? ', then submitted' : '') : '<span class="yn m">No</span>') + '</td>' +
+            '<td><span class="c">' + esc(o.rows[0].email) + '</span>' + (o.bounced ? '<div class="tnote">Email bounced</div>' : '') + (o.cnote ? '<div class="tnote">' + esc(o.cnote) + '</div>' : '') + '</td><td>' + convCell(o.thread) + '</td></tr>';
+        }).join('') : '<tr><td colspan="7"><div class="empty"><b>Nothing matches.</b><span>Clear the search or pick another filter.</span></div></td></tr>') + '</tbody></table></div>';
+      h += '<div class="tsrc">From ' + esc(P.source) + (P.source_modified ? ', saved ' + esc(fmt(P.source_modified)) : '') + '. Loaded into the desk ' + esc(ago2(P.built_at)) + '.</div>';
+    } else if (S.tv === 'kobo') {
+      h += kobView(K);
+    } else if (S.tv === 'replies') {
+      h += repView();
+    } else if (S.tv === 'dash') {
+      h += window.GainDash && K ? '<div class="dashbar"><span>The GAIN 2026 submissions tracker, rebuilt here from the same feed and code. Latest submission ' + esc(fmt(K.feed_latest)) + '; loaded ' + esc(ago2(K.built_at)) + ', refreshed at each Outlook sync.</span><a class="btn" href="' + DASH + '" target="_blank" rel="noopener">Open the public version</a></div><div id="gdash"></div>' : dashView(K);
+    } else {
+      var oc = function (r) { return r.outcome === 'edit' ? 'edit' : r.outcome === 'aligned' ? 'aligned' : r.outcome === 'outreach' ? 'outreach' : r.outcome ? 'keep' : 'open'; };
+      var cnr = function (k) { return rrow.filter(function (r) { return !k || oc(r) === k; }).length; };
+      var dec = rrow.length - cnr('open');
+      h += '<div class="tfigs">' + tfig(dec, rrow.length, 'examples decided', 'var(--teal)') + tfig(cnr('edit'), null, 'counted as using the recommendations', 'var(--done)') + tfig(cnr('aligned'), null, 'aligned, not counted as use', 'var(--wait)') + tfig(cnr('keep'), null, 'their answer kept', 'var(--mute)') + tfig(cnr('open'), null, 'still to review', 'var(--draft)') + '</div>';
+      h += '<div class="toolbar">' + tchips([['', 'All', cnr('')], ['open', 'To review', cnr('open')], ['edit', 'Count as using', cnr('edit')], ['aligned', 'Aligned', cnr('aligned')], ['outreach', 'Send the recommendations', cnr('outreach')], ['keep', 'Keep their answer', cnr('keep')]]) + '</div>';
+      var rl = rrow.filter(function (r) { return !S.tf || oc(r) === S.tf; }).filter(function (r) { return tmatch([r.org, r.country, r.title, r.kind].join(' ')); })
+        .sort(function (a, b) { return (oc(a) === 'open' ? 0 : 1) - (oc(b) === 'open' ? 0 : 1) || niceOrg(a.org).localeCompare(niceOrg(b.org)); });
+      h += '<div class="panel ttwrap"><table class="ttbl"><thead><tr><th>Example</th><th>Organisation</th><th>They said</th><th>Outcome</th><th>Decided</th><th>Conversation</th></tr></thead><tbody>' +
+        (rl.length ? rl.map(function (r) {
+          var c = OUTC[r.outcome] || (r.outcome ? ['var(--mute)', 'var(--mute-bg)'] : OUTC['']);
+          return '<tr><td><div class="o">' + esc(r.title.length > 140 ? r.title.slice(0, 137) + '…' : r.title) + '</div>' + (r.kind ? '<div class="c">' + esc(r.kind) + '</div>' : '') + '</td><td>' + esc(niceOrg(r.org)) + '<div class="c">' + esc(r.country) + '</div></td>' +
+            '<td>' + esc(r.answer === 'no' ? 'Not used' : r.answer ? 'Don’t know' : '') + '</td><td><span class="oc" style="--c:' + c[0] + ';--cb:' + c[1] + '">' + esc(r.outcome_label) + '</span></td><td class="c">' + esc(r.decided_at ? fmt(r.decided_at) : '') + '</td><td>' + convCell(r.thread) + '</td></tr>';
+        }).join('') : '<tr><td colspan="6"><div class="empty"><b>Nothing matches.</b><span>Clear the search or pick another filter.</span></div></td></tr>') + '</tbody></table></div>';
+      h += '<div class="tsrc">From ' + esc(R.source) + '. Decisions are made in the GAIN Alignment Review page. Loaded into the desk ' + esc(ago2(R.built_at)) + '.</div>';
+    }
+    var f = document.activeElement && document.activeElement.id === 'tq' ? [document.activeElement.selectionStart] : null;
+    el.dataset.tv = S.tv;
+    el.innerHTML = h;
+    if (S.tv === 'dash' && window.GainDash && K && $('gdash')) {
+      try { window.GainDash.render($('gdash'), { rows: K.rows || [], feed_latest: K.feed_latest, built_at: K.built_at }, { openConversation: openThread }); }
+      catch (e) { $('gdash').innerHTML = '<div class="empty"><b>The dashboard hit an error.</b><span>' + esc(String(e && e.message || e)) + '</span></div>'; }
+    }
+    if (f) { var q = $('tq'); q.focus(); q.setSelectionRange(f[0], f[0]); }
+  }
+
+  // ---------- detail ----------
+  function fill(str, t) {
+    var p = primary(t) || {}, first = (p.name || '').split(' ')[0], exs = t.examples || [];
+    var ls = logsOf(S.sel).filter(function (l) { return l.kind === 'sent'; });
+    return String(str || '').replace(/\{(\w+)\}/g, function (m, k) {
+      return ({ name: p.name || '[Name]', greet: greetName(p.name), first_name: first || '[Name]', org: niceOrg(t.org), subject: String(t.subject || 'GAIN 2026').replace(/^\s*((re|aw|fw|fwd|tr|rv)\s*:\s*)+/i, ''), last: ls[0] ? fmt(ls[0].at) : '[date]',
+        asknext: t.next_action ? '[' + t.next_action + ']' : '[What we need from them]', examples: exs.map(function (e) { return '- “' + e.title + '”'; }).join('\n') || '[examples]',
+        first: exs[0] ? '“' + exs[0].title + '”' : '[example]', exword: exs.length > 1 ? 'examples' : 'example', exthe: exs.length > 1 ? 'your ' + exs.length + ' examples' : 'your example' })[k] || m;
+    });
+  }
+  function greetName(n) {
+    var w = String(n || '').trim().split(/\s+/).filter(Boolean);
+    if (w.length < 2) return 'colleagues';
+    var caps = function (x) { return x.length > 1 && x === x.toUpperCase() && /[A-Z]/.test(x); };
+    var f = caps(w[0]) && !caps(w[1]) ? w[1] : w[0];
+    return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase();
+  }
+  function defaultTpl(t) {
+    if (t.campaign === 'preid') return (t.examples || []).some(function (e) { return e.outcome === 'out'; }) && t.status === 'replied' ? 'preid_missing' : 'preid_nudge';
+    if (t.campaign === 'review') { var o = (t.examples || []).map(function (e) { return e.outcome; }); return o.indexOf('edit') >= 0 ? 'review_edit' : o.indexOf('outreach') >= 0 ? 'review_out' : 'review_ask'; }
+    if (t.status === 'waiting') return 'followup';
+    if (/Redirect|contact/i.test(t.tag || '')) return 'redirect';
+    if (/Question|query/i.test(t.tag || '')) return 'answer';
+    return t.status === 'replied' ? 'thanks' : 'blank';
+  }
+  function draftFor(t) {
+    if (S.compose[S.sel]) return S.compose[S.sel];
+    var tpl = defaultTpl(t), d;
+    if (t.draft) d = { tpl: 'saved', subject: t.draft_subject || t.subject || '', body: t.draft };
+    else if (prioOf(t) === 'urgent' && S.sample) d = { tpl: '', subject: fill('Re: {subject}', t), body: '' };
+    else d = { tpl: tpl, subject: fill(TPL[tpl].subject, t), body: fill(TPL[tpl].body, t) };
+    S.compose[S.sel] = d; return d;
+  }
+  function renderDetail() {
+    var t = S.sel && S.threads[S.sel];
+    if (!t) { if (S.sel && S.loaded) S.sel = null; $('detail').innerHTML = '<div class="empty"><b>Pick a conversation on the left.</b><span>Its contacts, a draft email and everything sent and received open here.</span></div>'; return; }
+    var active = document.activeElement, keep = active && active.id && $('detail').contains(active) ? { id: active.id, s: active.selectionStart, e: active.selectionEnd } : null;
+    if (S.shown === S.sel && !S.noCur) curDraft();
+    S.noCur = false;
+    var TRANSIENT = ['lg_kind', 'lg_at', 'lg_subj', 'lg_body', 'nc_name', 'nc_email', 'nc_role'], vals = {};
+    if (S.shown === S.sel) TRANSIENT.forEach(function (k) { if ($(k)) vals[k] = $(k).value; });
+    S.shown = S.sel;
+    var d = draftFor(t), cs = t.contacts || [], to = cs.filter(function (c) { return c.to; }), toList = (to.length ? to : cs.slice(0, 1)).map(function (c) { return c.email; }).filter(Boolean);
+    var ls = logsOf(S.sel);
+    var h = '<div class="detail">';
+    h += '<div class="dh"><div><div class="eyebrow">' + esc(CAMP[t.campaign] || 'Other') + (t.tag ? ' · ' + esc(t.tag) : '') + '</div><h2>' + esc(niceOrg(t.org)) + '</h2><div class="meta"><span>' + esc(t.country || '') + '</span>' + pill(t) + kobDetail(S.sel) + (t.source ? '<span class="hint">Source: ' + esc(t.source) + '</span>' : '') + '</div></div>' +
+      '<button class="btn ghost" id="delBtn">Delete conversation</button></div>';
+    if (S.confirmDel === S.sel) h += '<div class="note">Delete this conversation and its history? This cannot be undone. <button class="btn" id="delYes">Delete</button> <button class="btn" id="delNo">Keep it</button></div>';
+    var sp = suggestPrio(t), pc = PRIO[prioOf(t)];
+    h += '<div class="summary" style="--pc:' + pc.c + '"><div class="top"><div class="eyebrow">Where this stands</div>' +
+      (S.sample ? '<button class="btn" id="sumBtn"' + (S.sumBusy ? ' disabled' : '') + '>' + (S.sumBusy ? 'Summarising…' : (t.summary ? 'Update summary with Claude' : 'Summarise with Claude')) + '</button>' : '') + '</div>' +
+      '<p>' + (t.summary ? esc(t.summary) : '<span class="hint">No summary yet.' + (S.sample ? ' Press Summarise to have Claude read the history and suggest a priority.' : '') + '</span>') + '</p>' +
+      '<div class="hint">Priority: ' + prioTag(t) + ' ' + (t.priority ? (t.priority_why ? esc(t.priority_why) : 'set by hand') : 'suggested: ' + esc(sp.why)) + '</div></div>';
+    h += '<div class="fields">' +
+      '<label>Priority<select id="f_prio"><option value=""' + (!t.priority ? ' selected' : '') + '>Suggested (' + esc(PRIO[sp.p].label) + ')</option>' + Object.keys(PRIO).map(function (p) { return '<option value="' + p + '"' + (t.priority === p ? ' selected' : '') + '>' + PRIO[p].label + '</option>'; }).join('') + '</select></label>' +
+      '<label>Status<select id="f_status">' + Object.keys(STATUS).map(function (s) { return '<option value="' + s + '"' + (t.status === s ? ' selected' : '') + '>' + esc(STATUS[s].label) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Follow up on<input type="date" id="f_follow" value="' + esc(t.follow_up_on || '') + '"></label>' +
+      '<label>Last contact<input type="text" id="f_last" value="' + esc(t.last_contact_on || '') + '" placeholder="YYYY-MM-DD"></label>' +
+      '<label class="wide">Next step<input type="text" id="f_next" value="' + esc(t.next_action || '') + '" placeholder="What has to happen next"></label>' +
+      '<label class="wide">Notes<textarea id="f_notes" rows="2">' + esc(t.notes || '') + '</textarea></label></div>';
+    // contacts
+    h += '<section class="sec"><div class="sh"><h3>Contacts</h3><span class="hint">Tick who the email goes to</span></div><div class="contacts">' +
+      (cs.length ? cs.map(function (c, i) {
+        return '<div class="ct' + (c.to || (!to.length && i === 0) ? ' on' : '') + '"><input type="checkbox" data-to="' + i + '" aria-label="Send to ' + esc(c.name || c.email) + '"' + (c.to || (!to.length && i === 0) ? ' checked' : '') + '>' +
+          '<div><div class="nm">' + esc(c.name || '(no name)') + (c.suggested ? ' <span class="sugg">suggested, confirm</span>' : '') + (c.member ? ' <span class="hint">EGRISS member</span>' : '') + '</div><div class="em">' + esc(c.email || '') + '</div>' + (c.role ? '<div class="rl">' + esc(c.role) + '</div>' : '') + '</div>' +
+          '<div class="acts">' + (c.suggested ? '<button class="btn" data-confirm="' + i + '">Confirm</button>' : '') + '<button class="btn ghost" data-rmct="' + i + '">Remove</button></div></div>';
+      }).join('') : '<div class="hint">No contact yet. Add the respondent from the Kobo export or the contact list.</div>') +
+      '</div><div class="addct"><input type="text" id="nc_name" placeholder="Name, or paste: Name &lt;email&gt;"><input type="email" id="nc_email" placeholder="Email"><input type="text" id="nc_role" placeholder="Role (optional)"><button class="btn" id="addCt">Add contact</button></div></section>';
+    // examples
+    if ((t.examples || []).length) h += '<section class="sec"><div class="sh"><h3>Examples in the review</h3><span class="hint">Outcome from the GAIN Alignment Review</span></div><ul class="ex">' +
+      t.examples.map(function (e) { return '<li><span>' + esc(e.title) + ' <span class="ans">' + (e.answer === 'no' ? 'said not used' : 'said don’t know') + '</span></span><span class="hint">' + esc(e.outcome_label || 'To review') + '</span></li>'; }).join('') + '</ul></section>';
+    // compose
+    h += '<section class="sec"><div class="sh"><h3>Write</h3><span class="hint">Drafts only. Send from Outlook.</span></div><div class="compose">' +
+      '<div class="top"><label class="hint">Start from <select id="tpl">' + (t.draft ? '<option value="saved"' + (d.tpl === 'saved' ? ' selected' : '') + '>Saved draft</option>' : '') + (d.tpl === '' ? '<option value="" selected>Choose a starting text…</option>' : '') + Object.keys(TPL).map(function (k) { return '<option value="' + k + '"' + (d.tpl === k ? ' selected' : '') + '>' + esc(TPL[k].name) + '</option>'; }).join('') + '</select></label>' +
+      (S.sample ? '<button class="btn' + (prioOf(t) === 'urgent' ? ' primary' : '') + '" id="aiBtn"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Drafting…' : (t.draft ? 'Redraft with Claude' : 'Draft with Claude')) + '</button>' : '') + '</div>' +
+      '<label class="guide' + (prioOf(t) === 'urgent' && !t.draft ? ' need' : '') + '"><span>Your guidance for Claude' + (prioOf(t) === 'urgent' ? ' (urgent: write a line, then press Draft with Claude)' : ' (optional)') + '</span><textarea id="f_guide" rows="2" placeholder="For example: apologise, the LFS was misidentified; suggest their asylum register data instead">' + esc(t.guidance || '') + '</textarea></label>' +
+      '<div class="to">To: ' + (toList.length ? esc(toList.join('; ')) : '<span class="hint">no address yet</span>') + '</div>' +
+      '<input type="text" id="c_subject" value="' + esc(d.subject) + '" aria-label="Subject">' +
+      '<textarea id="c_body" aria-label="Email text" placeholder="' + (prioOf(t) === 'urgent' ? 'Write a line of guidance above, then press Draft with Claude. Or pick a starting text from the list.' : 'Write the email, or pick a starting text from the list.') + '">' + esc(d.body) + '</textarea>' +
+      outlookLine(t) +
+      '<div class="acts">' + (qState(t) === 'queued' ? '<button class="btn" id="unqueueBtn">Take out of the Outlook queue</button>' : '<button class="btn primary" id="queueBtn"' + (toList.length ? '' : ' title="Add a recipient first"') + '>Queue for Outlook</button>') +
+      '<button class="btn" id="saveDraft">Save draft</button><button class="btn" id="logSent">Log as sent</button><span class="st" id="cst"></span></div>' +
+      '<div class="hint">Queue for Outlook saves this text for the next sync. Press <b>Sync with Outlook</b> at the top, or wait for the automatic check (every 30 minutes on weekdays): it goes into your Outlook Drafts as Reply all in the existing chain, unsent. Once you send it in Outlook, the next sync logs it here for you.</div>' +
+      '<details class="backup"><summary>Other ways to get it into Outlook</summary><div class="acts"><button class="btn" id="copyBtn">Copy email</button><button class="btn" id="copyTo">Copy addresses</button>' +
+      (toList.length ? '<a class="btn" style="text-decoration:none;color:inherit" id="mailto" href="mailto:' + esc(toList.join(';')) + '?subject=' + encodeURIComponent(d.subject) + '&body=' + encodeURIComponent(d.body.slice(0, 1500)) + '">Open in email app</a>' : '') +
+      '<button class="btn" id="emlBtn"' + (S.dl ? '' : ' hidden') + '>Save as .eml draft (zip)</button></div><div class="hint">Use these if Claude in Chrome is not available. The .eml opens in desktop Outlook as an unsent draft.</div></details></div></section>';
+    // log
+    h += '<section class="sec"><div class="sh"><h3>History</h3><span class="hint">' + ls.length + ' entr' + (ls.length === 1 ? 'y' : 'ies') + '</span></div>' +
+      '<div class="logbox"><div class="top"><select id="lg_kind"><option value="reply">They replied</option><option value="note">Note</option><option value="call">Call or meeting</option><option value="sent">Sent (from elsewhere)</option></select><input type="date" id="lg_at" value="' + today() + '"><input type="text" id="lg_subj" placeholder="Subject or summary" style="flex:1 1 200px"></div>' +
+      '<textarea id="lg_body" placeholder="Paste their reply, or write what happened"></textarea><div class="acts"><button class="btn" id="addLog">Add to history</button><span class="hint">A reply moves the row to Our move.</span></div></div>' +
+      (ls.length ? '<ol class="tl">' + ls.map(function (l) {
+        var k = KIND[l.kind] || KIND.note, by = l.by_id ? (S.names[l.by_id] || 'A colleague') : (l.by || '');
+        return '<li><span class="when">' + esc(fmt(l.at)) + '</span><div><div class="k" style="--c:' + k.c + '">' + esc(k.label) + (by ? ' · <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink-3)">' + esc(by) + '</span>' : '') + '</div>' +
+          (l.subject ? '<div class="s">' + esc(l.subject) + '</div>' : '') + (l.body ? '<div class="b" id="b_' + esc(l.id) + '">' + esc(l.body) + '</div>' + (String(l.body).length > 400 ? '<button class="btn ghost more" data-more="' + esc(l.id) + '">Show all</button>' : '') : '') +
+          '<button class="btn ghost" data-rmlog="' + esc(l.id) + '">Remove</button></div></li>';
+      }).join('') + '</ol>' : '<div class="hint">Nothing logged yet.</div>') + '</section>';
+    h += '</div>';
+    $('detail').innerHTML = h;
+    Object.keys(vals).forEach(function (k) { if ($(k)) $(k).value = vals[k]; });
+    if (keep && $(keep.id)) { var el = $(keep.id); el.focus(); try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch (x) {} }
+  }
+
+  // ---------- writes ----------
+  function stamp(o) { o.updated_at = new Date().toISOString(); return o; }
+  function upd(id, patch, msg) {
+    if (!S.db) return Promise.resolve();
+    return S.db.collection('threads').doc(id).update(stamp(patch)).then(function () { if (msg) setSt(msg); }).catch(function (e) { setSt('Not saved (' + e.code + ').' + (' Try again in a moment.')); });
+  }
+  function setSt(m) { var s = $('cst'); if (s) s.textContent = m; }
+  function addLog(entry) {
+    entry.created_at = new Date().toISOString(); entry.by_id = S.me || null;
+    return S.db.collection('log').add(entry);
+  }
+  function curDraft() { var d = S.compose[S.sel]; if (!d) return null; if ($('c_subject')) d.subject = $('c_subject').value; if ($('c_body')) d.body = $('c_body').value; return d; }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tab) { setTab(b.dataset.tab); return; }
+    if (b.dataset.gt) { S.gt.sel = b.dataset.gt; renderGT(); return; }
+    if (b.id === 'gtRun') { S.gt.confirm = true; renderGT(); return; }
+    if (b.id === 'gtNo') { S.gt.confirm = false; renderGT(); return; }
+    if (b.id === 'gtYes') { S.gt.confirm = false; S.db.collection('jobs').doc('tables').set(Object.assign({}, S.gt.job || {}, { status: 'requested', requested_at: new Date().toISOString(), requested_by: (S.me && S.names[S.me]) || '' })).catch(function (e) { note('Request not saved (' + e.code + ').'); }); copyTxt('Recompute the GAIN tables'); return; }
+    if (b.dataset.rk != null) { S.rv.kind = b.dataset.rk; S.rv.reason = ''; S.rv.confirmBulk = false; renderRev(); return; }
+    if (b.dataset.rf != null) { S.rv.f = b.dataset.rf; S.rv.confirmBulk = false; renderRev(); return; }
+    if (b.dataset.rvmove) { var mv = b.dataset.rvmove.split('|'); rvMove(mv[0], mv[1]); return; }
+    if (b.dataset.rvfocus != null) { S.rv.focus = b.dataset.rvfocus && S.rv.focus !== b.dataset.rvfocus ? b.dataset.rvfocus : ''; renderRev(); if (S.rv.focus) { var fp = document.querySelector('.kfocus'); if (fp) fp.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+    if (b.dataset.rvbulk) { S.rv.confirmBulk = b.dataset.rvbulk; renderRev(); return; }
+    if (b.id === 'rvBulk') { S.rv.confirmBulk = true; renderRev(); return; }
+    if (b.id === 'rvBulkNo') { S.rv.confirmBulk = false; renderRev(); return; }
+    if (b.id === 'rvCsv') { rvCsv(); return; }
+    if (b.id === 'rvBulkYes') {
+      var want = S.rv.confirmBulk; S.rv.confirmBulk = false; var Rr = S.rv;
+      var mv2 = rvAll().filter(function (it) { return (!Rr.kind || it.kind === Rr.kind) && !rvDec(it) && rvVerdict(it) === (want === 'keep' ? 'include' : 'exclude') && (!Rr.reason || Rr.kind !== 'threshold' || it.reason === Rr.reason); });
+      mv2.reduce(function (pr, it) { return pr.then(function () { return rvMove(it.id, want); }); }, Promise.resolve()); renderRev();
+      return;
+    }
+    if (b.dataset.tv) { S.tv = b.dataset.tv; S.tf = ''; renderTrk(); return; }
+    if (b.dataset.tf != null) { S.tf = S.tf === b.dataset.tf ? '' : b.dataset.tf; renderTrk(); return; }
+    if (b.dataset.open) { var ot = S.threads[b.dataset.open]; if (!ot) return; curDraft(); S.sel = b.dataset.open; S.lane = ''; S.prio = ''; S.q = ''; $('q').value = ''; S.stat = isClosed(ot) ? 'done' : ''; S.confirmDel = null; setTab('out'); render(); $('detail').scrollIntoView({ block: 'start' }); return; }
+    if (b.dataset.sync) {
+      var nq0 = Object.keys(S.threads).filter(function (k) { return qState(S.threads[k]) === 'queued'; }).length;
+      copyTxt(syncText(nq0)); S.syncOpen = true; render();
+      if (!(S.sync && (S.sync.status === 'requested' || S.sync.status === 'running'))) {
+        var who = (S.me && S.names[S.me]) || '';
+        S.db.collection('sync').doc('state').set(Object.assign({}, S.sync || {}, { status: 'requested', requested_at: new Date().toISOString(), requested_by: who, want_drafts: nq0 })).catch(function (er) { note('Sync request not saved (' + er.code + '). You can still paste the instruction to Claude.'); });
+      }
+      return;
+    }
+    if (b.dataset.synccopy) { copyTxt($('syncTxt').textContent); b.textContent = 'Copied'; return; }
+    if (b.dataset.syncclose) { S.syncOpen = false; render(); return; }
+    if (b.dataset.synccancel) { S.db.collection('sync').doc('state').update({ status: 'cancelled' }).catch(function () {}); S.syncOpen = false; return; }
+    if (b.dataset.stat != null) { S.stat = S.stat === b.dataset.stat ? '' : b.dataset.stat; render(); return; }
+    if (b.dataset.lane != null) { S.lane = S.lane === b.dataset.lane ? '' : b.dataset.lane; S.prio = ''; render(); return; }
+    if (b.dataset.lanep) { var lp = b.dataset.lanep.split('|'); if (S.lane === lp[0] && S.prio === lp[1]) { S.prio = ''; } else { S.lane = lp[0]; S.prio = lp[1]; } S.stat = ''; render(); return; }
+    if (b.dataset.id) { curDraft(); S.sel = b.dataset.id; S.confirmDel = null; renderRows(); renderDetail(); if (window.innerWidth < 900) $('detail').scrollIntoView({ block: 'start' }); return; }
+    if (b.dataset.more) { var bb = $('b_' + b.dataset.more); bb.classList.toggle('open'); b.textContent = bb.classList.contains('open') ? 'Show less' : 'Show all'; return; }
+    var t = S.sel && S.threads[S.sel];
+    if (b.id === 'newBtn') { toggleNew(); return; }
+    if (b.id === 'zipAll') { zipAll(b); return; }
+    if (b.id === 'newSave') { createThread(); return; }
+    if (b.id === 'newCancel') { toggleNew(false); return; }
+    if (!t) return;
+    if (b.id === 'delBtn') { S.confirmDel = S.sel; renderDetail(); return; }
+    if (b.id === 'delNo') { S.confirmDel = null; renderDetail(); return; }
+    if (b.id === 'delYes') {
+      var id = S.sel, mine = logsOf(id);
+      mine.reduce(function (p, l) { return p.then(function () { return S.db.collection('log').doc(l.id).delete(); }); }, Promise.resolve())
+        .then(function () { return S.db.collection('threads').doc(id).delete(); }).then(function () { S.sel = null; S.confirmDel = null; render(); })
+        .catch(function (er) { note('Not deleted (' + er.code + ').'); });
+      return;
+    }
+    if (b.dataset.confirm != null) { var cs = t.contacts.slice(); cs[+b.dataset.confirm] = Object.assign({}, cs[+b.dataset.confirm], { suggested: false }); upd(S.sel, { contacts: cs }); return; }
+    if (b.dataset.rmct != null) { var cs2 = t.contacts.slice(); cs2.splice(+b.dataset.rmct, 1); upd(S.sel, { contacts: cs2 }); return; }
+    if (b.id === 'addCt') {
+      var nm = $('nc_name').value.trim(), em = $('nc_email').value.trim(), rl = $('nc_role').value.trim();
+      var pm = nm.match(/^\s*"?([^"<]*?)"?\s*<\s*([^>\s]+@[^>\s]+)\s*>\s*$/) || (!em && nm.match(/^()([^\s@]+@[^\s@]+)$/));
+      if (pm && !em) { nm = pm[1].trim(); em = pm[2]; }
+      if (!em && !nm) return;
+      ['nc_name', 'nc_email', 'nc_role'].forEach(function (k) { $(k).value = ''; });
+      upd(S.sel, { contacts: (t.contacts || []).concat([{ name: nm, email: em, role: rl, suggested: false }]) }); return;
+    }
+    if (b.id === 'copyBtn' || b.id === 'copyTo') {
+      var d = curDraft(), cs3 = t.contacts || [], sel = cs3.filter(function (c) { return c.to; }), addr = (sel.length ? sel : cs3.slice(0, 1)).map(function (c) { return c.email; }).filter(Boolean).join('; ');
+      var txt = b.id === 'copyTo' ? addr : 'Subject: ' + d.subject + '\n\n' + d.body;
+      navigator.clipboard.writeText(txt).then(function () { setSt(b.id === 'copyTo' ? 'Addresses copied.' : 'Email copied. Paste it into Outlook.'); })
+        .catch(function () { var el = $(b.id === 'copyTo' ? 'c_subject' : 'c_body'); el.focus(); el.select(); setSt('Selected: press Ctrl or Cmd + C.'); });
+      return;
+    }
+    if (b.id === 'queueBtn') {
+      var dq = curDraft(); if (!dq.body.trim()) { setSt('Write the email first.'); return; }
+      if (!recipients(t).length) { setSt('Add or tick a recipient first.'); return; }
+      upd(S.sel, { draft: dq.body, draft_subject: dq.subject, status: isClosed(t) ? t.status : 'drafted',
+        outlook: { state: 'queued', queued_at: new Date().toISOString(), by_id: S.me || null, mode: 'reply', to: recipients(t) } },
+        'Queued. In chat, ask Claude to put the queued drafts in Outlook.');
+      return;
+    }
+    if (b.id === 'unqueueBtn') { upd(S.sel, { outlook: null }, 'Taken out of the queue.'); return; }
+    if (b.id === 'saveDraft') { var d2 = curDraft(); upd(S.sel, { draft: d2.body, draft_subject: d2.subject, status: t.status === 'todo' ? 'drafted' : t.status }, 'Draft saved.'); return; }
+    if (b.id === 'logSent') {
+      var d3 = curDraft(), cs4 = t.contacts || [], sel4 = cs4.filter(function (c) { return c.to; }), to = (sel4.length ? sel4 : cs4.slice(0, 1)).map(function (c) { return c.email; }).filter(Boolean);
+      var day = today();
+      addLog({ thread: S.sel, at: day, kind: 'sent', subject: d3.subject, body: (to.length ? 'To: ' + to.join('; ') + '\n\n' : '') + d3.body })
+        .then(function () { return upd(S.sel, { status: 'waiting', last_contact_on: day, follow_up_on: addWorkdays(day, 7), draft: '', draft_subject: '', outlook: null, subject: d3.subject.replace(/^Re:\s*/i, '') || t.subject }, 'Logged as sent. Follow-up set for ' + fmt(addWorkdays(day, 7)) + '.'); })
+        .then(function () { delete S.compose[S.sel]; renderDetail(); })
+        .catch(function (er) { setSt('Not logged (' + er.code + ').'); });
+      return;
+    }
+    if (b.id === 'addLog') {
+      var kind = $('lg_kind').value, at = $('lg_at').value || today(), body = $('lg_body').value.trim(), subj = $('lg_subj').value.trim();
+      if (!body && !subj) return;
+      var patch = {};
+      if (kind === 'reply') { patch.status = 'replied'; patch.follow_up_on = null; }
+      if (kind === 'sent') { patch.status = 'waiting'; patch.follow_up_on = addWorkdays(at, 7); }
+      if (kind !== 'note' && (!t.last_contact_on || at >= t.last_contact_on)) patch.last_contact_on = at;
+      addLog({ thread: S.sel, at: at, kind: kind, subject: subj, body: body }).then(function () { ['lg_subj', 'lg_body'].forEach(function (k) { if ($(k)) $(k).value = ''; }); return Object.keys(patch).length ? upd(S.sel, patch) : null; })
+        .catch(function (er) { note('Not added (' + er.code + ').'); });
+      return;
+    }
+    if (b.dataset.rmlog) { S.db.collection('log').doc(b.dataset.rmlog).delete().catch(function (er) { note('Not removed (' + er.code + ').'); }); return; }
+    if (b.id === 'aiBtn') { aiDraft(t); return; }
+    if (b.id === 'sumBtn') { summarise(t); return; }
+    if (b.id === 'emlBtn') { var d5 = curDraft(); saveZip([{ t: t, subject: d5.subject, body: d5.body }], 'GAIN draft - ' + fileSafe(niceOrg(t.org)) + '.zip'); return; }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'rreason') { S.rv.reason = e.target.value; renderRev(); return; }
+    var id = e.target.id, t = S.sel && S.threads[S.sel];
+    if (id === 'fowner') { S.owner = e.target.value; render(); return; }
+    if (id === 'fprio') { S.prio = e.target.value; render(); return; }
+    if (e.target.dataset.ready) {
+      var rt0 = S.threads[e.target.dataset.ready]; if (!rt0 || !S.db) return;
+      var rid0 = e.target.dataset.ready;
+      var patch0 = e.target.checked ? { outlook: { state: 'queued', queued_at: new Date().toISOString(), by_id: S.me || null, mode: 'reply', to: recipients(rt0) } } : { outlook: null };
+      S.db.collection('threads').doc(rid0).update(stamp(patch0)).catch(function (er) { note('Not saved (' + er.code + ').'); });
+      return;
+    }
+    if (!t) return;
+    if (id === 'f_status') upd(S.sel, { status: e.target.value });
+    if (id === 'f_prio') upd(S.sel, e.target.value ? { priority: e.target.value, priority_why: 'set by hand' } : { priority: null, priority_why: null });
+    if (id === 'f_owner') upd(S.sel, { owner: e.target.value });
+    if (id === 'f_follow') upd(S.sel, { follow_up_on: e.target.value || null });
+    if (id === 'f_last') upd(S.sel, { last_contact_on: e.target.value.trim() || null });
+    if (id === 'f_next') upd(S.sel, { next_action: e.target.value });
+    if (id === 'f_notes') upd(S.sel, { notes: e.target.value });
+    if (id === 'f_guide') upd(S.sel, { guidance: e.target.value });
+    if (e.target.dataset.to != null) {
+      var cs = (t.contacts || []).map(function (c, i) { var on = (t.contacts || []).some(function (x) { return x.to; }) ? !!c.to : i === 0; return Object.assign({}, c, { to: i === +e.target.dataset.to ? e.target.checked : on }); });
+      upd(S.sel, { contacts: cs });
+    }
+    if (id === 'tpl') {
+      var k = e.target.value;
+      S.compose[S.sel] = k === 'saved' ? { tpl: 'saved', subject: t.draft_subject || t.subject || '', body: t.draft || '' } : { tpl: k, subject: fill(TPL[k].subject, t), body: fill(TPL[k].body, t) };
+      S.noCur = true; renderDetail();
+    }
+  });
+  document.addEventListener('dragstart', function (e) { var c = e.target.closest && e.target.closest('[data-kc]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.kc); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+  document.addEventListener('dragend', function (e) { var c = e.target.closest && e.target.closest('[data-kc]'); if (c) c.classList.remove('dragging'); document.querySelectorAll('.kcol.over').forEach(function (x) { x.classList.remove('over'); }); });
+  document.addEventListener('dragover', function (e) { var c = e.target.closest && e.target.closest('[data-col]'); if (!c) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.kcol.over').forEach(function (x) { if (x !== c) x.classList.remove('over'); }); c.classList.add('over'); });
+  document.addEventListener('drop', function (e) { var c = e.target.closest && e.target.closest('[data-col]'); if (!c) return; e.preventDefault(); c.classList.remove('over'); var id = e.dataTransfer.getData('text/plain'); if (id) rvMove(id, c.dataset.col); });
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'tq') { S.tq = e.target.value; renderTrk(); return; }
+    if (e.target.id === 'rq') { S.rv.q = e.target.value; renderRev(); return; }
+    if (e.target.id === 'allrep') { S.allRep = e.target.checked; renderTrk(); return; }
+    if (e.target.id === 'q') { S.q = e.target.value.trim(); renderStrip(); renderRows(); }
+    if ((e.target.id === 'c_subject' || e.target.id === 'c_body') && S.compose[S.sel]) curDraft();
+  });
+
+  // ---------- Claude drafting ----------
+  function aiDraft(t) {
+    if (!S.sample || S.busy) return;
+    var hint = (($('f_guide') && $('f_guide').value) || t.guidance || '').trim(), ls = logsOf(S.sel).slice(0, 8).reverse();
+    var ctx = {
+      organisation: niceOrg(t.org), country: t.country, campaign: CAMP[t.campaign], status: (STATUS[t.status] || {}).label, next_step: t.next_action, notes: t.notes, reply_tag: t.tag || null,
+      recipient: (primary(t) || {}).name || null, examples: (t.examples || []).map(function (x) { return { title: x.title, answered: x.answer === 'no' ? 'not used' : 'don’t know', review_outcome: x.outcome_label }; }),
+      history: ls.map(function (l) { return { date: l.at, type: l.kind, subject: l.subject, text: String(l.body || '').slice(0, 1500) }; }),
+      current_draft: (curDraft() || {}).body || '',
+      full_thread: String(t.thread_text || '').slice(0, 9000)
+    };
+    var prompt = 'You draft short emails for the EGRISS Secretariat (Expert Group on Refugee, IDP and Statelessness Statistics) about the GAIN 2026 survey, which asks countries and organisations about their statistical work on refugees, IDPs and stateless people. ' +
+      'Write the next email in this conversation. Plain, warm, professional English (or the language the other side wrote in), short paragraphs, no em dashes, no marketing tone, no invented facts, dates or links: use [square brackets] for anything you do not know. Start with "Dear <first name>," (or "Dear colleagues," if only a surname or no name is known; never a bare surname) and end with "Best regards,\\nFilip Mitrovic\\nEGRISS Secretariat". Write as Filip, in the first person. ' +
+      (hint ? 'The sender wants it to say: ' + hint + '. ' : '') +
+      'Reply only with JSON: {"subject": string, "body": string}.\n\nConversation context:\n' + JSON.stringify(ctx);
+    S.busy = true; renderDetail(); setSt('Claude is drafting…');
+    S.sample.json(prompt, { modelTier: 'default' }).then(function (r) {
+      S.busy = false;
+      if (r && r.body) { S.compose[S.sel] = { tpl: 'blank', subject: r.subject || (curDraft() || {}).subject || '', body: r.body }; S.noCur = true; }
+      renderDetail(); setSt('Draft ready. Read it before you send.');
+    }).catch(function (er) {
+      S.busy = false; renderDetail();
+      setSt(er && er.code === 'not_granted' ? 'Drafting with Claude is turned off for this page.' : er && er.code === 'rate_limited' ? 'Too many drafts at once. Try again in a minute.' : 'Claude couldn’t draft this one (' + ((er && er.code) || 'error') + ').');
+    });
+  }
+
+  // ---------- Outlook drafts: .eml files marked unsent (X-Unsent: 1) open in Outlook as editable drafts ----------
+  function fileSafe(s) { return String(s || 'draft').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); }
+  function b64(str) { var bytes = new TextEncoder().encode(str), bin = ''; for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]); return btoa(bin); }
+  function recipients(t) { var cs = t.contacts || [], sel = cs.filter(function (c) { return c.to; }); return (sel.length ? sel : cs.slice(0, 1)).map(function (c) { return c.email; }).filter(Boolean); }
+  function eml(t, subject, body) {
+    var lines = ['To: ' + recipients(t).join('; '), 'Subject: =?UTF-8?B?' + b64(subject || '') + '?=', 'X-Unsent: 1', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', ''];
+    return lines.join('\r\n') + '\r\n' + b64(String(body || '').replace(/\r?\n/g, '\r\n')).replace(/.{76}/g, '$&\r\n') + '\r\n';
+  }
+  function saveZip(items, name) {
+    if (!S.dl) { note('Saving files isn’t available in this view. Open the desk on claude.ai to save Outlook drafts.'); return; }
+    if (!window.JSZip) { note('The zip library didn’t load, so drafts can’t be bundled. Reload the page.'); return; }
+    var z = new JSZip(), used = {};
+    items.forEach(function (it) { var n = fileSafe((PRIO[prioOf(it.t)].label) + ' - ' + niceOrg(it.t.org)), m = n, i = 2; while (used[m]) m = n + ' ' + (i++); used[m] = 1; z.file(m + '.eml', eml(it.t, it.subject, it.body)); });
+    z.generateAsync({ type: 'blob' }).then(function (blob) { return S.dl.save({ filename: name, data: blob }); })
+      .then(function () { setSt(items.length + ' Outlook draft' + (items.length > 1 ? 's' : '') + ' saved. Open the .zip and double-click each .eml.'); note(''); })
+      .catch(function (e) { if (e && e.code === 'declined') return; var m = 'Couldn’t save the drafts (' + ((e && e.code) || 'error') + ').'; if ($('cst')) setSt(m); else note(m); });
+  }
+  function zipAll(b) {
+    var items = ids(false).map(function (k) { return S.threads[k]; }).filter(function (t) { return t.draft && t.status !== 'done' && t.status !== 'nocontact'; })
+      .map(function (t) { return { t: t, subject: t.draft_subject || t.subject, body: t.draft }; });
+    if (!items.length) { note('No saved drafts in this view. Open a conversation, write the email and press Save draft; it then joins the bundle.'); return; }
+    saveZip(items, 'GAIN Outlook drafts ' + today() + '.zip');
+  }
+
+  // ---------- Claude summary and priority ----------
+  function summarise(t) {
+    if (!S.sample || S.sumBusy) return;
+    var id = S.sel, ls = logsOf(id).slice(0, 10).reverse();
+    var ctx = { organisation: niceOrg(t.org), country: t.country, campaign: CAMP[t.campaign], status: (STATUS[t.status] || {}).label, reply_tag: t.tag || null, next_step: t.next_action, notes: t.notes, follow_up_on: t.follow_up_on, today: today(),
+      examples: (t.examples || []).map(function (x) { return { title: x.title, review_outcome: x.outcome_label }; }),
+      history: ls.map(function (l) { return { date: l.at, type: l.kind, subject: l.subject, text: String(l.body || '').slice(0, 2000) }; }) };
+    var prompt = 'You help the EGRISS Secretariat track GAIN 2026 survey outreach. Read this conversation record and reply only with JSON: ' +
+      '{"summary": string (two short plain sentences: what has happened and what we owe them or are waiting for; no em dashes), "priority": "urgent" | "followup" | "courtesy", "why": string (under 12 words)}. ' +
+      'urgent = they are waiting on an answer from us, a deadline or objection period is running, or a follow-up is long overdue. followup = we need an answer, a confirmation or a new contact from them. courtesy = only a cordial thank-you, acknowledgement or nudge is needed, or nothing.\n\n' + JSON.stringify(ctx);
+    S.sumBusy = true; renderDetail();
+    S.sample.json(prompt, { modelTier: 'quick' }).then(function (r) {
+      S.sumBusy = false;
+      var patch = { summary: String((r && r.summary) || '').slice(0, 600) };
+      if (r && PRIO[r.priority] && !(t.priority && t.priority_why === 'set by hand')) { patch.priority = r.priority; patch.priority_why = 'Claude: ' + String(r.why || '').slice(0, 120); }
+      return upd(id, patch);
+    }).then(function () { renderDetail(); }).catch(function (er) {
+      S.sumBusy = false; renderDetail();
+      note(er && er.code === 'not_granted' ? 'Claude summaries are turned off for this page.' : er && er.code === 'rate_limited' ? 'Too many requests at once. Try again in a minute.' : 'Claude couldn’t summarise this one (' + ((er && er.code) || 'error') + ').');
+    });
+  }
+
+  // ---------- new thread ----------
+  function toggleNew(force) {
+    var f = $('newForm'), show = force === undefined ? f.hidden : force;
+    f.hidden = !show;
+    if (show) f.innerHTML = '<div class="newform"><h3>New conversation</h3><input type="text" id="n_org" placeholder="Organisation"><input type="text" id="n_country" placeholder="Country"><input type="text" id="n_name" placeholder="Contact name"><input type="email" id="n_email" placeholder="Contact email">' +
+      '<select id="n_camp">' + Object.keys(CAMP).map(function (c) { return '<option value="' + c + '"' + (c === ((LANES.filter(function (l) { return l.k === S.lane; })[0] || { camps: ['other'] }).camps[0]) ? ' selected' : '') + '>' + CAMP[c] + '</option>'; }).join('') + '</select>' +
+      '<input type="text" id="n_next" placeholder="Next step"><div class="acts"><button class="btn primary" id="newSave">Add</button><button class="btn" id="newCancel">Cancel</button></div></div>';
+    if (show) $('n_org').focus();
+  }
+  function createThread() {
+    var org = $('n_org').value.trim(); if (!org || !S.db) return;
+    var nm = $('n_name').value.trim(), em = $('n_email').value.trim(), day = today();
+    var doc = { campaign: $('n_camp').value, org: org, country: $('n_country').value.trim(), status: 'todo', owner: 'Filip', contacts: nm || em ? [{ name: nm, email: em, role: '', suggested: false }] : [], examples: [],
+      next_action: $('n_next').value.trim(), follow_up_on: null, last_contact_on: null, subject: 'GAIN 2026', draft: '', notes: '', source: 'Added on the desk', created_at: day, updated_at: new Date().toISOString() };
+    S.db.collection('threads').add(doc).then(function (ref) { toggleNew(false); S.sel = ref.id; render(); }).catch(function (er) { note('Not added (' + er.code + ').'); });
+  }
+})();
+</script>
