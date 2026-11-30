@@ -63,6 +63,7 @@ message(nrow(main_raw), " forms, ", nrow(group_raw), " examples, ", nrow(dec), "
 main <- tibble(
   index         = num(main_raw[["_index"]]),
   `_id` = main_raw[["_id"]], `_uuid` = main_raw[["_uuid"]], `_submission_time` = main_raw[["_submission_time"]],
+  `_validation_status` = main_raw[["_validation_status"]], `_submitted_by` = main_raw[["_submitted_by"]], `__version__` = main_raw[["__version__"]],   # 2026 align: Kobo metadata as in 2025
   start = main_raw[["start"]], end = main_raw[["end"]],
   INT02         = pick(main_raw, "^the egriss secretariat conducts the"),
   LOC01_lab     = pick(main_raw, "^are you filling information on behalf of a national statistical office"),
@@ -153,6 +154,9 @@ src_letter <- c(A = "survey", B = "administrative data", C = "census", D = "data
 grp <- tibble(
   index = num(G[["_index"]]), parent_index = num(G[["_parent_index"]]), parent_table_name = G[["_parent_table_name"]],
   submission__id = G[["_submission__id"]], submission__uuid = G[["_submission__uuid"]], submission__submission_time = G[["_submission__submission_time"]],
+  # 2026 align: the other Kobo metadata columns the 2025 file carries
+  submission__validation_status = G[["_submission__validation_status"]], submission__status = G[["_submission__status"]], submission__submitted_by = G[["_submission__submitted_by"]],
+  submission___version__ = G[["_submission___version__"]],
   PRO02A = G[["_PRO02A"]],
   PRO03B_lab = pick(G, "^is (the )?x implemented on global, regional or country level"),
   PRO03C = pick(G, "^please select the country:?$"),
@@ -309,7 +313,8 @@ main_keep <- main %>% filter(!index %in% c(drop_forms, consent_no))
 grp_keep  <- grp %>% filter(g_exclude == 0) %>% select(-ends_with("_lab"))
 
 # ---------- append to the 2021-2025 history ----------
-hist_g <- read.xlsx(file.path(hist_dir, "analysis_ready_group_roster.xlsx"))
+hist_g <- read.xlsx(file.path(hist_dir, "analysis_ready_group_roster.xlsx")) %>%
+  select(-matches("^X1[0-9]{2}$"))   # 2026 align: drop 8 unnamed columns (blank headers in the 2025 file, stray numbers from an old merge)
 hist_m <- read.xlsx(file.path(hist_dir, "analysis_ready_main_roster.xlsx"))
 align <- function(new, old) {  # keep the history's columns in its order, add new ones at the end; types follow the history
   for (nm in intersect(names(new), names(old))) if (is.numeric(old[[nm]]) && !is.numeric(new[[nm]])) new[[nm]] <- num(new[[nm]]) else if (!is.numeric(old[[nm]])) new[[nm]] <- as.character(new[[nm]])
@@ -334,7 +339,7 @@ readr::write_excel_csv(main_all,  file.path(out_dir, "analysis_ready_main_roster
 message("Examples by year: ", paste(names(table(group_all$year)), table(group_all$year), sep = "=", collapse = ", "))
 
 # ---------- future examples (group_roster2): 2026 answers about 2027, in the 2025 file's layout ----------
-h2 <- read.xlsx(file.path(hist_dir, "analysis_ready_group_roster2.xlsx"), check.names = FALSE)
+h2 <- read.xlsx(file.path(hist_dir, "analysis_ready_group_roster2.xlsx"), check.names = FALSE, sep.names = " ")   # keep the 2025 column names exactly
 fpr_src <- c(Survey = 11, `Administrative data` = 12, Census = 13, `Data integration` = 14, `Non-traditional` = 15, Strategy = 16, `Guidance/toolkit` = 17, `Workshop/training` = 18, Other = 96)
 g2 <- g2_raw
 r2 <- tibble(`_FPR02` = g2[["_FPR02"]],
@@ -350,7 +355,46 @@ pop_cols <- c(A = "refugees", B = "idps", C = "stateless", X = "other", H = "hos
 for (k in names(pop_cols)) r2[[paste0("FPR04.", k)]] <- num(pick(g2, paste0("focus on in x\\?/", pop_cols[[k]], "$")))
 for (k in names(src_letter)) r2[[paste0("FPR05.", k)]] <- num(pick(g2, paste0("please select all that apply\\./", str_replace_all(src_letter[[k]], "/", "\\\\/"), "$")))
 r2 <- r2 %>% filter(!pindex1 %in% c(drop_forms, consent_no))   # after the option columns are filled, so lengths match
-write.xlsx(r2, file.path(out_dir, "analysis_ready_group_roster2.xlsx"), overwrite = TRUE)
+# 2026 align: write future examples in the 2025 file's layout (its 47 columns, same order: Kobo question texts, Kobo metadata, then pindex1..egriss_region),
+# filled from the 2026 group_roster2 sheet and coded as 2025 wrote them; the 2026 working columns the tables use (FPR04.*, FPR05.*, FPR07, q_next) follow after.
+n25 <- names(h2); l25 <- strip(n25); lab2 <- attr(g2, "lab")
+is_opt  <- function(x) str_detect(x, "\\?/|apply\\./")   # an option column: "...?/refugees" or "...select all that apply./survey"
+opt_key <- function(x) str_replace(str_to_lower(str_remove(x, "^.*(\\?|apply\\.)/")), "statelessness", "stateless")
+kobo_dt <- function(x) { n <- suppressWarnings(as.numeric(x)); ifelse(!is.na(n), format(as.POSIXct(round(n * 86400), origin = "1899-12-30", tz = "UTC"), "%Y-%m-%d %H:%M:%S"), x) }
+up_list <- function(x) str_replace_all(str_to_upper(str_squish(x)), "\\bSTATELESS\\b", "STATELESSNESS")
+g2col <- function(pat) { i <- which(str_detect(lab2, pat) & !is_opt(lab2)); if (length(i)) g2[[i[1]]] else rep(NA_character_, nrow(g2)) }
+g2opt <- function(stem, key) { i <- which(str_detect(lab2, stem) & is_opt(lab2) & opt_key(lab2) == key); if (length(i)) num(g2[[i[1]]]) else rep(NA_real_, nrow(g2)) }
+out25 <- lapply(seq_along(n25), function(i) {
+  n <- n25[i]; l <- l25[i]
+  if (n %in% names(g2) && str_detect(n, "^_")) return(if (n == "_submission__submission_time") kobo_dt(g2[[n]]) else g2[[n]])   # _FPR02, _index, _parent_*, _submission__*
+  if (str_detect(l, "^fpr04\\. which populations") && !is_opt(l)) return(up_list(g2col("which populations will the x focus on in x\\?$")))
+  if (str_detect(l, "^fpr04\\. which populations")) return(g2opt("which populations will the x focus on in x\\?/", opt_key(l)))
+  if (str_detect(l, "^fpr04a\\.")) return(g2col("^can you specify the other population types"))
+  if (n == "FPR05") return(unname(fpr_src[g2col("main data source or tool used to improve future data collection")]))
+  if (str_detect(l, "^fpr05a_other\\.")) return(g2col("^can you specify the other data sources or tools that you plan to use"))
+  if (str_detect(l, "^fpr05a\\.")) return(str_to_upper(g2col("use any other data sources or tools to improve future data collection")))
+  if (str_detect(l, "^fpr05b\\.") && !is_opt(l)) return(str_to_upper(str_squish(g2col("^what other data sources or tools will be used to improve future data collection"))))
+  if (str_detect(l, "^fpr05b\\.")) return(g2opt("^what other data sources or tools will be used to improve future data collection", opt_key(l)))
+  if (str_detect(l, "^fpr05b_other\\.")) return(g2col("^can you specify the other data sources or tools\\?$"))
+  if (str_detect(l, "^fpr06\\.")) return(g2col("^please provide a short description of the x"))
+  if (str_detect(l, "^fpr07\\.")) return(g2col("^can you identify what quarter of x will the x start"))
+  rep(NA, nrow(g2))   # e.g. the 2025 display note column, _submission__notes/_tags (not in the 2026 export)
+})
+names(out25) <- n25
+r2out <- as_tibble(out25, .name_repair = "minimal")
+r2out[["_index"]] <- g2[["_index"]]
+keep_rows <- !num(g2[["_parent_index"]]) %in% c(drop_forms, consent_no)
+r2out <- r2out[keep_rows, ]
+for (k in c("pindex1", "year", "pindex2", "LOC01", "morganization", "mcountry", "egriss_region")) if (k %in% n25) r2out[[k]] <- r2[[k]]
+if ("region" %in% n25) r2out[["region"]] <- NA   # empty in the 2025 file as well
+if ("unhcr_region" %in% n25) r2out[["unhcr_region"]] <- r2[["unhcr_region"]]
+if ("bAll" %in% n25) r2out[["bAll"]] <- ifelse(is.na(r2[["mcountry"]]), NA, 1)   # 2025: 1 when the country matched
+qn <- n25[str_detect(n25, "^q20[0-9]{2}$")]; if (length(qn)) r2out[[qn]] <- r2[["q_next"]]   # 2025 "q2025" = quarter number of the start
+extra <- r2 %>% select(-any_of(c(n25, "_FPR02", "_index", "_parent_index", "_submission__submission_time")),
+                      -any_of(c(paste0("FPR04.", c("A", "B", "C", "X")), paste0("FPR05.", c(LETTERS[1:8], "X")), "FPR07")))   # Table 6.2 builds these from the 2025-layout columns
+r2out <- bind_cols(r2out, extra)
+stopifnot(identical(names(r2out)[seq_along(n25)], n25))
+write.xlsx(r2out, file.path(out_dir, "analysis_ready_group_roster2.xlsx"), overwrite = TRUE)
 message("Future examples (planned for ", survey_year + 1, "): ", nrow(r2), " (2025 file had ", nrow(h2), " for ", survey_year, ")")
 
 # ---------- components used (repeat PRO11/PRO12), 2025 + 2026 ----------
@@ -361,6 +405,7 @@ p11 <- c(A = "in a population census", B = "running a stand-alone survey of refu
 p12 <- c(A = "statistical framework", B = "recommendations on data sources", C = "coordination", D = "data sharing", E = "analysis", F = "indicator selection",
          G = "data integration", H = "dissemination", I = "institutional or sectoral strategy", X = "other \\(specify\\)", Z = "don't know")
 rr <- tibble(`_recommendation` = rec26(R[["_recommendation"]]), `_index` = R[["_index"]], `_parent_index` = num(R[["_parent_index"]]), `_submission__submission_time` = R[["_submission__submission_time"]])
+for (k in c("_submission__id", "_submission__uuid", "_submission__validation_status", "_submission__status", "_submission__submitted_by", "_submission___version__")) rr[[k]] <- R[[k]]   # 2026 align: Kobo metadata as in 2025
 for (k in names(p11)) rr[[paste0("PRO11", k)]] <- num(pick(R, paste0("did you use the x recommendations\\?/.*", p11[[k]])))
 for (k in names(p12)) rr[[paste0("PRO12", k)]] <- num(pick(R, paste0("design or implementation of x\\?/", p12[[k]])))
 # 2026 align: list, other-text, relevance (A, B, C, AB, ... kept as Kobo writes them) and parent-table columns the 2025 file carries
