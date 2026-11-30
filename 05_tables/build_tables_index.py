@@ -16,5 +16,8 @@ log=open(logf).read()
 m=re.search(r'2026 examples: (\d+) in export, (\d+) excluded \(dup (\d+), repeat (\d+), below threshold (\d+)\), (\d+) kept',log)
 meta=dict(built_at=datetime.datetime.now().isoformat(timespec='minutes'), basis=basis, tables=tabs, docx='tables/GAIN_Tables_2026.docx',
   examples=dict(zip(['export','excluded','dup','repeat','threshold','kept'],[int(x) for x in m.groups()])) if m else {})
+# merged duplicates leave too (one record kept, filled from the other); count only merges that dropped a 2026 example
+merged=len(re.findall(r'Example merge: kept GAIN \d+ #\d+, filled from GAIN 2026 #', log))
+if meta['examples'] and merged: meta['examples']['merged']=merged; meta['examples']['kept']-=merged
 json.dump(meta,open(d+'/index.json','w'),ensure_ascii=False,indent=1)
 print(len(tabs), meta['examples'])
