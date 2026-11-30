@@ -23,7 +23,7 @@ y26 <- file.path(base, "EGRISS GAIN Survey 2026"); y25 <- file.path(base, "EGRIS
 export_file <- list.files(file.path(y26, "05 Data Collection", "Data Archive"), pattern = "^Global_Annual_Inclusion_Survey_2026.*\\.xlsx$", full.names = TRUE) %>% sort() %>% tail(1)
 hist_dir    <- file.path(y25, "10 Data", "01 Analysis Ready Files")
 clean_wb    <- file.path(y25, "06 Data Cleaning", "01 Input", "EGRISS_GAIN_2025_-_Data Clean.xlsx")   # iso_mapping, country_name, inst_code_errata
-decisions_f <- file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_review_decisions.csv")
+decisions_f <- Sys.getenv("GAIN_DECISIONS", file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_review_decisions.csv"))   # GAIN_DECISIONS: a test decisions file
 out_dir     <- Sys.getenv("GAIN_OUT", unset = file.path(y26, "10 Data", "01 Analysis Ready Files"))   # set GAIN_OUT to a local folder if OneDrive is slow to sync
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 message("Kobo export: ", basename(export_file))
@@ -355,6 +355,17 @@ grp <- grp %>% mutate(
   g_threshold = as.numeric(index %in% flag_of("threshold")),
   g_threshold_reason = ex_dec$reason_label[match(paste("threshold", index), paste(ex_dec$kind, ex_dec$gindex))],
   g_check     = as.numeric(index %in% as.numeric(ex_dec$gindex[ex_dec$final == "keep" & ex_dec$claude_proposal == "Check"])))
+# request 30 Nov: merge of duplicate forms (decision "merge" on the review board): fill the kept form's empty fields from the other form,
+# move the other form's examples to the kept form, then drop the other form, so nothing is lost
+fill_from <- function(keep_row, drop_row) { for (v in names(keep_row)) if (v %in% names(drop_row) && is.na(keep_row[[v]][1]) && !is.na(drop_row[[v]][1])) keep_row[[v]] <- drop_row[[v]]; keep_row }
+fm <- if ("keep_index" %in% names(dec)) dec %>% filter(final == "merge", kind == "dup_submission", keep_index != "", drop_index != "") else dec[0, ]
+for (j in seq_len(nrow(fm))) {
+  k <- as.numeric(fm$keep_index[j]); dr <- as.numeric(fm$drop_index[j]); ik <- which(main$index == k); id <- which(main$index == dr)
+  if (!length(ik) || !length(id)) { message("Form merge skipped (not found): ", k, " <- ", dr); next }
+  main[ik, ] <- fill_from(main[ik, ], main[id, ])
+  moved <- grp$parent_index == dr; grp$parent_index[moved] <- k; grp$pindex1[moved] <- k; grp$pindex2[moved] <- as.numeric(sprintf("%d%04d", survey_year, k))
+  main <- main[-id, ]; message("Form merge: kept form ", k, ", filled from form ", dr, "; ", sum(moved), " example(s) moved")
+}
 drop_forms <- dec %>% filter(kind == "dup_submission", final == "exclude") %>% pull(index) %>% as.numeric()
 consent_no <- main$index[main$INT02 %in% "No"]
 grp <- grp %>% mutate(g_dup = ifelse(parent_index %in% drop_forms, 1, g_dup),
@@ -418,6 +429,15 @@ req_fix <- function(d) {
   d
 }   # one spelling per country across 2021-2026
 group_all <- req_fix(hist_fix(group_all)); main_all <- req_fix(hist_fix(main_all))
+# request 30 Nov: merge of duplicate examples (same example twice, in 2026 or across 2021-2026): keep one, fill its empty fields from the other, drop the other
+em <- if ("keep_index" %in% names(dec)) dec %>% filter(final == "merge", kind != "dup_submission", keep_index != "", drop_index != "") else dec[0, ]
+for (j in seq_len(nrow(em))) {
+  ik <- which(group_all$year == as.numeric(em$keep_year[j]) & group_all$index == as.numeric(em$keep_index[j]))
+  id <- which(group_all$year == as.numeric(em$drop_year[j]) & group_all$index == as.numeric(em$drop_index[j]))
+  if (!length(ik) || !length(id)) { message("Example merge skipped (not found): ", em$id[j]); next }
+  group_all[ik[1], ] <- fill_from(group_all[ik[1], ], group_all[id[1], ])
+  group_all <- group_all[-id[1], ]; message("Example merge: kept GAIN ", em$keep_year[j], " #", em$keep_index[j], ", filled from GAIN ", em$drop_year[j], " #", em$drop_index[j])
+}
 # 2026 descriptions in English and all five survey languages (translations prepared outside R; English is the default reading)
 tr_f <- file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_PRO13_translations.csv")
 if (file.exists(tr_f)) {

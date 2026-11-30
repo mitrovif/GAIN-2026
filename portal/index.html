@@ -252,6 +252,7 @@ details.backup[open] { display: grid; gap: 6px; }
 .fqx td.fqxna { color: var(--ink-3); font-style: italic; background: var(--band); font-size: 11px; } .fqx td.fqx0 { color: var(--ink-3); }
 .fqxs { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11px; white-space: nowrap; background: var(--band); color: var(--ink-2); } .fqxs-d { background: var(--todo-bg); color: var(--todo); } .fqxs-g { background: var(--reply-bg); color: var(--reply); } .fqxs-n { background: var(--wait-bg); color: var(--wait); } .fqxs-e { color: var(--ink-3); }
 .fqqc { margin: 4px 0 8px; font-size: var(--fs-s); line-height: 1.45; }
+.kfp { font-size: 12px; color: var(--ink-2); margin: 3px 0; display: flex; flex-wrap: wrap; gap: 2px 6px; } .rvmerge { margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--wait); border-radius: var(--r-s); background: var(--wait-bg); font-size: var(--fs-s); } .rvmerge .kfb { margin-top: 6px; }
 .fqask { margin: 2px 0 8px; } .fqrm { align-items: center; justify-content: center; background: rgba(10,25,50,.45); } .fqrbox { width: min(760px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; display: grid; gap: 10px; }
 .fqrh { display: flex; justify-content: space-between; align-items: center; } .fqrbox h3 { margin: 0; font-size: 16px; } .fqrbox pre { white-space: pre-wrap; font-size: 12px; background: var(--band); padding: 8px 10px; border-radius: var(--r-s); max-height: 200px; overflow: auto; margin: 6px 0 0; }
 .fqrbox textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-s); } .fqrrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -527,6 +528,14 @@ details.backup[open] { display: grid; gap: 6px; }
         S.db.collection('cleaning').doc(id).onSnapshot(function (d) { S.rv.items[id] = d.exists ? (d.data().items || []) : []; S.rv.loaded = Object.keys(S.rv.items).length >= S.rv.n; if (S.tab === 'rev') renderRev(); }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
       })('items_' + k);
     }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
+    S.rv.x = {};
+    S.db.collection('cleaning_x').doc('x_meta').onSnapshot(function (m) {
+      var n = m.exists ? (m.data().n || 0) : 0;
+      for (var k = 1; k <= n; k++) (function (id) {
+        if (rvSubs['x' + id]) return; rvSubs['x' + id] = true;
+        S.db.collection('cleaning_x').doc(id).onSnapshot(function (d) { var o = d.exists ? (d.data().items || {}) : {}; Object.keys(o).forEach(function (k2) { S.rv.x[k2] = o[k2]; }); if (S.tab === 'rev') renderRev(); }, function () {});
+      })('x_' + k);
+    }, function () {});
     S.db.collection('cleaning_dec').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.rv.dec = o; if (S.tab === 'rev') renderRev(); }, function (e) { S.rv.err = e.code; if (S.tab === 'rev') renderRev(); });
     // one listener per tracker doc (a whole-collection listener stalls once the data is large)
     var trkRaw = {}, trkRows = {}, rowSubs = {}, trkSeen = S.trkSeen = {};
@@ -807,6 +816,39 @@ details.backup[open] { display: grid; gap: 6px; }
   var VLAB = { include: ['Include', 'var(--done)', 'var(--done-bg)'], 'lean include': ['Lean include', 'var(--done)', 'var(--done-bg)'], unsure: ['Unsure', 'var(--todo)', 'var(--todo-bg)'],
                'lean exclude': ['Lean exclude', 'var(--reply)', 'var(--reply-bg)'], exclude: ['Exclude', 'var(--reply)', 'var(--reply-bg)'] };
   var KLAB = { threshold: 'Below threshold?', dup_example: 'Duplicate example?', dup_submission: 'Duplicate form?', repeat: 'Repeat of earlier round?', dup_all: 'Duplicate, 2021–2026?' };
+  function rvX(it) { return (S.rv.x && S.rv.x[it.id]) || null; }
+  function rvSideLab(sd, i) { return sd ? (it2lab(sd)) : 'Side ' + (i + 1); }
+  function it2lab(sd) { return 'GAIN ' + (sd.year || '?') + (sd.index != null ? ' #' + sd.index : ''); }
+  function rvFocalLine(it) {
+    var X = rvX(it); if (!X || !X.sides) return '';
+    return '<div class="kfp">' + X.sides.slice(0, 3).map(function (sd) { var f = sd.focal || {};
+      return '<span><b>' + esc(it2lab(sd)) + '</b> ' + esc(f.name || 'no focal point') + '</span>'; }).join(' <span class="c">vs</span> ') + '</div>';
+  }
+  function rvCompare(it) {
+    var X = rvX(it); if (!X || !X.sides || !X.sides.length) return '';
+    var sd = X.sides, row = function (lab, fn, cls) { var vals = sd.map(fn); if (!vals.some(function (v) { return v; })) return '';
+      var same = vals.length > 1 && vals.every(function (v) { return v && String(v).toLowerCase() === String(vals[0]).toLowerCase(); });
+      return '<tr' + (same ? ' class="same"' : '') + '><th>' + esc(lab) + '</th>' + vals.map(function (v) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(v || '') + '</td>'; }).join('') + '</tr>'; };
+    return '<div class="rvph"><b>Side by side: years, focal points and English text</b></div><table class="rvsb"><thead><tr><th></th>' + sd.map(function (x) { return '<th>' + esc(it2lab(x)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      row('Survey year', function (x) { return x.year; }) + row('Organisation', function (x) { return niceOrg(x.org || (x.focal || {}).org || ''); }) + row('Country', function (x) { return x.country; }) +
+      row('Focal point', function (x) { return (x.focal || {}).name; }) + row('Position', function (x) { return (x.focal || {}).position; }) + row('Email', function (x) { return (x.focal || {}).email; }) +
+      row('Title', function (x) { return x.title; }) + row('Title (English)', function (x) { return x.title_en; }) + row('Original language', function (x) { return x.lang; }) +
+      row('Description', function (x) { return x.desc; }, 'rvdesc') + row('Description (English)', function (x) { return x.desc_en; }, 'rvdesc') + row('Examples in form', function (x) { return x.examples; }) +
+      '</tbody></table>';
+  }
+  function rvMergeBar(it) {
+    var X = rvX(it); if (!X || !X.sides || X.sides.length < 2 || it.kind === 'threshold') return '';
+    var d = S.rv.dec[it.id] || {}, sd = X.sides;
+    return '<div class="rvmerge"><b>Merge instead of excluding</b> <span class="c">keeps one record, fills every empty field from the other, then drops the other' + (it.kind === 'dup_submission' ? ' (its examples move to the kept form)' : '') + ', so no information is lost.</span><div class="kfb">' +
+      sd.slice(0, 2).map(function (x, i) { var o = sd[1 - i], on = d.decision === 'merge' && String(d.keep) === String(i);
+        return '<button class="btn' + (on ? ' on-k' : '') + '" data-rvmerge="' + esc(it.id) + '|' + i + '">Merge: keep ' + esc(it2lab(x)) + ', fill gaps from ' + esc(it2lab(o)) + '</button>'; }).join('') + '</div></div>';
+  }
+  function rvMerge(id, keep) {
+    var it = rvAll().filter(function (x) { return x.id === id; })[0], X = it && rvX(it); if (!X) return;
+    var k = X.sides[keep], dr = X.sides[1 - keep];
+    S.db.collection('cleaning_dec').doc(id).set({ decision: 'merge', keep: keep, keep_year: String(k.year), keep_index: String(k.index), drop_year: String(dr.year), drop_index: String(dr.index), kind: it.kind, at: new Date().toISOString(), by: S.me || '' })
+      .catch(function (e) { note('Not saved (' + e.code + '). Try again.'); });
+  }
   function rvCard(it) {
     var v = rvVerdict(it), vl = VLAB[v] || VLAB.unsure, en = rvEn(it), d = rvDec(it), t = en.title || it.title || '';
     var reason = (it.assess && it.assess.reason) || it.why || '';
@@ -815,6 +857,7 @@ details.backup[open] { display: grid; gap: 6px; }
       '<button class="kt" data-rvfocus="' + esc(it.id) + '">' + esc(t.length > 150 ? t.slice(0, 147) + '…' : t) + '</button>' +
       (en.title && en.title !== it.title ? '<div class="korig" title="' + esc(it.title) + '">Original: ' + esc(String(it.title).slice(0, 90)) + '</div>' : '') +
       (it.kind === 'dup_all' && it.other ? '<div class="korig" title="' + esc(it.other.title) + '">vs GAIN ' + esc(it.other.year) + ': ' + esc(String(it.other.title).slice(0, 90)) + '</div>' : '') +
+      rvFocalLine(it) + (d === 'merge' ? '<div class="kr"><span class="oc" style="--c:var(--wait);--cb:var(--wait-bg)">Merge: keeps ' + esc(it2lab((rvX(it) || { sides: [] }).sides[(S.rv.dec[it.id] || {}).keep] || {})) + '</span></div>' : '') +
       '<div class="kr"><span class="oc" style="--c:' + vl[1] + ';--cb:' + vl[2] + '">Claude: ' + esc(vl[0]) + '</span> <span class="c">' + esc(KLAB[it.kind] || '') + (it.kind === 'threshold' && RTR[it.reason] ? ' · ' + esc(RTR[it.reason]) : '') + '</span></div>' +
       '<div class="kw">' + esc(reason) + '</div>' +
       '<div class="kb2">' + (d !== 'keep' ? '<button class="btn mini" data-rvmove="' + esc(it.id) + '|' + (d === 'exclude' ? 'todo' : 'keep') + '" title="Move left">←</button>' : '') +
@@ -829,7 +872,7 @@ details.backup[open] { display: grid; gap: 6px; }
       (it.assess && it.why ? '<div class="c">First pass: ' + esc(it.proposal) + ' · ' + esc(it.why) + '</div>' : '') +
       (en.desc ? '<div class="kdesc"><b>Description (English):</b> ' + esc(en.desc) + '</div>' : '') + '</div>' +
       '<div class="kfb"><button class="btn' + (d === 'keep' ? ' on-k' : '') + '" data-rvmove="' + esc(it.id) + '|keep">Include in GAIN</button><button class="btn' + (!d ? ' on-t' : '') + '" data-rvmove="' + esc(it.id) + '|todo">To decide</button>' +
-      '<button class="btn' + (d === 'exclude' ? ' on-x' : '') + '" data-rvmove="' + esc(it.id) + '|exclude">Exclude</button><button class="btn ghost" data-rvfocus="">Close</button></div></div>' + rvDetail(it) + '</div>';
+      '<button class="btn' + (d === 'exclude' ? ' on-x' : '') + '" data-rvmove="' + esc(it.id) + '|exclude">Exclude</button><button class="btn ghost" data-rvfocus="">Close</button></div></div>' + rvMergeBar(it) + rvCompare(it) + rvDetail(it) + '</div>';
   }
   function rvMove(id, col) {
     var ref = S.db.collection('cleaning_dec').doc(id), cur = S.rv.dec[id] && S.rv.dec[id].decision;
@@ -1189,7 +1232,7 @@ details.backup[open] { display: grid; gap: 6px; }
       .filter(function (it) { return !R.q || R.q.toLowerCase().split(/\s+/).every(function (w) { return [it.org, it.country, it.title, rvEn(it).title, it.other_title, it.desc].join(' ').toLowerCase().indexOf(w) >= 0; }); });
     var foc = R.focus && all.filter(function (it) { return it.id === R.focus; })[0];
     if (foc) h += rvFocus(foc);
-    var col = function (k) { return list.filter(function (it) { var d = rvDec(it); return k === 'todo' ? !d : d === k; }); };
+    var col = function (k) { return list.filter(function (it) { var d = rvDec(it); if (d === 'merge') d = 'exclude'; return k === 'todo' ? !d : d === k; }); };
     var order = { include: 0, 'lean include': 1, unsure: 2, 'lean exclude': 3, exclude: 4 };
     var todo = col('todo').sort(function (a, b) { return order[rvVerdict(a)] - order[rvVerdict(b)]; });
     var nIn = todo.filter(function (it) { return rvVerdict(it) === 'include'; }).length, nEx = todo.filter(function (it) { return rvVerdict(it) === 'exclude'; }).length;
@@ -1414,6 +1457,7 @@ details.backup[open] { display: grid; gap: 6px; }
     if (b.id === 'gtYes') { S.gt.confirm = false; S.db.collection('jobs').doc('tables').set(Object.assign({}, S.gt.job || {}, { status: 'requested', requested_at: new Date().toISOString(), requested_by: (S.me && S.names[S.me]) || '' })).catch(function (e) { note('Request not saved (' + e.code + ').'); }); copyTxt('Recompute the GAIN tables'); return; }
     if (b.dataset.rk != null) { S.rv.kind = b.dataset.rk; S.rv.reason = ''; S.rv.confirmBulk = false; renderRev(); return; }
     if (b.dataset.rf != null) { S.rv.f = b.dataset.rf; S.rv.confirmBulk = false; renderRev(); return; }
+    if (b.dataset.rvmerge) { var mg = b.dataset.rvmerge.split('|'); rvMerge(mg[0], Number(mg[1])); return; }
     if (b.dataset.rvmove) { var mv = b.dataset.rvmove.split('|'); rvMove(mv[0], mv[1]); return; }
     if (b.dataset.rvfocus != null) { S.rv.focus = b.dataset.rvfocus && S.rv.focus !== b.dataset.rvfocus ? b.dataset.rvfocus : ''; renderRev(); if (S.rv.focus) { var fp = document.querySelector('.kfocus'); if (fp) fp.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
     if (b.dataset.rvbulk) { S.rv.confirmBulk = b.dataset.rvbulk; renderRev(); return; }

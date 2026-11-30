@@ -19,16 +19,21 @@ for f in glob.glob(os.path.join(dump, 'cleaning', '*.json')):
     b = os.path.basename(f)
     if b.startswith(('items_', 'dupall_')) and 'meta' not in b:
         items += load(f).get('items', [])
-dec = {os.path.basename(f)[:-5]: load(f).get('decision') for f in glob.glob(os.path.join(dump, 'cleaning_dec', '*.json'))}
+decdoc = {os.path.basename(f)[:-5]: load(f) for f in glob.glob(os.path.join(dump, 'cleaning_dec', '*.json'))}
+dec = {k: v.get('decision') for k, v in decdoc.items()}
 
 rows = []
 for it in items:
     d = dec.get(it['id'])
     v = (it.get('assess') or {}).get('verdict') or {'Exclude': 'exclude', 'Keep': 'include'}.get(it.get('proposal'), 'include')
-    final = d if d in ('keep', 'exclude') else 'keep'
+    final = d if d in ('keep', 'exclude', 'merge') else 'keep'   # merge (30 Nov): keep one record, fill its gaps from the other, drop the other
     r = dict(id=it['id'], kind=it['kind'], gindex='', index=it.get('index', '') or '', hist_year='', hist_index='',
              reason=it.get('reason', ''), reason_label=it.get('reason_label', ''), org=it.get('org', ''), title=it.get('title', ''),
-             claude_proposal=it.get('proposal', ''), claude_verdict=v, decision=d or '', final=final, source='Filip' if d else 'Kept until Filip decides')
+             claude_proposal=it.get('proposal', ''), claude_verdict=v, decision=d or '', final=final, source='Filip' if d else 'Kept until Filip decides',
+             keep_year='', keep_index='', drop_year='', drop_index='')
+    if d == 'merge':
+        m = decdoc.get(it['id'], {})
+        r.update(keep_year=m.get('keep_year', ''), keep_index=m.get('keep_index', ''), drop_year=m.get('drop_year', ''), drop_index=m.get('drop_index', ''))
     if it['kind'] == 'dup_all':
         later = it.get('detail') or {}
         if str(later.get('year')) == '2026':
