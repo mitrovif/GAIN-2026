@@ -88,7 +88,6 @@ for f in glob.glob(os.path.join(dump, 'cleaning', '*.json')):
 res, todo = {}, []
 for it in items:
     k = it['kind']
-    if k == 'threshold': continue
     sides = []
     if k == 'dup_submission':
         forms = [it.get('detail') or {}]
@@ -98,12 +97,16 @@ for it in items:
             m = main26.get(i(fm.get('index')))
             sides.append({'year': '2026', 'index': i(fm.get('index')), 'org': s(fm.get('org')), 'title': s(fm.get('title')), 'examples': s(fm.get('examples')), 'focal': focal(m), 'found': m is not None})
     else:
-        for part in (it.get('detail') or {}, it.get('other') or {}):
+        for part in ((it.get('detail') or {},) if k == 'threshold' else (it.get('detail') or {}, it.get('other') or {})):   # threshold cards: the one example (request 30 Nov)
             y = i(part.get('year')) or (2026 if part.get('gindex') not in (None, 'None', '') else None)
             idx = i(part.get('gindex')) if part.get('gindex') not in (None, 'None', '') else i(part.get('index'))
             r = grp_by.get((y, idx)) if idx is not None else None
             if r is None and y: r = grp_title.get((y, s(part.get('title')).lower()[:60]))
             sides.append(side_from_group(r, part))
+    a_ = it.get('assess') or {}
+    if sides and k in ('threshold', 'dup_example', 'repeat'):   # the first-pass review already translated this example's title/description
+        if a_.get('title_en') and a_.get('title_en') != sides[0].get('title'): sides[0].setdefault('title_en', a_['title_en'])
+        if a_.get('desc_en') and not sides[0].get('desc_en') and a_.get('desc_en') != sides[0].get('desc'): sides[0]['desc_en'] = a_['desc_en'][:900]
     for sd in sides:
         for fld in ('title', 'desc'):
             txt = sd.get(fld, '')

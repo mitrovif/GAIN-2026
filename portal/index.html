@@ -830,7 +830,7 @@ details.backup[open] { display: grid; gap: 6px; }
     var sd = X.sides, row = function (lab, fn, cls) { var vals = sd.map(fn); if (!vals.some(function (v) { return v; })) return '';
       var same = vals.length > 1 && vals.every(function (v) { return v && String(v).toLowerCase() === String(vals[0]).toLowerCase(); });
       return '<tr' + (same ? ' class="same"' : '') + '><th>' + esc(lab) + '</th>' + vals.map(function (v) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(v || '') + '</td>'; }).join('') + '</tr>'; };
-    return '<div class="rvph"><b>Side by side: year, focal point, description, sources and other details</b></div><table class="rvsb"><thead><tr><th></th>' + sd.map(function (x) { return '<th>' + esc(it2lab(x)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    return '<div class="rvph"><b>' + (sd.length > 1 ? 'Side by side: year, focal point, description, sources and other details' : 'This example: year, focal point, description, sources and other details') + '</b></div><table class="rvsb"><thead><tr><th></th>' + sd.map(function (x) { return '<th>' + esc(it2lab(x)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       row('Survey year', function (x) { return x.year; }) + row('Organisation', function (x) { return niceOrg(x.org || (x.focal || {}).org || ''); }) + row('Country', function (x) { return x.country; }) +
       row('Focal point', function (x) { return (x.focal || {}).name; }) + row('Position', function (x) { return (x.focal || {}).position; }) + row('Email', function (x) { return (x.focal || {}).email; }) +
       row('Title', function (x) { return x.title; }) + row('Title (English)', function (x) { return x.title_en; }) + row('Original language', function (x) { return x.lang; }) +
