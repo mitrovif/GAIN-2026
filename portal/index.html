@@ -238,6 +238,11 @@ details.backup[open] { display: grid; gap: 6px; }
 .gtsec { padding: 10px 12px 4px; font: 600 var(--fs-xs) var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); border-top: 1px solid var(--line); } .gtsec:first-child { border-top: 0; }
 .gtitem { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 6px 12px; cursor: pointer; font-size: var(--fs-s); color: var(--ink-2); }
 .gtitem:hover { background: var(--panel-2); } .gtitem[aria-current="true"] { background: var(--sel); border-left-color: var(--teal); color: var(--ink); } .gtitem b { font-family: var(--mono); font-weight: 500; color: var(--ink-3); margin-right: 4px; }
+.gtsel { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 10px; padding: 8px 10px; background: var(--panel-2); border-radius: 8px; font-size: var(--fs-s); }
+.gtsel .gtq, .gtcmt .gtq { font-weight: 600; }
+.gtcmt { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line, #dde3ec); border-radius: 8px; font-size: var(--fs-s); display: grid; gap: 6px; }
+.gtcmt textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.gtc { border-left: 3px solid var(--teal); padding: 2px 8px; } .gtc.done { opacity: .55; border-left-color: var(--line, #ccc); } .gtnote { flex: 1 1 220px; min-width: 180px; }
 .gtview { padding: 10px 12px; min-width: 0; } .gtvh { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-bottom: 8px; font-size: var(--fs-s); }
 .fqv { margin-bottom: 6px; padding: 0; } .fqv > summary { padding: 8px 12px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--fs-s); } .fqv > summary code { font-weight: 700; }
 .fqb { padding: 4px 12px 12px; overflow-x: auto; } .fqflag { margin: 4px 0 8px; font-size: var(--fs-s); line-height: 1.45; }
@@ -514,6 +519,8 @@ details.backup[open] { display: grid; gap: 6px; }
       if (!snap.metadata.fromCache) { S.loaded = true; clearTimeout(timer); note(''); }
       render();
     }, function (e) { clearTimeout(timer); note('The list stopped updating (' + e.code + '). Reload the page to reconnect.'); });
+    S.db.collection('tables_cmt').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { var x = Object.assign({}, d.data(), { id: d.id }); (o[x.item] = o[x.item] || []).push(x); }); Object.keys(o).forEach(function (k) { o[k].sort(function (a, b) { return a.at < b.at ? -1 : 1; }); }); S.gt.cmt = o; if (S.tab === 'gt') renderGT(); }, function () {});
+    S.db.collection('tables_sel').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.gt.selc = o; if (S.tab === 'gt') renderGT(); }, function () {});
     S.db.collection('jobs').doc('tables').onSnapshot(function (d) { S.gt.job = d.exists ? d.data() : null; if (S.tab === 'gt') renderGT(); }, function () {});
     var rvSubs = {};
     S.db.collection('cleaning').doc('dupall_meta').onSnapshot(function (m) {
@@ -903,6 +910,63 @@ details.backup[open] { display: grid; gap: 6px; }
     var p = col === 'todo' ? (cur ? ref.delete() : Promise.resolve()) : (cur === col ? Promise.resolve() : ref.set({ decision: col, at: new Date().toISOString(), by: S.me || '' }));
     return p.catch(function (e) { note('Not saved (' + e.code + '). Try again.'); });
   }
+  // ---------- table selection (request 1 Dec 2026: mark which tables to keep, cut, move to the annex or show with lead as columns) ----------
+  var GT_PIV = ['2.2', '2.3', '2.4', '2.6', '2.7', '5.2', '6.1'];
+  var GT_OPT = { keep: ['Keep', 'var(--reply)', 'var(--reply-bg)'], pivot: ['Keep, lead as columns', 'var(--reply)', 'var(--reply-bg)'], annex: ['Move to annex', 'var(--wait)', 'var(--wait-bg)'], cut: ['Cut', 'var(--todo)', 'var(--todo-bg)'],
+    use: ['Use it', 'var(--reply)', 'var(--reply-bg)'], bars: ['Keep the bars', 'var(--wait)', 'var(--wait-bg)'], main: ['Keep in main body', 'var(--reply)', 'var(--reply-bg)'],
+    v2: ['Version 2 stays', 'var(--reply)', 'var(--reply-bg)'], legacy: ['Legacy stays', 'var(--wait)', 'var(--wait-bg)'], both: ['Both: discuss', 'var(--draft)', 'var(--draft-bg)'] };
+  var GT_MOCK = [
+    { id: 'P1', title: 'Profiles: ring chart for use of the Recommendations and lead (Annual Report Figure 3)', file: 'tables/mockups_v2.html', opts: ['use', 'bars'], why: 'Replaces three small bar charts (use, which Recommendations, lead) on each regional profile. In the mock-up: marked P1 on the AU page.' },
+    { id: 'P2', title: 'Profiles: one dot per example for data sources and populations (GAIN tracker)', file: 'tables/mockups_v2.html', opts: ['use', 'bars'], why: 'Shows lead and use of the Recommendations for each example. In the mock-up: marked P2 on the AU page.' },
+    { id: 'P3', title: 'Regional profiles in the publication', file: 'tables/profiles.html', opts: ['main', 'annex', 'cut'], why: 'Five one-page profiles (ESCWA, ECE, ESCAP, AU, ECLAC) after Section 6.' },
+    { id: 'MK', title: 'Mock-ups: general comments', file: 'tables/mockups_v2.html', opts: [], why: 'Anything about the mock-ups as a whole: the restyled AU profile and Tables 2.6, 2.7 and 6.1 with lead as columns.' }];
+  // Version 2 review (1 Dec 2026, Filip): each Legacy table side by side with the proposal; choose which stays and comment on the revised version
+  var GT_V2 = [
+    { id: 'V1', title: '1.4.a + 1.4.b: all data sources and main data source', ref: '1.4.a' },
+    { id: 'V2', title: '1.5 + 1.7.a: countries by region and cumulative countries', ref: '1.5' },
+    { id: 'V3', title: '2.3 + 2.4: policy use awareness, leads as columns', ref: '2.3' },
+    { id: 'V4', title: '2.6: challenges in implementation, lead as columns', ref: '2.6' },
+    { id: 'V5', title: '2.7: challenges in applying the Recommendations, lead as columns', ref: '2.7' },
+    { id: 'V6', title: '2.8 + 2.14.a: partnerships', ref: '2.8' },
+    { id: 'V7', title: '2.14.b + 2.14.c: financial and technical support partners', ref: '2.14.b' },
+    { id: 'V8', title: '2.9 + 2.14.b + 2.14.c: partner mentions with support columns', ref: '2.9' },
+    { id: 'V9', title: '2.11 + 2.12.a + 2.12.b: uses of the results', ref: '2.12.b' },
+    { id: 'V10', title: '6.1: future examples, lead as columns', ref: '6.1' },
+    { id: 'VU', title: 'Undetermined, don\u2019t know and no-response rows: one wording', ref: '' }].map(function (v) {
+      return Object.assign(v, { file: 'tables/review/' + v.id.toLowerCase() + '.html', opts: ['v2', 'legacy', 'both'], v2: true,
+        why: 'Left: Legacy as it was. Right: version 2 (the proposal). Choose which one stays and comment on the revised version.' }); });
+  function gtOpts(id) { var m = GT_MOCK.concat(GT_V2).filter(function (x) { return x.id === id; })[0]; return m ? m.opts : (GT_PIV.indexOf(id) >= 0 ? ['keep', 'pivot', 'annex', 'cut'] : ['keep', 'annex', 'cut']); }
+  function gtCnt(id) { var n = ((S.gt.cmt || {})[id] || []).filter(function (c) { return !c.done; }).length; return n ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">💬 ' + n + '</span>' : ''; }
+  function gtPill(id) { var c = ((S.gt.selc || {})[id] || {}).choice, x = GT_OPT[c]; return x ? ' <span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + esc(x[0]) + '</span>' : ''; }
+  function gtSelBar(id) {
+    var cur = (S.gt.selc || {})[id] || {};
+    if (!gtOpts(id).length) return '';
+    return '<div class="gtsel"><span class="gtq">' + (/^V(\d+|U)$/.test(id) ? 'Which one stays' : 'Your selection') + (GT_PIV.indexOf(id) >= 0 ? ' <span class="c">(can also show lead as columns: see the mock-ups)</span>' : '') + ':</span>' +
+      gtOpts(id).map(function (k) { return '<button class="btn' + (cur.choice === k ? ' primary' : '') + '" data-gtsel="' + esc(id) + '|' + k + '" aria-pressed="' + (cur.choice === k) + '">' + esc(GT_OPT[k][0]) + '</button>'; }).join('') +
+      (cur.choice ? '<button class="linkbtn" data-gtsel="' + esc(id) + '|">clear</button>' : '') +
+      '<input id="gtnote" class="gtnote" placeholder="Note (optional): what to trim, merge or change" value="' + esc(cur.note || '') + '"><button class="btn" data-gtnote="' + esc(id) + '">Save note</button>' +
+      (cur.at ? '<span class="c">saved ' + esc(ago2(cur.at)) + '</span>' : '') + '</div>';
+  }
+  function gtCmtBlock(id) {
+    var L = (S.gt.cmt || {})[id] || [];
+    return '<div class="gtcmt"><div class="gtq">Comments' + (L.length ? ' (' + L.length + ')' : '') + '</div>' +
+      L.map(function (c) { return '<div class="gtc' + (c.done ? ' done' : '') + '"><div class="gtct">' + esc(c.text).replace(/\n/g, '<br>') + '</div><div class="c">' + esc(ago2(c.at)) + (c.done ? ' · done' : '') +
+        ' · <button class="linkbtn" data-gtcdone="' + esc(c.id) + '">' + (c.done ? 'reopen' : 'mark done') + '</button> · <button class="linkbtn" data-gtcdel="' + esc(c.id) + '">delete</button></div></div>'; }).join('') +
+      '<textarea id="gtctext" rows="3" placeholder="Comment on this ' + (/^V(\d+|U)$/.test(id) ? 'revised version (version 2)' : /^(P\d|MK)$/.test(id) ? 'mock-up' : 'table') + ': a row, a number, the text, the layout, what to trim… (Ctrl/Cmd+Enter to add)"></textarea>' +
+      '<div><button class="btn primary" data-gtcadd="' + esc(id) + '">Add comment</button> <span class="c">Saved in the portal; Claude reads them when you say <code>Go through my table comments</code>.</span></div></div>';
+  }
+  function gtCmtAdd(id) {
+    var t = $('gtctext'), v = t ? t.value.trim() : ''; if (!v) return;
+    var rec = { item: id, text: v, at: new Date().toISOString(), by: S.me || '', done: false };
+    S.gt.cmt = S.gt.cmt || {}; (S.gt.cmt[id] = S.gt.cmt[id] || []).push(Object.assign({ id: 'pending' + Date.now() }, rec)); t.value = ''; renderGT();
+    S.db.collection('tables_cmt').add(rec).then(function () { noteMsg('Comment added.'); }).catch(function (e) { noteMsg('Not saved: ' + (e.code || e.message || e)); });
+    t.value = '';
+  }
+  function gtSave(id, choice, note) {
+    var cur = (S.gt.selc || {})[id] || {}, d = { choice: choice != null ? choice : (cur.choice || ''), note: note != null ? note : (cur.note || ''), at: new Date().toISOString(), by: S.me || '' };
+    S.gt.selc = S.gt.selc || {}; S.gt.selc[id] = d; renderGT();
+    S.db.collection('tables_sel').doc(id).set(d).catch(function (e) { noteMsg('Not saved: ' + (e.code || e.message || e)); });
+  }
   function renderGT() {
     var el = $('view-gt'), G = S.gt;
     if (!G.idx && !G.loading && !G.err) {
@@ -916,17 +980,26 @@ details.backup[open] { display: grid; gap: 6px; }
     var pending = job.status === 'requested' || job.status === 'running';
     var h = '<div class="gthead panel"><div><h2>GAIN tables 2026</h2><div class="c">Computed ' + esc(String(I.built_at || '').replace('T', ' ')) + ' · based on ' + esc(I.basis || '') + '</div>' +
       '<div class="gtfig">' + [[ex.export, '2026 examples in Kobo'], [ex.kept, 'kept in the tables'], [ex.excluded, 'excluded'], [ex.threshold, 'below GAIN threshold'], [ex.dup, 'duplicates'], [ex.repeat, 'repeats'], [ex.merged, 'merged into another record']].map(function (x) { return x[0] == null ? '' : '<span><b>' + x[0] + '</b> ' + esc(x[1]) + '</span>'; }).join('') + '</div></div>' +
-      '<div class="gtact"><button class="btn primary" data-view="tables/print.html" data-vt="GAIN tables 2026: print layout">Print layout: page by page, with charts</button><button class="btn" data-view="' + esc(I.all || 'tables/all.html') + '" data-vt="GAIN tables 2026: all tables">All tables on one page</button><button class="btn" data-view="tables/profiles.html" data-vt="GAIN 2026: regional profiles">Regional profiles</button>' +
+      '<div class="gtact"><button class="btn primary" data-view="tables/print.html" data-vt="GAIN tables 2026: print layout">Print layout: page by page, with charts</button><button class="btn" data-view="' + esc(I.all || 'tables/all.html') + '" data-vt="GAIN tables 2026: all tables">All tables on one page</button><button class="btn" data-view="tables/profiles.html" data-vt="GAIN 2026: regional profiles">Regional profiles</button><button class="btn" data-view="tables/mockups_v2.html" data-vt="GAIN 2026: mock-ups for discussion">Mock-ups: profile visuals, tables by lead</button>' +
       '<button class="btn primary" id="gtRun"' + (pending ? ' disabled' : '') + '>' + (pending ? (job.status === 'running' ? 'Claude is recomputing…' : 'Recompute requested ✓') : 'Recompute with my decisions') + '</button>' +
       '<div class="c">' + dn + ' of ' + all.length + ' review items decided by you' + (job.finished_at ? ' · last recompute ' + esc(ago2(job.finished_at)) + (job.summary ? ': ' + esc(job.summary) : '') : '') + (job.note ? ' · ' + esc(job.note) : '') + '</div>' + (I.docx_path ? '<div class="c">Word version: ' + esc(I.docx_path) + '</div>' : '') + '</div></div>';
     if (G.confirm) h += '<div class="note">Ask Claude to rerun the 2026 cleaning and all tables with your Data review decisions (anything you have not moved stays in)? It runs at the next automatic check (every 30 minutes on weekdays) or right away if you paste <code>Recompute the GAIN tables</code> in your Claude chat. <button class="btn primary" id="gtYes">Yes, recompute</button> <button class="btn" id="gtNo">Cancel</button></div>';
     var secs = []; I.tables.forEach(function (t) { if (secs.indexOf(t.section) < 0) secs.push(t.section); });
-    var cur = I.tables.filter(function (t) { return t.id === G.sel; })[0] || I.tables[0];
-    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
-        return '<button class="gtitem" data-gt="' + esc(t.id) + '" aria-current="' + (t.id === cur.id) + '"><b>' + esc(t.id) + '</b> ' + esc(t.title) + (t.new ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">new</span>' : '') + '</button>'; }).join(''); }).join('') + '</nav>' +
-      '<article class="panel gtview"><div class="gtvh"><b>Table ' + esc(cur.id) + '</b> ' + esc(cur.title) + ' <button class="linkbtn" data-view="' + esc(cur.file) + '" data-vt="' + esc('Table ' + cur.id + ': ' + cur.title) + '">Open full screen</button></div>' +
+    var cur = I.tables.concat(GT_MOCK, GT_V2).filter(function (t) { return t.id === G.sel; })[0] || I.tables[0];
+    var sc = G.selc || {}, ids = I.tables.map(function (t) { return t.id; }).concat(GT_V2.map(function (m) { return m.id; }), GT_MOCK.filter(function (m) { return m.opts.length; }).map(function (m) { return m.id; }));
+    var nsel = ids.filter(function (k) { return sc[k] && sc[k].choice; }).length, cnt = {}; ids.forEach(function (k) { var c = sc[k] && sc[k].choice; if (c) cnt[c] = (cnt[c] || 0) + 1; });
+    h += '<div class="note">Selection: <b>' + nsel + ' of ' + ids.length + '</b> marked' + Object.keys(cnt).map(function (k) { return ' · ' + cnt[k] + ' ' + esc(GT_OPT[k][0].toLowerCase()); }).join('') +
+      '. <b>Version 2 review</b> is at the top of the list: Legacy and version 2 side by side; choose which one stays and comment on the revised version, then tell Claude <code>Apply my version 2 review</code>. Tables and the three mock-up decisions follow.</div>';
+    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + '<div class="gtsec">Version 2 review: Legacy vs version 2</div>' + GT_V2.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
+        return '<button class="gtitem" data-gt="' + esc(t.id) + '" aria-current="' + (t.id === cur.id) + '"><b>' + esc(t.id) + '</b> ' + esc(t.title) + (t.new ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">new</span>' : '') + gtPill(t.id) + gtCnt(t.id) + '</button>'; }).join(''); }).join('') +
+      '<div class="gtsec">Mock-up decisions</div>' + GT_MOCK.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + '</nav>' +
+      '<article class="panel gtview"><div class="gtvh"><b>' + (cur.v2 ? 'Review ' : cur.opts ? 'Decision ' : 'Table ') + esc(cur.id) + '</b> ' + esc(cur.title) + ' <button class="linkbtn" data-view="' + esc(cur.file) + '" data-vt="' + esc('Table ' + cur.id + ': ' + cur.title) + '">Open full screen</button></div>' + (cur.why ? '<div class="c" style="margin-bottom:6px">' + esc(cur.why) + '</div>' : '') + gtSelBar(cur.id) + gtCmtBlock(cur.id) +
       '<iframe class="gtframe" id="gtframe" src="' + esc(cur.file) + '" title="' + esc('Table ' + cur.id) + '"></iframe></article></div>';
+    var keepT = $('gtctext'), keepV = keepT ? keepT.value : '', keepF = keepT && document.activeElement === keepT, keepN = $('gtnote'), keepNV = keepN && document.activeElement === keepN ? keepN.value : null;
     el.innerHTML = h;
+    var nt_ = $('gtctext'); if (nt_ && keepV && G.lastSel === cur.id) { nt_.value = keepV; if (keepF) nt_.focus(); }
+    var nn_ = $('gtnote'); if (nn_ && keepNV != null && G.lastSel === cur.id) { nn_.value = keepNV; nn_.focus(); }
+    G.lastSel = cur.id;
     var fr = $('gtframe'); if (fr) fr.addEventListener('load', function () { try { fr.style.height = Math.max(400, fr.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (x) { fr.style.height = '80vh'; } });
   }
   // ---------- frequencies tab (counts only; personal fields withheld) ----------
@@ -1473,10 +1546,16 @@ details.backup[open] { display: grid; gap: 6px; }
   }
   function curDraft() { var d = S.compose[S.sel]; if (!d) return null; if ($('c_subject')) d.subject = $('c_subject').value; if ($('c_body')) d.body = $('c_body').value; return d; }
 
+  document.addEventListener('keydown', function (e) { if (e.target && e.target.id === 'gtctext' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); var bt = document.querySelector('[data-gtcadd]'); if (bt) gtCmtAdd(bt.dataset.gtcadd); } });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tab) { setTab(b.dataset.tab); return; }
     if (b.dataset.gt) { S.gt.sel = b.dataset.gt; renderGT(); return; }
+    if (b.dataset.gtcadd) { gtCmtAdd(b.dataset.gtcadd); return; }
+    if (b.dataset.gtcdone) { var cd = null; Object.keys(S.gt.cmt || {}).forEach(function (k) { S.gt.cmt[k].forEach(function (c) { if (c.id === b.dataset.gtcdone) cd = c; }); }); if (cd) S.db.collection('tables_cmt').doc(cd.id).update({ done: !cd.done }).catch(function () {}); return; }
+    if (b.dataset.gtcdel) { S.db.collection('tables_cmt').doc(b.dataset.gtcdel).delete().catch(function () {}); return; }
+    if (b.dataset.gtsel != null) { var gs = b.dataset.gtsel.split('|'); gtSave(gs[0], gs[1]); return; }
+    if (b.dataset.gtnote) { var gn = $('gtnote'); gtSave(b.dataset.gtnote, null, gn ? gn.value.trim() : ''); noteMsg('Note saved.'); return; }
     if (b.id === 'gtRun') { S.gt.confirm = true; renderGT(); return; }
     if (b.id === 'gtNo') { S.gt.confirm = false; renderGT(); return; }
     if (b.id === 'gtYes') { S.gt.confirm = false; S.db.collection('jobs').doc('tables').set(Object.assign({}, S.gt.job || {}, { status: 'requested', requested_at: new Date().toISOString(), requested_by: (S.me && S.names[S.me]) || '' })).catch(function (e) { note('Request not saved (' + e.code + ').'); }); copyTxt('Recompute the GAIN tables'); return; }

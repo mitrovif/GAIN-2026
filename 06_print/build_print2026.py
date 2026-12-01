@@ -1916,7 +1916,7 @@ CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1", "6.2"}   # 1 Dec 2026: 6.
 # (build_print2026_legacy_text.py); no lead-as-columns, no 2.12.d/2.13/6.1/6.2 extras, 1.4.a keeps its name.
 # The regional profiles and everything else are the same in both versions.
 LEGACY = os.environ.get("GAIN_PRINT_VERSION", "").lower() == "legacy"
-LEG_IDS = {"1.4.a", "1.4.b", "1.5", "1.7.a", "2.2", "2.3", "2.4", "2.8", "2.9", "2.11", "2.12.a", "2.12.b", "2.12.c",
+LEG_IDS = {"1.5", "1.7.a", "2.2", "2.3", "2.4", "2.8", "2.9", "2.11", "2.12.a", "2.12.b", "2.12.c",
            "2.12.d", "2.13", "2.14.a", "2.14.b", "2.14.c", "4.2", "5.1", "5.2", "6.1", "6.2"}
 LB = None
 if LEGACY:
@@ -3863,8 +3863,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 {''.join(out)}
 {JS}
 </body></html>"""
-    if not LEGACY:
-        doc = ren_ids(doc)   # 1 Dec 2026 (Filip): Table 1.4.a is called Table 1.4
+    doc = ren_ids(doc)   # 1 Dec 2026 (Filip): Table 1.4.a is called Table 1.4
     dest = os.path.join(tdir, "print.html")
     open(dest, "w", encoding="utf-8").write(doc)
     if profs:   # standalone page with the profile pages only, for the portal
