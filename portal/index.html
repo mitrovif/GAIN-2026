@@ -280,6 +280,11 @@ details.backup[open] { display: grid; gap: 6px; }
 .vwbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.08); } .vwbar b { font-size: var(--fs-s); } .vwsp { flex: 1; } .vwbar a.btn { text-decoration: none; color: var(--ink); }
 #vwF { flex: 1; width: 100%; border: 0; background: #fff; }
 .gtframe { width: 100%; height: 70vh; border: 0; background: #fff; border-radius: var(--r-s); }
+.vcmp { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; padding: 8px 10px; background: var(--panel2, #f4f6fa); border-radius: var(--r-s); font-size: var(--fs-s); }
+.vcmp select { font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid #c8d0dc; background: #fff; }
+.vgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } @media (max-width: 1100px) { .vgrid { grid-template-columns: minmax(0, 1fr); } }
+.vgrid .vcol { border: 1px solid #dde3ec; border-radius: var(--r-s); overflow: hidden; } .vgrid .vcol h4 { margin: 0; padding: 6px 10px; font-size: var(--fs-s); background: #eef2f8; }
+table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } table.vov th { text-align: left; background: #1d2c5b; color: #fff; padding: 5px 7px; } table.vov td { border-bottom: 1px solid #e3e7ee; padding: 5px 7px; vertical-align: top; } table.vov tr:hover td { background: #f6f8fb; } table.vov .linkbtn { text-align: left; }
 .kboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 900px) { .kboard { grid-template-columns: minmax(0, 1fr); } }
 .kcol { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-m); min-height: 200px; display: grid; grid-template-rows: auto 1fr; transition: box-shadow .15s, border-color .15s; }
@@ -520,6 +525,7 @@ details.backup[open] { display: grid; gap: 6px; }
       render();
     }, function (e) { clearTimeout(timer); note('The list stopped updating (' + e.code + '). Reload the page to reconnect.'); });
     S.db.collection('tables_cmt').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { var x = Object.assign({}, d.data(), { id: d.id }); (o[x.item] = o[x.item] || []).push(x); }); Object.keys(o).forEach(function (k) { o[k].sort(function (a, b) { return a.at < b.at ? -1 : 1; }); }); S.gt.cmt = o; if (S.tab === 'gt') renderGT(); }, function () {});
+    S.db.collection('tables_rev').doc('status').onSnapshot(function (d) { S.gt.rst = d.exists ? Object.assign({}, d.data()) : {}; if (S.tab === 'gt') renderGT(); }, function () {});
     S.db.collection('tables_sel').onSnapshot(function (snap) { var o = {}; snap.docs.forEach(function (d) { o[d.id] = d.data(); }); S.gt.selc = o; if (S.tab === 'gt') renderGT(); }, function () {});
     S.db.collection('jobs').doc('tables').onSnapshot(function (d) { S.gt.job = d.exists ? d.data() : null; if (S.tab === 'gt') renderGT(); }, function () {});
     var rvSubs = {};
@@ -935,6 +941,24 @@ details.backup[open] { display: grid; gap: 6px; }
     { id: 'VU', title: 'Undetermined, don\u2019t know and no-response rows: one wording', ref: '' }].map(function (v) {
       return Object.assign(v, { file: 'tables/review/' + v.id.toLowerCase() + '.html', opts: ['v2', 'legacy', 'both'], v2: true,
         why: 'Left: Legacy as it was. Right: version 2 (the proposal). Choose which one stays and comment on the revised version.' }); });
+  var GT_VO = { id: 'VO', title: 'Review overview: every item, your choice and where it stands', file: '', vo: true, why: 'Click a row to open the item. Status is set by Claude when your choices are applied.' };
+  var VST = { applied: ['Applied in Legacy', 'var(--reply)', 'var(--reply-bg)'], legacy: ['Legacy kept', 'var(--wait)', 'var(--wait-bg)'], partial: ['Partly applied', 'var(--draft)', 'var(--draft-bg)'], waiting: ['Waiting for your choice', 'var(--todo)', 'var(--todo-bg)'] };
+  function gtVerPick(id) {
+    var G = S.gt, V = G.vers || { versions: {}, avail: {} }, av = (V.avail[id.toLowerCase()] || []), st = ((G.rst || {})[id] || {}).state;
+    G.vsel = G.vsel || {}; var cur = G.vsel[id] || { l: av.indexOf('leg0') >= 0 ? 'leg0' : av[0], r: st === 'applied' && av.indexOf('now') >= 0 ? 'now' : (av.indexOf('v2') >= 0 ? 'v2' : av[1]) };
+    G.vsel[id] = cur;
+    var opt = function (side) { return '<select data-gtver="' + esc(id) + '|' + side + '" aria-label="' + (side === 'l' ? 'Left' : 'Right') + ' version">' + av.map(function (k) { return '<option value="' + esc(k) + '"' + (cur[side] === k ? ' selected' : '') + '>' + esc(V.versions[k] || k) + '</option>'; }).join('') + '</select>'; };
+    if (!av.length) return '<iframe class="gtframe" id="gtframe" src="tables/review/' + esc(id.toLowerCase()) + '.html" title="Review ' + esc(id) + '"></iframe>';
+    return '<div class="vcmp"><b>Compare</b> ' + opt('l') + ' <b>with</b> ' + opt('r') + ' <button class="btn" data-gtswap="' + esc(id) + '">Swap</button>' +
+      '<span class="c">Legacy as on 30 Nov · Legacy now (with your applied choices) · Version 2 proposal · Alternative A (merged, house style)</span></div>' +
+      '<div class="vgrid">' + ['l', 'r'].map(function (sd) { return '<div class="vcol"><h4>' + esc(V.versions[cur[sd]] || cur[sd]) + '</h4><iframe class="gtframe vfr" src="tables/review/' + esc(id.toLowerCase()) + '_' + esc(cur[sd]) + '.html" title="' + esc(V.versions[cur[sd]] || '') + '"></iframe></div>'; }).join('') + '</div>';
+  }
+  function gtOverview() {
+    var G = S.gt, sc = G.selc || {}, rs = G.rst || {};
+    return '<table class="vov"><tr><th>Item</th><th>Tables</th><th>Your choice</th><th>Status</th><th>Comments</th><th>Note</th></tr>' + GT_V2.map(function (m) {
+      var st = (rs[m.id] || {}).state || (sc[m.id] && sc[m.id].choice ? 'waiting' : 'waiting'), x = VST[st] || VST.waiting, n = ((G.cmt || {})[m.id] || []).length;
+      return '<tr><td><button class="linkbtn" data-gt="' + esc(m.id) + '"><b>' + esc(m.id) + '</b></button></td><td><button class="linkbtn" data-gt="' + esc(m.id) + '">' + esc(m.title) + '</button></td><td>' + (gtPill(m.id) || '<span class="c">not chosen</span>') + '</td><td><span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + esc(x[0]) + '</span></td><td>' + (n ? '💬 ' + n : '') + '</td><td class="c">' + esc((rs[m.id] || {}).note || '') + '</td></tr>'; }).join('') + '</table>';
+  }
   function gtOpts(id) { var m = GT_MOCK.concat(GT_V2).filter(function (x) { return x.id === id; })[0]; return m ? m.opts : (GT_PIV.indexOf(id) >= 0 ? ['keep', 'pivot', 'annex', 'cut'] : ['keep', 'annex', 'cut']); }
   function gtCnt(id) { var n = ((S.gt.cmt || {})[id] || []).filter(function (c) { return !c.done; }).length; return n ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">💬 ' + n + '</span>' : ''; }
   function gtPill(id) { var c = ((S.gt.selc || {})[id] || {}).choice, x = GT_OPT[c]; return x ? ' <span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + esc(x[0]) + '</span>' : ''; }
@@ -969,6 +993,7 @@ details.backup[open] { display: grid; gap: 6px; }
   }
   function renderGT() {
     var el = $('view-gt'), G = S.gt;
+    if (!G.vers && !G.versLoading) { G.versLoading = true; fetch('tables/review/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { G.vers = j; renderGT(); }).catch(function () {}); }
     if (!G.idx && !G.loading && !G.err) {
       G.loading = true;
       fetch('tables/index.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -985,16 +1010,16 @@ details.backup[open] { display: grid; gap: 6px; }
       '<div class="c">' + dn + ' of ' + all.length + ' review items decided by you' + (job.finished_at ? ' · last recompute ' + esc(ago2(job.finished_at)) + (job.summary ? ': ' + esc(job.summary) : '') : '') + (job.note ? ' · ' + esc(job.note) : '') + '</div>' + (I.docx_path ? '<div class="c">Word version: ' + esc(I.docx_path) + '</div>' : '') + '</div></div>';
     if (G.confirm) h += '<div class="note">Ask Claude to rerun the 2026 cleaning and all tables with your Data review decisions (anything you have not moved stays in)? It runs at the next automatic check (every 30 minutes on weekdays) or right away if you paste <code>Recompute the GAIN tables</code> in your Claude chat. <button class="btn primary" id="gtYes">Yes, recompute</button> <button class="btn" id="gtNo">Cancel</button></div>';
     var secs = []; I.tables.forEach(function (t) { if (secs.indexOf(t.section) < 0) secs.push(t.section); });
-    var cur = I.tables.concat(GT_MOCK, GT_V2).filter(function (t) { return t.id === G.sel; })[0] || I.tables[0];
+    var cur = [GT_VO].concat(I.tables, GT_MOCK, GT_V2).filter(function (t) { return t.id === G.sel; })[0] || I.tables[0];
     var sc = G.selc || {}, ids = I.tables.map(function (t) { return t.id; }).concat(GT_V2.map(function (m) { return m.id; }), GT_MOCK.filter(function (m) { return m.opts.length; }).map(function (m) { return m.id; }));
     var nsel = ids.filter(function (k) { return sc[k] && sc[k].choice; }).length, cnt = {}; ids.forEach(function (k) { var c = sc[k] && sc[k].choice; if (c) cnt[c] = (cnt[c] || 0) + 1; });
     h += '<div class="note">Selection: <b>' + nsel + ' of ' + ids.length + '</b> marked' + Object.keys(cnt).map(function (k) { return ' · ' + cnt[k] + ' ' + esc(GT_OPT[k][0].toLowerCase()); }).join('') +
       '. <b>Version 2 review</b> is at the top of the list: Legacy and version 2 side by side; choose which one stays and comment on the revised version, then tell Claude <code>Apply my version 2 review</code>. Tables and the three mock-up decisions follow.</div>';
-    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + '<div class="gtsec">Version 2 review: Legacy vs version 2</div>' + GT_V2.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
+    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + '<div class="gtsec">Version 2 review: Legacy vs version 2</div>' + '<button class="gtitem" data-gt="VO" aria-current="' + (cur.id === 'VO') + '"><b>Overview</b> all items, choices and status</button>' + GT_V2.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
         return '<button class="gtitem" data-gt="' + esc(t.id) + '" aria-current="' + (t.id === cur.id) + '"><b>' + esc(t.id) + '</b> ' + esc(t.title) + (t.new ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">new</span>' : '') + gtPill(t.id) + gtCnt(t.id) + '</button>'; }).join(''); }).join('') +
       '<div class="gtsec">Mock-up decisions</div>' + GT_MOCK.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + '</nav>' +
-      '<article class="panel gtview"><div class="gtvh"><b>' + (cur.v2 ? 'Review ' : cur.opts ? 'Decision ' : 'Table ') + esc(cur.id) + '</b> ' + esc(cur.title) + ' <button class="linkbtn" data-view="' + esc(cur.file) + '" data-vt="' + esc('Table ' + cur.id + ': ' + cur.title) + '">Open full screen</button></div>' + (cur.why ? '<div class="c" style="margin-bottom:6px">' + esc(cur.why) + '</div>' : '') + gtSelBar(cur.id) + gtCmtBlock(cur.id) +
-      '<iframe class="gtframe" id="gtframe" src="' + esc(cur.file) + '" title="' + esc('Table ' + cur.id) + '"></iframe></article></div>';
+      '<article class="panel gtview"><div class="gtvh"><b>' + (cur.vo ? '' : cur.v2 ? 'Review ' : cur.opts ? 'Decision ' : 'Table ') + esc(cur.id) + '</b> ' + esc(cur.title) + ' <button class="linkbtn" data-view="' + esc(cur.file) + '" data-vt="' + esc('Table ' + cur.id + ': ' + cur.title) + '">Open full screen</button></div>' + (cur.why ? '<div class="c" style="margin-bottom:6px">' + esc(cur.why) + '</div>' : '') + (cur.vo ? gtOverview() : cur.v2 ? gtSelBar(cur.id) + gtVerPick(cur.id) + gtCmtBlock(cur.id) : gtSelBar(cur.id) + gtCmtBlock(cur.id) +
+      '<iframe class="gtframe" id="gtframe" src="' + esc(cur.file) + '" title="' + esc('Table ' + cur.id) + '"></iframe>') + '</article></div>';
     var keepT = $('gtctext'), keepV = keepT ? keepT.value : '', keepF = keepT && document.activeElement === keepT, keepN = $('gtnote'), keepNV = keepN && document.activeElement === keepN ? keepN.value : null;
     el.innerHTML = h;
     var nt_ = $('gtctext'); if (nt_ && keepV && G.lastSel === cur.id) { nt_.value = keepV; if (keepF) nt_.focus(); }
@@ -1002,6 +1027,7 @@ details.backup[open] { display: grid; gap: 6px; }
     G.lastSel = cur.id;
     var fr = $('gtframe'); if (fr) fr.addEventListener('load', function () { try { fr.style.height = Math.max(400, fr.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (x) { fr.style.height = '80vh'; } });
   }
+  document.addEventListener('change', function (e) { var t = e.target; if (!t || !t.dataset || !t.dataset.gtver) return; var p = t.dataset.gtver.split('|'); S.gt.vsel = S.gt.vsel || {}; S.gt.vsel[p[0]] = S.gt.vsel[p[0]] || {}; S.gt.vsel[p[0]][p[1]] = t.value; renderGT(); });
   // ---------- frequencies tab (counts only; personal fields withheld) ----------
   var FQL = { fix: ['Fix', 'var(--reply)', 'var(--reply-bg)'], check: ['Check', 'var(--todo)', 'var(--todo-bg)'], info: ['Info', 'var(--wait)', 'var(--wait-bg)'] };
   function fqPill(l) { var x = FQL[l] || FQL.info; return '<span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + x[0] + '</span>'; }
@@ -1551,6 +1577,7 @@ details.backup[open] { display: grid; gap: 6px; }
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tab) { setTab(b.dataset.tab); return; }
     if (b.dataset.gt) { S.gt.sel = b.dataset.gt; renderGT(); return; }
+    if (b.dataset.gtswap) { var vs = S.gt.vsel[b.dataset.gtswap]; if (vs) { var t_ = vs.l; vs.l = vs.r; vs.r = t_; } renderGT(); return; }
     if (b.dataset.gtcadd) { gtCmtAdd(b.dataset.gtcadd); return; }
     if (b.dataset.gtcdone) { var cd = null; Object.keys(S.gt.cmt || {}).forEach(function (k) { S.gt.cmt[k].forEach(function (c) { if (c.id === b.dataset.gtcdone) cd = c; }); }); if (cd) S.db.collection('tables_cmt').doc(cd.id).update({ done: !cd.done }).catch(function () {}); return; }
     if (b.dataset.gtcdel) { S.db.collection('tables_cmt').doc(b.dataset.gtcdel).delete().catch(function () {}); return; }

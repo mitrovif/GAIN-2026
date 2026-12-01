@@ -165,6 +165,18 @@ ar.2.4 <- flextable(recuse_table) %>%
 # Display Merged Table
 ar.2.4
 
+# Version 2 review V3 (Filip, 1 Dec 2026): Tables 2.3 and 2.4 in one Table 2.3, a block by Recommendations used and a
+# block by main data source or tool, with the example leads as column groups. Table 2.4 is no longer exported.
+v3_long <- bind_rows(
+  rt23_long %>% rename(Label = `Recommendations used`) %>% mutate(block = "By Recommendations used"),
+  recuse_table %>% rename(Label = `Main data source or tool`) %>% mutate(block = "By main data source or tool")) %>%
+  rename(`Don't know or no response` = `No answer`) %>% mutate(Label = as.character(Label))
+names(v3_long)[names(v3_long) == "Label"] <- "Recommendations used or main data source or tool"
+ar.2.3 <- lead_wide_ft(v3_long, "Recommendations used or main data source or tool", c("Yes", "No", "Don't know or no response"),
+  paste0("Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source or tool, ", survey_year),
+  paste0(notes("Examples reported in", paste0(survey_year), "that used the Recommendations, by whether the respondent knows the data informed a policy, strategy or programme, example lead, set of the Recommendations used (first block) and main data source or tool (second block); each block counts every example once.",
+               "Former Tables 2.3 and 2.4.", note_leads), "\n", note_tools),
+  tot_vals = "Total")
 if (bExport == 1){
-  save_as_html(ar.2.4, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.4.html") 
+  save_as_html(ar.2.3, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.3.html")
 }

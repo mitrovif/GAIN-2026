@@ -194,6 +194,50 @@ legacy_borders <- function(ft) {
     border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
     fix_border_issues()
 }
+# Leads as columns (version 2 review, 1 Dec 2026: V3, V5, V10). long: one row per lead x label (x block), columns
+# `Example lead`, the label column `lab`, optional `block` (sub-heading rows), and the value columns `vals`.
+# Result: one row per label, a column group per lead (Country-led, Institution-led, CSO-led or other, All examples);
+# `tot_vals` are shown only under All examples (e.g. Total). Missing lead x label cells count 0.
+lead_short <- c("Country-led examples" = "Country-led", "Institution-led examples" = "Institution-led",
+                "CSO-led or other examples" = "CSO-led or other", "Overall" = "All examples", "Overall examples" = "All examples")
+lead_wide_ft <- function(long, lab, vals, caption, footer, tot_vals = character(0), fill = 0) {
+  long <- as.data.frame(long, check.names = FALSE)
+  if (!"block" %in% names(long)) long$block <- NA_character_
+  long$lead_s <- unname(lead_short[long$`Example lead`])
+  leads <- intersect(c("Country-led", "Institution-led", "CSO-led or other", "All examples"), unique(long$lead_s))
+  keys <- unique(long[, c("block", lab)])
+  cols <- unlist(lapply(leads, function(l) paste(l, if (l == "All examples") c(vals, tot_vals) else vals, sep = "_")))
+  rows <- list(); blk <- NULL
+  for (k in seq_len(nrow(keys))) {
+    b <- keys$block[k]
+    if (!is.na(b) && !identical(b, blk)) { rows[[length(rows) + 1]] <- c(setNames(b, "Label"), setNames(rep(NA, length(cols)), cols)); blk <- b }
+    r <- c(Label = keys[[lab]][k])
+    for (l in leads) for (v in if (l == "All examples") c(vals, tot_vals) else vals) {
+      x <- long[long$lead_s == l & long[[lab]] == keys[[lab]][k] & (is.na(long$block) & is.na(b) | long$block %in% b), v]
+      r[paste(l, v, sep = "_")] <- if (length(x)) as.character(x[1]) else as.character(fill)
+    }
+    rows[[length(rows) + 1]] <- r
+  }
+  w <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE, check.names = FALSE)
+  for (cc in cols) w[[cc]] <- suppressWarnings(as.numeric(w[[cc]]))
+  sub_rows <- which(rowSums(!is.na(w[, cols, drop = FALSE])) == 0)
+  hdr <- data.frame(col_keys = c("Label", cols), top = c(lab, sub("_.*$", "", cols)), bottom = c(lab, sub("^[^_]*_", "", cols)), stringsAsFactors = FALSE)
+  ft <- flextable(w, col_keys = c("Label", cols)) %>%
+    set_header_df(mapping = hdr, key = "col_keys") %>%
+    merge_h(part = "header") %>% merge_v(part = "header") %>%
+    theme_vanilla() %>% fontsize(size = 9, part = "all") %>% bold(part = "header") %>%
+    bg(part = "header", bg = "#4cc3c9") %>% align(j = cols, align = "center", part = "all") %>%
+    colformat_double(j = cols, digits = 0, na_str = "")
+  tc <- cols[sub("^[^_]*_", "", cols) %in% c(tot_vals, "Total")]
+  if (length(tc)) ft <- bg(ft, j = tc, bg = "#c9daf8", part = "body")
+  y26 <- cols[sub("^[^_]*_", "", cols) == as.character(survey_year)]
+  if (length(y26)) ft <- bg(ft, j = y26, bg = "#f4cccc", part = "body")
+  if (length(sub_rows)) ft <- ft %>% merge_h(i = sub_rows, part = "body") %>% bg(i = sub_rows, bg = "#d9d9d9", part = "body") %>% bold(i = sub_rows, part = "body")
+  ft %>% add_footer_row(values = footer, colwidths = length(cols) + 1) %>% fontsize(size = 7, part = "footer") %>%
+    set_caption(caption = as_paragraph(as_chunk(caption, props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
+    autofit() %>% fix_border_issues()
+}
+
 # every save_as_html() in the table scripts goes through the border rule
 save_as_html <- function(..., path) {
   args <- lapply(list(...), legacy_borders)
@@ -218,7 +262,8 @@ source(file.path(scripts_dir, "AR.2.4 Overall_20260511TU.R"))
 # Analysis files
 source(file.path(scripts_dir, "AR.1.5 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.6 Analysis_20260511TU.R"))
-source(file.path(scripts_dir, "AR.1.7 Countries_20261129.R"))   # new in 2026
+# Legacy, 1 Dec 2026 (version 2 review V2): Table 1.7.a merged into Table 1.5; 1.7.b cut; 1.7.c replaced by the regional profiles. AR.1.7 not run.
+# source(file.path(scripts_dir, "AR.1.7 Countries_20261129.R"))   # new in 2026
 source(file.path(scripts_dir, "AR.2.1 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.5 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.6 Analysis_NewVersion_long_20260511TU.R"))

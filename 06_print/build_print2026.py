@@ -1909,6 +1909,69 @@ SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", 
              "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
 CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1", "6.2"}   # 1 Dec 2026: 6.1 now planned versus reported, 6.2 2025 versus 2026
 
+# Version 2 review (1 Dec 2026): draft texts for the Legacy tables with the example leads as column groups (made in R)
+def _wv(t, r, col, top):
+    v = t.v(r, col, top)
+    return 0 if v is None else v
+
+
+def t_2_3_w(t):
+    A, L = "All examples", G["L"]
+    recs = [r for r in rows(t) if lab(r) in ("IRRS", "IRIS", "IROSS", "Mixed", "Undetermined")]
+    srcs = [r for r in rows(t) if r not in recs and not is_total(r)]
+    tot = sum(_wv(t, r, "Total", A) for r in recs); yes = sum(_wv(t, r, "Yes", A) for r in recs)
+    dk = sum(_wv(t, r, "Don't know or no response", A) for r in recs)
+    share = sorted(((lab(r), _wv(t, r, "Yes", A) / _wv(t, r, "Total", A)) for r in recs if _wv(t, r, "Total", A) >= 5), key=lambda x: -x[1])
+    sshare = sorted(((tx(lab(r)), _wv(t, r, "Yes", A), _wv(t, r, "Total", A)) for r in srcs if _wv(t, r, "Total", A) >= 5), key=lambda x: -x[1] / x[2])
+    cy = sum(_wv(t, r, "Yes", "Country-led") for r in recs); ct = sum(_wv(t, r, c, "Country-led") for r in recs for c in ("Yes", "No", "Don't know or no response"))
+    iy = sum(_wv(t, r, "Yes", "Institution-led") for r in recs); it = sum(_wv(t, r, c, "Institution-led") for r in recs for c in ("Yes", "No", "Don't know or no response"))
+    key = f"Of the {N(tot)} examples using the Recommendations in {L}, {N(yes)} ({pc(yes, tot)}) were known to have informed a policy, strategy or programme."
+    p = para(f"The share was highest among examples using the {share[0][0]} ({pc(share[0][1], 1)}) and lowest among those using the {share[-1][0]} ({pc(share[-1][1], 1)})" if len(share) > 1 else "",
+             f"By main data source or tool, it ranged from {sshare[0][0]} ({N(sshare[0][1])} of {N(sshare[0][2])}, {pc(sshare[0][1], sshare[0][2])}) to {sshare[-1][0]} ({N(sshare[-1][1])} of {N(sshare[-1][2])}, {pc(sshare[-1][1], sshare[-1][2])})" if len(sshare) > 1 else "",
+             f"Country-led examples reported a known policy use in {N(cy)} of {N(ct)} cases ({pc(cy, ct)}) and institution-led examples in {N(iy)} of {N(it)} ({pc(iy, it)})" if ct and it else "",
+             f"For {N(dk)} examples the respondent did not know or did not answer")
+    return key, [p]
+
+
+def t_2_7_w(t):
+    L, A = str(G["L"]), "All examples"
+    fr = find(t, ["challenges faced"], None); nr = find(t, ["no challenges"], None)
+    f, n_ = _wv(t, fr, L, A), _wv(t, nr, L, A)
+    cf, inf = _wv(t, fr, L, "Country-led"), _wv(t, fr, L, "Institution-led")
+    types = [(tx(lab(r)), _wv(t, r, L, A)) for r in rows(t) if r not in (fr, nr) and not re.search(r"no response|^other$", lab(r).lower())]
+    types = [x for x in types if x[1] > 0]
+    key = f"In {L}, {N(f)} examples using the Recommendations faced challenges in applying them ({N(cf)} country-led and {N(inf)} institution-led), while {N(n_)} reported none."
+    p = para(f"The challenges most often named were {ranked(types, 3)}" if types else "",
+             f"Compared with {N(_wv(t, fr, str(int(L) - 1), A))} examples in {int(L) - 1}, the number facing challenges {'rose' if f > _wv(t, fr, str(int(L) - 1), A) else 'fell' if f < _wv(t, fr, str(int(L) - 1), A) else 'was unchanged'}")
+    return key, [p]
+
+
+def t_6_1_w(t):
+    L = G["L"]
+    tot = find(t, "^total$")
+    T, C, I, S = (_wv(t, tot, c, None) for c in ("All examples", "Country-led", "Institution-led", "CSO-led or other"))
+    src = [(tx(lab(r)), _wv(t, r, "All examples", None)) for r in rows(t) if not is_total(r)]
+    c_src = [(tx(lab(r)), _wv(t, r, "Country-led", None)) for r in rows(t) if not is_total(r)]
+    i_src = [(tx(lab(r)), _wv(t, r, "Institution-led", None)) for r in rows(t) if not is_total(r)]
+    key = f"A total of {N(T)} future examples were reported in {L}: {N(C)} country-led, {N(I)} institution-led and {N(S)} CSO-led or other."
+    p = para(f"Across all leads the most common planned main source is {ranked(src, 3)}",
+             f"Country-led future examples rely most on {ranked(c_src, 2)}, institution-led ones on {ranked(i_src, 2)}")
+    return key, [p]
+
+
+def t_2_14_b_w(t):
+    L = G["L"]
+    part = [r for r in rows(t) if not re.search(r"^(other partners|examples with)", lab(r).lower())]
+    ex = find(t, ["examples with support"])
+    fin_ = sorted(((short_org(lab(r)), _wv(t, r, "Total", "Financial support")) for r in part), key=lambda x: -x[1])
+    tec = sorted(((short_org(lab(r)), _wv(t, r, "Total", "Technical support")) for r in part), key=lambda x: -x[1])
+    fe, te = _wv(t, ex, "Total", "Financial support"), _wv(t, ex, "Total", "Technical support")
+    key = f"In {L}, {N(te)} examples received technical support and {N(fe)} financial support from at least one named partner; {tec[0][0]} was named most often for technical support ({N(tec[0][1])}) and {fin_[0][0]} for financial support ({N(fin_[0][1])})."
+    p = para(f"Other partners most often named for technical support were {ranked(tec[1:], 3)}",
+             f"For financial support they were {ranked(fin_[1:], 3)}")
+    return key, [p]
+
+
 # ---------------------------------------------------------------------------
 # LEGACY VERSION (1 Dec 2026, Filip): GAIN_PRINT_VERSION=legacy builds the print from the Legacy R tables
 # ("GAIN Tables 2026 Legacy": one table per script, before the merges of 1 Dec 2026). The tables that differ
@@ -1916,8 +1979,8 @@ CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1", "6.2"}   # 1 Dec 2026: 6.
 # (build_print2026_legacy_text.py); no lead-as-columns, no 2.12.d/2.13/6.1/6.2 extras, 1.4.a keeps its name.
 # The regional profiles and everything else are the same in both versions.
 LEGACY = os.environ.get("GAIN_PRINT_VERSION", "").lower() == "legacy"
-LEG_IDS = {"1.5", "1.7.a", "2.2", "2.3", "2.4", "2.8", "2.9", "2.11", "2.12.a", "2.12.b", "2.12.c",
-           "2.12.d", "2.13", "2.14.a", "2.14.b", "2.14.c", "4.2", "5.1", "5.2", "6.1", "6.2"}
+LEG_IDS = {"2.2", "2.8", "2.9", "2.11", "2.12.a", "2.12.b", "2.12.c",
+           "2.12.d", "2.13", "2.14.a", "4.2", "5.1", "5.2", "6.2"}
 LB = None
 if LEGACY:
     import importlib.util as _ilu
@@ -1925,7 +1988,8 @@ if LEGACY:
     LB = _ilu.module_from_spec(_sp); _sp.loader.exec_module(LB)
     LEG_IDS = {k for k in LEG_IDS if k in LB.TEXT}
     TEXT.update({k: LB.TEXT[k] for k in LEG_IDS})
-    CHARTED = (CHARTED - LEG_IDS) | (LB.CHARTED & LEG_IDS)
+    TEXT.update({"2.3": t_2_3_w, "2.7": t_2_7_w, "6.1": t_6_1_w, "2.14.b": t_2_14_b_w})   # version 2 review: leads as columns / merged (R)
+    CHARTED = ((CHARTED - LEG_IDS) | (LB.CHARTED & LEG_IDS)) - {"6.1", "2.3", "2.7", "2.14.b"}
     SHORT = (SHORT - LEG_IDS) | (LB.SHORT & LEG_IDS)
     NOT_REPLICA = set()
     FORCE_NLAB = {}

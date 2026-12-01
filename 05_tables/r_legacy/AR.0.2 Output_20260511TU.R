@@ -37,9 +37,9 @@ center_table <- function(ft) {
 }
 
 table_names <- c(
-  "ar.1.1", "ar.1.2", "ar.1.3", "ar.1.4.a", "ar.1.5", "ar.1.6", "ar.1.7.a",
-  "ar.2.1", "ar.2.2", "ar.2.3", "ar.2.4", "ar.2.5", "ar.2.6", "ar.2.7", "ar.2.8", "ar.2.9", "ar.2.10", "ar.2.11",
-  "ar.2.12.a", "ar.2.12.b", "ar.2.12.c", "ar.2.12.d", "ar.2.13", "ar.2.14.a", "ar.2.14.b", "ar.2.14.c", "ar.2.15",
+  "ar.1.1", "ar.1.2", "ar.1.3", "ar.1.4.a", "ar.1.5", "ar.1.6",
+  "ar.2.1", "ar.2.2", "ar.2.3", "ar.2.5", "ar.2.6", "ar.2.7", "ar.2.8", "ar.2.9", "ar.2.10", "ar.2.11",
+  "ar.2.12.a", "ar.2.12.b", "ar.2.12.c", "ar.2.12.d", "ar.2.13", "ar.2.14.a", "ar.2.14.b", "ar.2.15",
   "ar.3.1", "ar.3.2",
   "ar.4.1", "ar.4.2",
   "ar.5.1", "ar.5.2",
@@ -150,7 +150,6 @@ list_items <- c(
   glue("    Table 2.1: Institution-led examples by level of implementation in {survey_year} (AR: {ar_refs['2.1']})"),
   glue("    Table 2.2: Inclusion of national population in reported census, survey and administrative data examples, in {survey_year} (Not in AR)"),
   glue("    Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples in {survey_year} (AR: {ar_refs['2.3']})"),
-  glue("    Table 2.4: Breakdown of policy use awareness among IRRS, IRIS and IROSS implementation examples by main data source in {survey_year} (Not in AR)"),
   glue("    Table 2.5: Components of IRRS, IRIS and IROSS Recommendations most frequently used by example lead in {survey_year} (AR: {ar_refs['2.5']})"),
   glue("    Table 2.6: Overview of examples facing challenges with implementation, including types of challenges faced, in {survey_year} (AR: {ar_refs['2.6']})"),
   glue("    Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced in {survey_year} (Not in AR)"),
@@ -165,7 +164,6 @@ list_items <- c(
   glue("    Table 2.13: Status and progress of examples reported in earlier rounds, {survey_year} (Not in AR)"),
   glue("    Table 2.14.a: Partnerships and type of support in {survey_year} (Not in AR)"),
   glue("    Table 2.14.b: Partners most often named as providing financial support in {survey_year} (Not in AR)"),
-  glue("    Table 2.14.c: Partners most often named as providing technical support in {survey_year} (Not in AR)"),
   glue("    Table 2.15: Sources of financing of examples in {survey_year} (Not in AR)"),
   "",
   "Section 3: Methodological developments:",
@@ -264,10 +262,7 @@ word_doc <- body_add_flextable(word_doc, ar.1.6)
 word_doc <- body_add_break(word_doc)
 
 # New in 2026 (AR.1.7): countries using the Recommendations, and a country profile
-word_doc <- add_table_header(word_doc, "1.7.a", glue("Countries using the Recommendations (country-led), by year and cumulative, 2021-{survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.1.7.a)
-word_doc <- body_add_break(word_doc)
-# Legacy version (1 Dec 2026): Table 1.7.b cut; Table 1.7.c replaced by the regional profiles in the print layout
+# Legacy, 1 Dec 2026 (V2): Table 1.7.a merged into Table 1.5; 1.7.b cut; 1.7.c replaced by the regional profiles
 
 # ==========================================================
 # Section 2  (heading 2 — appears in ToC)
@@ -286,13 +281,11 @@ word_doc <- body_add_flextable(word_doc, ar.2.2)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.3",
-                             glue("Policy use awareness among IRRS, IRIS and IROSS implementation examples in {survey_year}"), "2.3")
+                             glue("Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source or tool, {survey_year}"), "2.3")
 word_doc <- body_add_flextable(word_doc, ar.2.3)
 word_doc <- body_add_break(word_doc)
 
-word_doc <- add_table_header(word_doc, "2.4",
-                             glue("Breakdown of policy use awareness among IRRS, IRIS and IROSS implementation examples by main data source in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.4)
+# Version 2 review V3 (1 Dec 2026): Table 2.4 merged into Table 2.3 (leads as columns)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.5",
@@ -365,13 +358,11 @@ word_doc <- body_add_flextable(word_doc, ar.2.14.a)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.14.b",
-                             glue("Partners most often named as providing financial support in {survey_year}"))
+                             glue("Partners most often named as giving financial or technical support in {survey_year}"))
 word_doc <- body_add_flextable(word_doc, ar.2.14.b)
 word_doc <- body_add_break(word_doc)
 
-word_doc <- add_table_header(word_doc, "2.14.c",
-                             glue("Partners most often named as providing technical support in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.14.c)
+# Version 2 review V7 (1 Dec 2026): Table 2.14.c merged into Table 2.14.b
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.15",

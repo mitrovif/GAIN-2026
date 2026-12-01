@@ -44,6 +44,25 @@ pro19_summary <- pro19_summary %>%
   mutate(across(c(`2024`, `2025`, `2026`), as.character)) %>%  # Convert to character for compatibility
   rename(`Challenges in Example Implementation` = Response) 
 
+# Version 2 review (Filip's comment on V4, 1 Dec 2026): the first block is also counted for country-led and institution-led
+# examples (CSO-led or other included, as in the types block), not only overall
+p19_lead <- function(d, lead_label) {
+  d %>% filter(ryear %in% c(2024, 2025, 2026)) %>% select(ryear, PRO19) %>%
+    mutate(Response = case_when(PRO19 == 2 | PRO19 == "NO" ~ "No challenges faced", PRO19 == 1 | PRO19 == "YES" ~ "Challenges faced",
+                                TRUE ~ "No response on challenges or don't know")) %>%
+    group_by(Response, ryear) %>% summarize(Count = n(), .groups = 'drop') %>%
+    complete(Response = names(response_labels), ryear = c(2024, 2025, 2026), fill = list(Count = 0)) %>%
+    pivot_wider(names_from = ryear, values_from = Count) %>%
+    mutate(Total = rowSums(across(c(`2024`, `2025`, `2026`)), na.rm = TRUE),
+           Response = factor(Response, levels = names(response_labels))) %>% arrange(Response) %>%
+    mutate(Response = as.character(Response), `Example Lead` = lead_label, .before = Response) %>%
+    mutate(across(c(`2024`, `2025`, `2026`), as.character)) %>%
+    rename(`Challenges in Example Implementation` = Response)
+}
+pro19_summary <- bind_rows(pro19_summary,
+                           p19_lead(filter(group_roster, g_conled == 1), lab_country),
+                           p19_lead(filter(group_roster, g_conled %in% c(2, 3)), lab_inst))
+
 
 # Challenges Reported (Figure 9) - Transposed and with Labels
 challenge_labels <- c(

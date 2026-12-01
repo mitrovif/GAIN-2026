@@ -103,6 +103,28 @@ ar.6.1 <- flextable(source_summary) %>%
 ar.6.1         
 
 
+# Version 2 review V10 (Filip, 1 Dec 2026): leads as columns, with an All examples column (the sum of the leads)
+w61 <- source_summary %>%
+  mutate(lead = unname(lead_short[`Reported for`]), lead = ifelse(is.na(lead), `Reported for`, lead)) %>%
+  select(`Main data source or tool` = `Future Example Source`, lead, n = `Future Examples (2026/2027)`) %>%
+  pivot_wider(names_from = lead, values_from = n, values_fill = 0)
+lead_cols61 <- intersect(c("Country-led", "Institution-led", "CSO-led or other", "Unknown"), names(w61))
+w61 <- w61 %>% mutate(`All examples` = rowSums(across(all_of(lead_cols61)))) %>%
+  arrange(factor(`Main data source or tool`, levels = fut_levels))
+tot61 <- which(w61$`Main data source or tool` == "Total")
+ar.6.1 <- flextable(w61) %>%
+  theme_vanilla() %>% fontsize(size = 10, part = "all") %>% bold(part = "header") %>%
+  bg(part = "header", bg = "#4cc3c9") %>% bg(j = "All examples", bg = "#c9daf8", part = "body") %>%
+  align(j = c(lead_cols61, "All examples"), align = "center", part = "all") %>%
+  bg(i = tot61, bg = "#3B71B3", part = "body") %>% color(i = tot61, color = "white", part = "body") %>% bold(i = tot61, part = "body") %>%
+  add_header_row(values = c("", "Future examples (2026/2027), by example lead"), colwidths = c(1, length(lead_cols61) + 1)) %>%
+  bg(part = "header", bg = "#4cc3c9") %>% bold(part = "header") %>%
+  add_footer_row(values = paste0("Future examples reported in GAIN ", survey_year, " by main data source or tool and lead of the respondent's organization. ",
+                                 "All examples: the sum of the leads. Strategy, guidance/toolkit and workshop/training are shown separately here."), colwidths = ncol(w61)) %>%
+  fontsize(size = 7, part = "footer") %>%
+  set_caption(caption = as_paragraph(as_chunk("Table 6.1: Future examples by main data source or tool and by example lead",
+                                              props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
+  autofit() %>% fix_border_issues()
 if (bExport == 1){
   save_as_html(ar.6.1, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.6.1.html") 
 }

@@ -14,34 +14,32 @@ response_labels <- c(
   "No response on challenges or don't know" = "No response on challenges or don't know"
 )
 
-pro21_summary <- group_roster %>%
-  filter(ryear %in% c(2024, 2025, 2026), g_conled == 1, PRO09 == 1) %>%
-  select(ryear, PRO21) %>%
-  mutate(`Implementation Challenge` = case_when(
-    PRO21 == 2 | PRO21 == "NO" ~ "No challenges faced",
-    PRO21 == 1 | PRO21 == "YES" ~ "Challenges faced",
-    PRO21 == 9 | PRO21 == "NO RESPONSE" ~ "No response on challenges or don't know",
-    PRO21 == 8 | PRO21 == "DON'T KNOW" ~ "No response on challenges or don't know",
-    is.na(PRO21) ~ "No response on challenges or don't know",
-    TRUE ~ as.character(PRO21)
-  )) %>%
-  mutate(`Implementation Challenge` = recode(`Implementation Challenge`, !!!response_labels)) %>%
-  group_by(`Implementation Challenge`, ryear) %>%
-  summarize(Count = n(), .groups = 'drop') %>%
-  complete(`Implementation Challenge` = names(response_labels), ryear = c(2024, 2025, 2026), fill = list(Count = 0)) %>%
-  pivot_wider(names_from = ryear, values_from = Count)
-
-pro21_summary <- pro21_summary %>%
-  mutate(across(c(`2024`, `2025`, `2026`), as.character)) %>%
-  # 2026 fix: this block counts country-led examples using the Recommendations only (filter above), so it is
-  # labelled country-led, not "Overall"; rows in the order of Table 2.6
-  mutate(`Example Lead` = lab_country) %>%
-  mutate(`Implementation Challenge` = factor(`Implementation Challenge`, levels = c("Challenges faced", "No challenges faced", "No response on challenges or don't know"))) %>%
-  arrange(`Implementation Challenge`) %>% mutate(`Implementation Challenge` = as.character(`Implementation Challenge`)) %>%
-  relocate(`Example Lead`) %>%
-  mutate_at(vars(`2024`, `2025`, `2026`), as.numeric) %>%
-  mutate(Total = rowSums(across(c(`2024`, `2025`, `2026`)), na.rm = TRUE)) %>%
-  mutate(across(c(`2024`, `2025`, `2026`,Total), as.character))
+# Version 2 review V5 (Filip, 1 Dec 2026): the first block (challenges faced / none / no response) is counted for every
+# lead, not only country-led, so the table can show the leads as columns: country-led, institution-led (CSO-led or other
+# included, as in the types block) and all examples using the Recommendations.
+pro21_block <- function(d, lead_label) {
+  d %>%
+    filter(ryear %in% c(2024, 2025, 2026), PRO09 == 1) %>%
+    select(ryear, PRO21) %>%
+    mutate(`Implementation Challenge` = case_when(
+      PRO21 == 2 | PRO21 == "NO" ~ "No challenges faced",
+      PRO21 == 1 | PRO21 == "YES" ~ "Challenges faced",
+      TRUE ~ "No response on challenges or don't know"
+    )) %>%
+    group_by(`Implementation Challenge`, ryear) %>%
+    summarize(Count = n(), .groups = 'drop') %>%
+    complete(`Implementation Challenge` = names(response_labels), ryear = c(2024, 2025, 2026), fill = list(Count = 0)) %>%
+    pivot_wider(names_from = ryear, values_from = Count) %>%
+    mutate(`Example Lead` = lead_label,
+           `Implementation Challenge` = factor(`Implementation Challenge`, levels = names(response_labels))) %>%
+    arrange(`Implementation Challenge`) %>% mutate(`Implementation Challenge` = as.character(`Implementation Challenge`)) %>%
+    relocate(`Example Lead`) %>%
+    mutate(Total = rowSums(across(c(`2024`, `2025`, `2026`)), na.rm = TRUE)) %>%
+    mutate(across(c(`2024`, `2025`, `2026`, Total), as.character))
+}
+pro21_summary <- bind_rows(pro21_block(group_roster, "Overall"),
+                           pro21_block(filter(group_roster, g_conled == 1), lab_country),
+                           pro21_block(filter(group_roster, g_conled %in% c(2, 3)), lab_inst))
 
 # Helper: Map raw categories to descriptive labels
 map_challenge <- function(df) {
@@ -212,6 +210,17 @@ ar.2.7 <- flextable(combined_data) %>%
 ar.2.7
 
 
+# Version 2 review V5: leads as columns (years and Total under each lead)
+v5_long <- body_27 %>%
+  mutate(block = ifelse(`Implementation Challenge` %in% names(response_labels), "Examples facing challenges in applying the Recommendations", "Types of challenge faced"),
+         across(c(`2024`, `2025`, `2026`, Total), as.numeric)) %>%
+  rename(`Example lead` = `Example Lead`, `Challenge in applying the Recommendations` = `Implementation Challenge`) %>%
+  arrange(factor(block, levels = c("Examples facing challenges in applying the Recommendations", "Types of challenge faced")))
+ar.2.7 <- lead_wide_ft(v5_long, "Challenge in applying the Recommendations", c("2024", "2025", "2026", "Total"),
+  paste0("Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),
+  paste0("Examples using the Recommendations that faced challenges in applying them, and the types of challenge faced, by example lead and year of reporting in GAIN. ",
+         "The question was first asked in 2023; the table shows 2024 onwards. Multiple-choice question for the types: an example can be counted in more than one row. ",
+         "Institution-led examples include CSO-led or other examples. All examples: all examples using the Recommendations."))
 if (bExport == 1){
   save_as_html(ar.2.7, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.7.html") 
 }

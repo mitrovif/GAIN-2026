@@ -119,6 +119,35 @@ ar.2.14.c <- flextable(tech_table) %>%
 
 ar.2.14.c
 
-if (bExport == 1){
-  save_as_html(ar.2.14.c, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.14.c.html")
+# Version 2 review V7 (Filip, 1 Dec 2026): Tables 2.14.b (financial support) and 2.14.c (technical support) in one Table
+# 2.14.b: every partner in either top ten, with its full count under both types of support; Other partners = examples
+# naming only partners outside that list (each example once); last row: examples with support from at least one partner.
+listed14 <- union(top14$partner, top14c$partner)
+grab14 <- function(cnt, p) { r <- cnt[cnt$partner == p, ]; if (nrow(r)) c(r$c, r$i, r$o, r$Total) else c(0, 0, 0, 0) }
+rows14 <- lapply(listed14, function(p) c(grab14(fin_counts, p), grab14(tech_counts, p)))
+m14 <- do.call(rbind, rows14)
+oth_f <- fin_long %>% filter(!partner %in% listed14) %>% distinct(ex, g_conled)
+oth_t <- tech_long %>% filter(!partner %in% listed14) %>% distinct(ex, g_conled)
+cnt4 <- function(d) c(sum(d$g_conled == 1), sum(d$g_conled == 2), sum(d$g_conled == 3), nrow(d))
+v7 <- data.frame(Partner = c(listed14, "Other partners", "Examples with support from at least one partner"),
+                 rbind(m14, c(cnt4(oth_f), cnt4(oth_t)), c(cnt4(fin_ex14), cnt4(tech_ex14c))), check.names = FALSE, stringsAsFactors = FALSE)
+names(v7) <- c("Partner", paste0(rep(c("Financial support", "Technical support"), each = 4), "_", rep(c("Country-led", "Institution-led", "CSO-led or other", "Total"), 2)))
+ord14 <- order(-(v7[seq_along(listed14), 5] + v7[seq_along(listed14), 9]), -v7[seq_along(listed14), 9])
+v7 <- v7[c(ord14, length(listed14) + 1:2), ]
+hdr14 <- data.frame(col_keys = names(v7), top = c("Partner organization named", sub("_.*$", "", names(v7)[-1])),
+                    bottom = c("Partner organization named", sub("^[^_]*_", "", names(v7)[-1])), stringsAsFactors = FALSE)
+nr14 <- nrow(v7)
+ar.2.14.b <- flextable(v7) %>% set_header_df(mapping = hdr14, key = "col_keys") %>% merge_h(part = "header") %>% merge_v(part = "header") %>%
+  theme_vanilla() %>% fontsize(size = 9, part = "all") %>% bold(part = "header") %>% bg(part = "header", bg = "#4cc3c9") %>%
+  align(j = 2:9, align = "center", part = "all") %>% bg(j = c(5, 9), bg = "#c9daf8", part = "body") %>% bold(i = nr14, part = "body") %>%
+  add_footer_row(values = paste0("Number of examples reported in ", survey_year, " in which the partner was named and reported to give financial or technical support; ",
+    "the partners are those in the top ten of either type of support, ranked by the two totals, each with its full count under both types. ",
+    "An example can name several partners, so the rows add up to more than the number of examples with support. Partner names were entered as free text and are harmonised across languages and acronyms. ",
+    "Other partners: examples naming only partners outside this list, each example counted once. Former Tables 2.14.b and 2.14.c."), colwidths = ncol(v7)) %>%
+  fontsize(size = 7, part = "footer") %>%
+  set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.14.b: Partners most often named as giving financial or technical support in ", survey_year),
+                                              props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
+  autofit() %>% fix_border_issues()
+if (bExport == 1) {
+  save_as_html(ar.2.14.b, path = "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.14.b.html")   # 2.14.c no longer exported
 }

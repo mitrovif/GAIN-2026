@@ -337,7 +337,7 @@ class Table:
         labels = [cols[i] for i in vcols]
         years = [(int(YEAR.match(c).group(1)), i) for c, i in zip(labels, vcols) if YEAR.match(c)]
         order = vcols[:]
-        if years:
+        if years and len({y for y, _ in years}) == len(years):   # 1 Dec 2026: a year repeated under several leads (leads as column groups) keeps the R order
             tot = [i for c, i in zip(labels, vcols) if c.strip().lower() in ("total", "all years")]
             other = [i for c, i in zip(labels, vcols) if not YEAR.match(c) and i not in tot]
             order = other + [i for _, i in sorted(years)] + tot
@@ -349,7 +349,7 @@ class Table:
         self.cols = [cols[i] for i in order]
         self.lab_heads = cols[:nlab]
         self.top = [top[i] for i in order] if top else None
-        self.years = sorted(y for y, _ in years)
+        self.years = sorted({y for y, _ in years})
         self.rows = []
         group = None
         last_data_group = None

@@ -2,11 +2,12 @@
 "Undetermined" / "Don't know" rows and columns are. Both sides are drawn with the same simple renderer so only the
 layout differs. usage: python3 compare_legacy.py <legacy tables dir> <alternative A tables dir> <out.html>
 """
-import html as H, os, re, sys
+import html as H, json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unify"))
 from grid import grid  # noqa: E402
 
 LEG, ALT, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+NOW = sys.argv[4] if len(sys.argv) > 4 else None   # current Legacy (after the applied choices)
 E = lambda s: H.escape(str(s))
 NUM = re.compile(r"^[\d,]+%?$|^[-–]$|^$")
 UNK = re.compile(r"(?i)undetermined|don.t know|no answer|no response|not reported|no information|not identified")
@@ -296,3 +297,25 @@ for m in re.finditer(r'<section id="(p\d+|und)">.*?</section>', page, flags=re.S
     fn = "vU.html" if k == "und" else "v" + k[1:] + ".html"
     open(os.path.join(rdir, fn), "w", encoding="utf-8").write(head_ + "<style>section{margin:6px}</style>" + m.group(0) + "</body></html>")
 print("wrote", OUT, len(P), "proposals,", len(UND), "undetermined entries")
+
+# ---------------------------------------------------------------- one page per item and version (portal drop-downs)
+VERS = {"leg0": "Legacy as on 30 Nov", "now": "Legacy now (your choices applied)", "v2": "Version 2 proposal", "altA": "Alternative A (merged, house style)"}
+NOW_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8", "2.14.a"], "7": ["2.14.b"], "8": ["2.9", "2.14.b"], "9": ["2.11", "2.12.a", "2.12.b"], "10": ["6.1"]}
+ALT_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8"], "7": ["2.9"], "8": ["2.9"], "9": ["2.12"], "10": ["6.1"]}
+def vpage(title, body):
+    return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>{E(title)}</title><style>{CSS} body{{background:#fff}} .vh{{font:700 12px Arial;color:#555;margin:6px 8px}}</style></head>"
+            f"<body><div class='vh'>{E(title)}</div><div style='padding:0 8px 10px'>{body}</div></body></html>")
+avail = {}
+for no, title, legs, prop, kind, what, issue, rec in P:
+    vid = "v" + no; avail[vid] = []
+    pages = {"leg0": "".join(render(L[t]) for t in legs), "v2": render(prop, nlab=1 if prop.get("hd") and prop["hd"][-1][0] != "Example lead" else None)}
+    if NOW:
+        ids = [t for t in NOW_IDS[no] if os.path.exists(os.path.join(NOW, f"ar.{t}.html"))]
+        if ids: pages["now"] = "".join(render(load(NOW, t)) for t in ids)
+    ids = [t for t in ALT_IDS[no] if os.path.exists(os.path.join(ALT, f"ar.{t}.html"))]
+    if ids: pages["altA"] = "".join(render(load(ALT, t)) for t in ids)
+    for k, body in pages.items():
+        open(os.path.join(rdir, f"{vid}_{k}.html"), "w", encoding="utf-8").write(vpage(f"{VERS[k]}: {title}", body))
+        avail[vid].append(k)
+json.dump({"versions": VERS, "avail": avail}, open(os.path.join(rdir, "versions.json"), "w"), indent=1)
+print("version pages:", sum(len(v) for v in avail.values()))

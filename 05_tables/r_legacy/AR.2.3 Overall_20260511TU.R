@@ -107,6 +107,7 @@ recuse_table_overall <- group_roster %>%
 recuse_table <- rbind(recuse_table_overall, recuse_table) %>%
   arrange(factor(`Example Lead`, levels = house_lead_levels), factor(Recommendations, levels = rec_levels)) %>%
   rename(`Example lead` = `Example Lead`, `Recommendations used` = Recommendations)
+rt23_long <- recuse_table   # version 2 review V3 (1 Dec 2026): merged with 2.4 at the end of AR.2.4
 
 
 
