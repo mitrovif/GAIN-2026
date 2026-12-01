@@ -2062,9 +2062,10 @@ def svg_hlolli(items, series, W=300, legend_items=None, suffix="", rh=None, fixe
     return "".join(o), H
 
 
-def svg_donut(outer, inner, W=300, H=210):
-    """outer: [(label, value, colour)], inner: [(label, value, colour)]. 2025 Table 1.2 style."""
-    cx, cy, R1, R0, r1, r0 = W / 2, H / 2 + 4, 62, 42, 40, 20
+def svg_donut(outer, inner, W=300, H=210, compact=False):
+    """outer: [(label, value, colour)], inner: [(label, value, colour)]. 2025 Table 1.2 style.
+    compact (regional profiles): ring just above the legend, outer labels kept clear of the legend."""
+    cx, cy, R1, R0, r1, r0 = W / 2, (H - 22) / 2 + 2 if compact else H / 2 + 4, 62, 42, 40, 20
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>']
     def arcs(parts, ro, ri):
         tot = sum(v for _, v, _ in parts) or 1
@@ -2086,11 +2087,17 @@ def svg_donut(outer, inner, W=300, H=210):
     # outer labels, pushed apart on each side
     for side in (1, -1):
         ls = sorted([s for s in segs if (math.cos(s[3]) >= 0) == (side == 1)], key=lambda s: math.sin(s[3]))
-        last = -1e9
+        last, ys = -1e9, []
         for lab_, v, col, m in ls:
-            y = cy + (R1 + 10) * math.sin(m)
-            y = max(y, last + 22)
-            last = y
+            y = max(cy + (R1 + 10) * math.sin(m), last + 22)
+            ys.append(y); last = y
+        if compact:   # pull labels back up so none reaches the legend
+            ymax = H - 32
+            for i in range(len(ys) - 1, -1, -1):
+                ys[i] = min(ys[i], ymax - (len(ys) - 1 - i) * 22)
+            for i in range(len(ys)):   # and none above the top edge
+                ys[i] = max(ys[i], 10 + i * 22)
+        for (lab_, v, col, m), y in zip(ls, ys):
             ex = cx + side * (R1 + 34)
             px, py = cx + R1 * math.cos(m), cy + R1 * math.sin(m)
             o.append(f'<polyline points="{px:.1f},{py:.1f} {cx + side * (R1 + 8):.1f},{y:.1f} {ex:.1f},{y:.1f}" fill="none" stroke="{col}" stroke-width="0.7"/>')
@@ -3169,6 +3176,62 @@ def _cell(*blocks):
 DROPPED = []
 
 
+# Profile visuals (1 Dec 2026, Filip: apply to all profiles): tracker-style dot rows and the Annual Report ring chart
+CSO_COL = "#f2b36b"
+def svg_dots(rows_, cats, W=128, per=None, d=3.4):
+    """One dot per example (tracker style): filled blue country-led, teal institution-led, amber CSO/other;
+    a hollow dot = not using the Recommendations. cats: [(label, predicate)]."""
+    per = per or 16
+    lead_col = {"country": C_DARK, "institution": I_DARK, "cso": CSO_COL}
+    lines = []
+    for lab_, pred in cats:
+        ex = [r for r in rows_ if pred(r)]
+        ex.sort(key=lambda r: (["country", "institution", "cso"].index(_lead(r)) if _lead(r) in ("country", "institution", "cso") else 3, not _is1(r, "PRO09")))
+        lines.append((lab_, ex))
+    lw, gap = 50, 0.5
+    per = per if d == 3.4 else int((W - lw - 8) / (d + gap))
+    nrows = sum(max(1, math.ceil(len(ex) / per)) for _, ex in lines)
+    H = nrows * (d + gap) + len(lines) * 2.2 + 4
+    o = [f'<svg viewBox="0 0 {W} {H:.1f}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>']
+    y = 3
+    for lab_, ex in lines:
+        o.append(f'<text x="{lw - 2}" y="{y + d - 0.6:.1f}" font-size="4.6" fill="#333" text-anchor="end">{esc(lab_)}</text>')
+        for k, r in enumerate(ex):
+            cx = lw + (k % per) * (d + gap) + d / 2
+            cy = y + (k // per) * (d + gap) + d / 2
+            col = lead_col.get(_lead(r), "#9aa3b2")
+            if _is1(r, "PRO09"):
+                o.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{d / 2 - 0.15:.2f}" fill="{col}"/>')
+            else:
+                o.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{d / 2 - 0.45:.2f}" fill="#fff" stroke="{col}" stroke-width="0.6"/>')
+        last = lw + min(len(ex), per) * (d + gap) + 1.2
+        o.append(f'<text x="{last:.1f}" y="{y + d - 0.6:.1f}" font-size="4.6" font-weight="700" fill="#1d2c5b">{len(ex)}</text>')
+        y += max(1, math.ceil(len(ex) / per)) * (d + gap) + 2.2
+    o.append("</svg>")
+    return "".join(o)
+
+
+DOT_KEY = ('<div class="pflg dotkey" style="font-size:6pt;line-height:1.5"><span class="d" style="background:%s"></span>Country-led<span class="d" style="background:%s"></span>Institution-led'
+           '<span class="d" style="background:%s"></span>CSO-led or other<span class="d hol"></span>Not using the Recommendations</div>') % (C_DARK, I_DARK, CSO_COL)
+
+
+def donut_recs(r26):
+    """Annual Report Figure 3: outer ring = which Recommendations, inner ring = lead of the examples using them."""
+    use = [r for r in r26 if _is1(r, "PRO09")]
+    cols = {"IRRS": ("IRRS", "#1d2c5b"), "IRIS": ("IRIS", "#0f4fae"), "IROSS": ("IROSS", "#5a7cf2"),
+            "Mixed": ("Mixed", "#b9bec7"), "Undetermined": ("Undetermined*", "#9a9ea6")}
+    from collections import Counter
+    rc = Counter(_rec_cat(r) for r in use)
+    outer = [(cols[k][0], rc.get(k, 0), cols[k][1]) for k in cols]
+    lc = Counter(_lead(r) for r in use)
+    inner = [("Country-led", lc.get("country", 0), "#ee6b6b"), ("Institution-led", lc.get("institution", 0), "#62c9cf")]
+    if lc.get("cso"):
+        inner.append(("CSO-led or other", lc["cso"], CSO_COL))
+    svg, _ = svg_donut(outer, inner, W=300, H=152, compact=True)
+    return svg, len(use)
+
+
+
 def profile_page(code, name, short, grp, members, f, F, L, page, first):
     nm = len(members)
     sents = profile_text(f, short, nm, F, L)
@@ -3199,12 +3262,15 @@ def profile_page(code, name, short, grp, members, f, F, L, page, first):
     trend, _ = svg_pills([(str(y), [(a, c, C_LIGHT, C_DARK)]) for y, a, c in f["trend"]],
                          [("All examples", C_DARK, "ring"), ("Country-led", C_DARK, "dot")], W=170, H=100)
     wa = lambda k: "examples with an answer" if ch[k][0] != f["n"] else ""
-    cells = ['<div class="pfc">' + f'<h3>Examples per year, {F}–{L}</h3><div class="pfn">all examples and country-led examples</div>{trend}</div>',
-             _cell((f"Use of the Recommendations, {L}", *ch["use"], wa("use"), L),
-                   ("", *ch["which"], "examples using them", L, dict(sub="Which Recommendations"))),
-             _cell((f"Lead of the example, {L}", *ch["lead"], "", L),
-                   ("", *ch["src"], "one per example", L, dict(sub="Main data source or tool"))),
-             _mini("Populations covered", *ch["pop"], wa("pop"), L, multi=True),
+    ms = set(members)
+    r26 = [r for r in G.get("all", []) if _cty(r) in ms and r.get("year") == str(L)]
+    dn, nuse = donut_recs(r26)
+    srcs = [(k, (lambda k: (lambda r: _src_name(r) == k))(k)) for k in SRC_ORDER if any(_src_name(r) == k for r in r26)]
+    pops = [(lab_, (lambda k: (lambda r: _is1(r, f"PRO07.{k}")))(k)) for k, lab_ in POPS]
+    cells = [f'<div class="pfc"><h3>Examples per year, {F}–{L}</h3><div class="pfn">all examples and country-led examples</div>{trend}</div>',
+             f'<div class="pfc"><h3>Use of the Recommendations, {L}</h3><div class="pfn">{nuse} of {f["n"]} examples used them · outer ring: which ones; inner ring: who led</div>{dn}</div>',
+             f'<div class="pfc"><h3>Main data source or tool, {L}</h3><div class="pfn">n = {f["n"]} · each dot is an example</div>{svg_dots(r26, srcs)}{DOT_KEY}</div>',
+             f'<div class="pfc"><h3>Populations covered, {L}</h3><div class="pfn">n = {f["n"]} · each dot is an example; several answers possible</div>{svg_dots(r26, pops, d=2.5)}</div>',
              _mini("Phase of the example", *ch["phase"], wa("phase"), L),
              _mini("Uses of the results (top uses)", *ch["uses"], wa("uses"), L, multi=True),
              _cell(("Partnerships", *ch["part"], wa("part"), L),
@@ -3216,7 +3282,8 @@ def profile_page(code, name, short, grp, members, f, F, L, page, first):
     sub = f"{nm} member countries" + (f" ({grp})" if grp else "") + f" · GAIN {F}–{L}"
     out_ = FRAME_OUT.get(code)
     foot = [f"Members: {PROF_SRC.get(code, '')} Examples are counted for the country they were reported for; global and regional examples are not included. "
-            "Country-led: led by the national statistical system. Mixed: more than one of the IRRS, IRIS and IROSS. "
+            "Country-led: led by the national statistical system. Mixed: more than one of the IRRS, IRIS and IROSS; *Undetermined: the set used could not be identified. "
+            "Ring chart: examples using the Recommendations. Dot charts: one dot per example, coloured by lead; a hollow dot did not use the Recommendations. "
             f"Charts: examples reported in {L} (n); shares are of the base on each chart, all {L} examples unless stated. "
             "Tools and Other: strategy, guidance/toolkit, workshop/training and other. Support from partners: examples answering on the type of support. "
             "Top challenges: examples that faced challenges and named them. Charts with a base under three are not shown.",
@@ -3293,6 +3360,9 @@ PCSS = r"""
 .pfmaps.wide { grid-template-columns: 1fr; row-gap: 1.6mm; }
 .pfmaps h3, .pfc h3 { font-size: 7.6pt; color: var(--navy); margin: 0 0 .6mm; font-weight: 800; line-height: 1.2; }
 .pfmaps svg { display: block; }
+.dotkey .d { display: inline-block; width: 2.2mm; height: 2.2mm; border-radius: 50%; margin: 0 1mm 0 2.5mm; vertical-align: -0.3mm; }
+.dotkey .d:first-child { margin-left: 0; }
+.dotkey .d.hol { background: #fff; border: .25mm solid #3d6cc0; }
 .pflg { font-size: 6.2pt; color: #3c4358; line-height: 1.5; margin-top: .6mm; }
 .pflg i { display: inline-block; width: 2.8mm; height: 2.2mm; border-radius: .4mm; margin: 0 .8mm 0 2mm; vertical-align: -.4mm; }
 .pflg i:first-of-type { margin-left: 0; }
@@ -3305,7 +3375,7 @@ PCSS = r"""
 .pfc svg { display: block; }
 .pfn { font-size: 6pt; color: #6b7385; margin: 0 0 .5mm; }
 .pfsub { height: 1.6mm; }
-.pfsech { font-size: 15pt; margin: 0 0 2mm; }
+.pfsech { font-size: 15pt; margin: -3mm 0 .6mm; }
 .pfn b { color: var(--navy); font-weight: 800; font-size: 6.6pt; }
 .pfnone { font-size: 7pt; color: #6b7385; font-style: italic; padding: .8mm 0; }
 .prof .foot { font-size: 5.9pt; line-height: 1.3; margin-top: 2mm; }

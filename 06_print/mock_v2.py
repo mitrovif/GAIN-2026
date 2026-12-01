@@ -20,58 +20,7 @@ F, L = yrs[0], yrs[-1]
 bp.G.update(L=L, F=F, csv=csvp, all=roster, rows=[r for r in roster if r["year"] == str(L)])
 
 
-# ---------------------------------------------------------------- tracker-style dot units
-def svg_dots(rows_, cats, W=128, per=None, d=3.4):
-    """One dot per example (tracker style): filled blue country-led, teal institution-led, amber CSO/other;
-    a hollow dot = not using the Recommendations. cats: [(label, predicate)]."""
-    per = per or 16
-    lead_col = {"country": C_DARK, "institution": I_DARK, "cso": CSO}
-    lines = []
-    for lab_, pred in cats:
-        ex = [r for r in rows_ if pred(r)]
-        ex.sort(key=lambda r: (["country", "institution", "cso"].index(bp._lead(r)) if bp._lead(r) in ("country", "institution", "cso") else 3, not bp._is1(r, "PRO09")))
-        lines.append((lab_, ex))
-    lw, gap = 50, 0.5
-    per = per if d == 3.4 else int((W - lw - 8) / (d + gap))
-    nrows = sum(max(1, math.ceil(len(ex) / per)) for _, ex in lines)
-    H = nrows * (d + gap) + len(lines) * 2.2 + 2
-    o = [f'<svg viewBox="0 0 {W} {H:.1f}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>']
-    y = 1
-    for lab_, ex in lines:
-        o.append(f'<text x="{lw - 2}" y="{y + d - 0.6:.1f}" font-size="4.6" fill="#333" text-anchor="end">{esc(lab_)}</text>')
-        for k, r in enumerate(ex):
-            cx = lw + (k % per) * (d + gap) + d / 2
-            cy = y + (k // per) * (d + gap) + d / 2
-            col = lead_col.get(bp._lead(r), "#9aa3b2")
-            if bp._is1(r, "PRO09"):
-                o.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{d / 2 - 0.15:.2f}" fill="{col}"/>')
-            else:
-                o.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{d / 2 - 0.45:.2f}" fill="#fff" stroke="{col}" stroke-width="0.6"/>')
-        last = lw + min(len(ex), per) * (d + gap) + 1.2
-        o.append(f'<text x="{last:.1f}" y="{y + d - 0.6:.1f}" font-size="4.6" font-weight="700" fill="#1d2c5b">{len(ex)}</text>')
-        y += max(1, math.ceil(len(ex) / per)) * (d + gap) + 2.2
-    o.append("</svg>")
-    return "".join(o)
-
-
-DOT_KEY = ('<div class="pflg dotkey" style="font-size:6pt;line-height:1.5"><span class="d" style="background:%s"></span>Country-led<span class="d" style="background:%s"></span>Institution-led'
-           '<span class="d" style="background:%s"></span>CSO-led or other<span class="d hol"></span>Not using the Recommendations</div>') % (C_DARK, I_DARK, CSO)
-
-
-def donut_recs(r26):
-    """Annual Report Figure 3: outer ring = which Recommendations, inner ring = lead of the examples using them."""
-    use = [r for r in r26 if bp._is1(r, "PRO09")]
-    cols = {"IRRS": ("IRRS", "#1d2c5b"), "IRIS": ("IRIS", "#0f4fae"), "IROSS": ("IROSS", "#5a7cf2"),
-            "Mixed": ("Mixed", "#b9bec7"), "Undetermined": ("Undetermined*", "#9a9ea6")}
-    from collections import Counter
-    rc = Counter(bp._rec_cat(r) for r in use)
-    outer = [(cols[k][0], rc.get(k, 0), cols[k][1]) for k in cols]
-    lc = Counter(bp._lead(r) for r in use)
-    inner = [("Country-led", lc.get("country", 0), "#ee6b6b"), ("Institution-led", lc.get("institution", 0), "#62c9cf")]
-    if lc.get("cso"):
-        inner.append(("CSO-led or other", lc["cso"], CSO))
-    svg, _ = bp.svg_donut(outer, inner, W=300, H=170)
-    return svg, len(use)
+svg_dots, DOT_KEY, donut_recs = bp.svg_dots, bp.DOT_KEY, bp.donut_recs   # moved to build_print2026.py on 1 Dec 2026
 
 
 # ---------------------------------------------------------------- profile page v2
