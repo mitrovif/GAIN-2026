@@ -2457,6 +2457,36 @@ def svg_region_map(geo, fr, fills, uid, rings=(), labels=None):
 
 OFFMAP = []
 
+# Zoom insets on the examples map where small members crowd together (request 1 Dec 2026):
+# code: (inset title, (lon min, lon max), (lat min, lat max), corner of the main map it sits in, inset width in map units)
+INSETS = {"ESCWA": ("Levant", (32.6, 39.6), (29.0, 37.6), "bl", 19.0),
+          "ECLAC": ("Caribbean", (-86.0, -59.0), (9.5, 24.5), "bl", 34.0)}
+
+
+def add_inset(code, geo, fr, svg, fills, uid, rings=(), labels=None):
+    """Draw INSETS[code] as a zoomed map in a corner of the examples map, with a box on the main map showing its area."""
+    if code not in INSETS:
+        return svg
+    title, lon, lat, corner, wi = INSETS[code]
+    g2 = dict(geo, lon=lon, lat=lat)
+    keep = list(OFFMAP)
+    f2 = map_frame(g2, wi, (0, 99))
+    f2 = map_frame(g2, wi, (f2["H"] / wi, f2["H"] / wi))
+    inner = svg_region_map(g2, f2, fills, uid + "i", rings=rings, labels=labels)
+    OFFMAP.clear(); OFFMAP.extend(keep)
+    W, H, P = fr["W"], fr["H"], fr["P"]
+    hi = f2["H"]; m = 1.2; th = 3.2
+    x = m if corner in ("bl", "tl") else W - wi - m
+    y = H - hi - m if corner in ("bl", "br") else m + th
+    (x0, y0), (x1, y1) = P(lon[0], lat[1]), P(lon[1], lat[0])
+    box = (f'<rect x="{x0:.2f}" y="{y0:.2f}" width="{x1 - x0:.2f}" height="{y1 - y0:.2f}" fill="none" stroke="#53627f" stroke-width="0.3" stroke-dasharray="0.8,0.5"/>')
+    inner = inner.replace("<svg ", f'<svg x="{x:.2f}" y="{y:.2f}" width="{wi:.2f}" height="{hi:.2f}" ', 1).replace(' width="100%"', "", 1)
+    lab = (f'<rect x="{x:.2f}" y="{y - th:.2f}" width="{wi:.2f}" height="{th:.2f}" fill="#fff"/>'
+           f'<text x="{x + 0.8:.2f}" y="{y - 0.9:.2f}" font-size="2.2" font-weight="700" fill="#53627f">{esc(title)} (enlarged)</text>')
+    frame = f'<rect x="{x - 0.15:.2f}" y="{y - th - 0.15:.2f}" width="{wi + 0.3:.2f}" height="{hi + th + 0.3:.2f}" fill="#fff" stroke="#53627f" stroke-width="0.35"/>'
+    k = svg.rfind("</svg>")
+    return svg[:k] + box + frame + lab + inner + svg[k:]
+
 
 def _bin(v):
     return next(b for b in MAP_BINS if b[0] <= v <= b[1])
@@ -2677,6 +2707,7 @@ def profile_page(code, name, short, grp, members, f, F, L, page, first):
     m1 = svg_region_map(geo, fr, {}, f"{code}1")
     fills = {c: _bin(f["cnt_all"].get(c, 0))[3] for c in members}
     m2 = svg_region_map(geo, fr, fills, f"{code}2", rings=f["rec_c"], labels=dict(f["cnt26"]))
+    m2 = add_inset(code, geo, fr, m2, fills, f"{code}2", rings=f["rec_c"], labels=dict(f["cnt26"]))
     off = [c for c in OFFMAP if f["cnt_all"].get(c)]
     sw = lambda col, extra="": f'<i style="background:{col}{extra}"></i>'
     lg1 = (f'<div class="pflg">{sw(MAP_MEMBER)}Member country{sw(MAP_OTHER)}Not a member'
@@ -2711,6 +2742,7 @@ def profile_page(code, name, short, grp, members, f, F, L, page, first):
             "Tools and Other: strategy, guidance/toolkit, workshop/training and other. Support from partners: examples answering on the type of support. "
             "Top challenges: examples that faced challenges and named them. Charts with a base under three are not shown.",
             f"Maps: members shaded by GAIN examples {F}–{L} (all leads); circles: examples in {L}; dots: members too small to show."
+            + (f" The {INSETS[code][0]} is enlarged in the corner of the examples map; the dashed box shows its area." if code in INSETS else "")
             + (" Members with examples outside the frame: " + "; ".join(f"{c}, " + (f"{f['cnt_all'][c]} example{'s' if f['cnt_all'][c] != 1 else ''} {F}–{L}" if f['cnt_all'].get(c) else "no example")
                                                   + (f" ({f['cnt26'][c]} in {L})" if f['cnt26'].get(c) else "")
                                                   + (", using the Recommendations in a country-led example" if c in f['rec_c'] else "")
