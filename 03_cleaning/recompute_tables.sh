@@ -14,7 +14,11 @@ mkdir -p "$Y/10 Data/01 Analysis Ready Files" "$Y/08 Output/13 Export Tables" "$
 cp "$B/05 Data Collection/Data Archive/"Global_Annual_Inclusion_Survey_2026*.xlsx "$Y/05 Data Collection/Data Archive/"
 python3 -I "$B/06 Data Cleaning/11 Script/export_decisions.py" "$DUMP" "$B/06 Data Cleaning/01 Input/GAIN_2026_review_decisions.csv"
 cd /tmp && GAIN_OUT="$Y/10 Data/01 Analysis Ready Files" Rscript "$B/06 Data Cleaning/11 Script/GAIN_2026_Clean.R" > "$WORK/clean.log" 2>&1
-rm -rf "$WORK/scripts"; cp -R "$B/08 Output/11 Script/GAIN Tables 2026" "$WORK/scripts"
+# 1 Dec 2026: two versions of the tables. TABLES=legacy (default): "GAIN Tables 2026 Legacy", one table per script as before
+# the merges; TABLES=altA: "GAIN Tables 2026 Alternative A (merged)". The print layout follows the same choice.
+TABLES="${TABLES:-legacy}"
+if [ "$TABLES" = "altA" ]; then TDIR="GAIN Tables 2026 Alternative A (merged)"; PRINTV=""; else TDIR="GAIN Tables 2026 Legacy"; PRINTV="legacy"; fi
+rm -rf "$WORK/scripts"; cp -R "$B/08 Output/11 Script/$TDIR" "$WORK/scripts"
 cd "$WORK/scripts" && RSTUDIO_PANDOC=/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/aarch64 GAIN_SCRIPTS_DIR="$WORK/scripts" GAIN_BASE_DIR="$Y" \
   Rscript -e 'source("AR.0.1 Intro_20260511TU.R")' > "$WORK/tables.log" 2>&1
 rm -f "$DESK/tables/"ar.*.html; cp "$Y/08 Output/13 Export Tables/"ar.*.html "$DESK/tables/"
@@ -30,8 +34,9 @@ python3 -I "$B/06 Data Cleaning/11 Script/add_questions.py" "$DESK/freq/freq.jso
 python3 -I "$B/06 Data Cleaning/11 Script/add_samples.py" "$DESK/freq/freq.json" "$Y/10 Data/01 Analysis Ready Files" > "$WORK/samples.log" 2>&1 || echo "data snippets failed (see $WORK/samples.log)"
 # check each 2026 difference against the 2025 and 2026 Kobo forms, and value types
 python3 -I "$B/06 Data Cleaning/11 Script/add_qc.py" "$DESK/freq/freq.json" "$Y/10 Data/01 Analysis Ready Files" "$B/../EGRISS GAIN Survey 2025/14 Evaluation/03 Evaluation Implementation/Kobo Survey/GAIN_2026_Kobo_File.xlsx" "$B/01 Annexes/03A Online Survey/2026 GAIN KoBo QRE/v26/GAIN 2026 - v43 arm 2.xlsx" > "$WORK/qc.log" 2>&1 || echo "form check failed (see $WORK/qc.log)"
-[ -f "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" ] && python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" "$DESK/tables" "$Y/10 Data/01 Analysis Ready Files/analysis_ready_group_roster.csv" > "$WORK/print.log" 2>&1 || true
+[ -f "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" ] && GAIN_PRINT_VERSION="$PRINTV" python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_print2026.py" "$DESK/tables" "$Y/10 Data/01 Analysis Ready Files/analysis_ready_group_roster.csv" > "$WORK/print.log" 2>&1 || true
 # copy to OneDrive, retrying (OneDrive times out on files it is still syncing)
+[ "$TABLES" = "altA" ] && echo "note: Alternative A outputs are copied to the top level of 13 Export Tables; move them to its subfolder if Legacy stays the main set"
 for sub in "10 Data/01 Analysis Ready Files" "08 Output/13 Export Tables"; do
   for f in "$Y/$sub"/*; do for t in 1 2 3 4; do cp "$f" "$B/$sub/" 2>/dev/null && break; sleep 3; done; done
 done

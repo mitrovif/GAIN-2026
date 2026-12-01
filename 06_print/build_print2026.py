@@ -1909,6 +1909,29 @@ SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", 
              "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
 CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1", "6.2"}   # 1 Dec 2026: 6.1 now planned versus reported, 6.2 2025 versus 2026
 
+# ---------------------------------------------------------------------------
+# LEGACY VERSION (1 Dec 2026, Filip): GAIN_PRINT_VERSION=legacy builds the print from the Legacy R tables
+# ("GAIN Tables 2026 Legacy": one table per script, before the merges of 1 Dec 2026). The tables that differ
+# from the merged version take their draft text and chart from the 30 Nov 2026 builder
+# (build_print2026_legacy_text.py); no lead-as-columns, no 2.12.d/2.13/6.1/6.2 extras, 1.4.a keeps its name.
+# The regional profiles and everything else are the same in both versions.
+LEGACY = os.environ.get("GAIN_PRINT_VERSION", "").lower() == "legacy"
+LEG_IDS = {"1.4.a", "1.4.b", "1.5", "1.7.a", "2.2", "2.3", "2.4", "2.8", "2.9", "2.11", "2.12.a", "2.12.b", "2.12.c",
+           "2.12.d", "2.13", "2.14.a", "2.14.b", "2.14.c", "4.2", "5.1", "5.2", "6.1", "6.2"}
+LB = None
+if LEGACY:
+    import importlib.util as _ilu
+    _sp = _ilu.spec_from_file_location("bp_legacy_text", os.path.join(HERE, "build_print2026_legacy_text.py"))
+    LB = _ilu.module_from_spec(_sp); _sp.loader.exec_module(LB)
+    LEG_IDS = {k for k in LEG_IDS if k in LB.TEXT}
+    TEXT.update({k: LB.TEXT[k] for k in LEG_IDS})
+    CHARTED = (CHARTED - LEG_IDS) | (LB.CHARTED & LEG_IDS)
+    SHORT = (SHORT - LEG_IDS) | (LB.SHORT & LEG_IDS)
+    NOT_REPLICA = set()
+    FORCE_NLAB = {}
+    EXTRAS = {}
+
+
 
 def ref_line(tid):
     if tid in REF25:
@@ -2399,6 +2422,8 @@ KEEP_LAST = r"^(main source, |cumulative )"   # 1 Dec 2026: columns that follow 
 
 # 1 Dec 2026 (Filip): tables shown with lead as column groups, country-led first, then institution-led, then all examples.
 PIVOT = {"2.6", "2.7", "6.1"}
+if LEGACY:
+    PIVOT = set()
 PIVOT_LEADS = [("country", "Country-led"), ("institution", "Institution-led"), ("cso", "CSO-led or other"), ("overall", "All examples")]
 
 
@@ -2670,7 +2695,7 @@ def svg_map(counts, W=210):
 # ============================================================================
 REG_CSV_DEFAULT = os.path.join(os.path.expanduser("~"), "Library", "CloudStorage", "OneDrive-SharedLibraries-UNHCR 2",
                                "EGRISS Secretariat - Documents", "905 - Implementation of Recommendations", "01_GAIN Survey",
-                               "Integration & GAIN Survey", "EGRISS GAIN Survey 2026", "08 Output", "11 Script", "GAIN Tables 2026",
+                               "Integration & GAIN Survey", "EGRISS GAIN Survey 2026", "08 Output", "11 Script", "GAIN Tables 2026 Legacy",
                                "regional_bodies.csv")
 # body key in the CSV -> (name in the header, short name in the text, group label or "")
 BODIES = [("ESCWA", "Economic and Social Commission for Western Asia (ESCWA)", "ESCWA", "Arab States"),
@@ -3560,6 +3585,8 @@ def main():
     rl = [r for r in roster if r["year"] == str(L)]
     G["rows"] = rl   # current-year examples, for tables built straight from the data (2.12.a, 2.12.b, ...)
     G["all"] = roster   # all years, for the regional profiles
+    if LEGACY:
+        LB.G = G   # the 30 Nov text generators read the same data
     n_cty = len({r["mcountry"] for r in rl if r["mcountry"].strip()})
 
     # --- tables -------------------------------------------------------------
@@ -3596,7 +3623,7 @@ def main():
         lo, hi = (60, 100) if t.id in SHORT else (120, 220)
         if t._gen and not (lo - 10 <= t._words <= hi + 30):
             qa(t.id, f"draft text has {t._words} words (target {lo}-{hi})")
-        t._svg, hu = chart_for(t) if t.id in CHARTED else ("", 0)
+        t._svg, hu = ((LB.chart_for(t) if LEGACY and t.id in LEG_IDS else chart_for(t)) if t.id in CHARTED else ("", 0))
         t._foot = footnote(t, bool(t._svg) and t.id not in NOT_REPLICA)
         t._pre = t._post = t._side = ("", 0)
         if t.id in EXTRAS:
@@ -3836,7 +3863,8 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 {''.join(out)}
 {JS}
 </body></html>"""
-    doc = ren_ids(doc)   # 1 Dec 2026 (Filip): Table 1.4.a is called Table 1.4
+    if not LEGACY:
+        doc = ren_ids(doc)   # 1 Dec 2026 (Filip): Table 1.4.a is called Table 1.4
     dest = os.path.join(tdir, "print.html")
     open(dest, "w", encoding="utf-8").write(doc)
     if profs:   # standalone page with the profile pages only, for the portal
