@@ -29,8 +29,35 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 message("Kobo export: ", basename(export_file))
 
 # ---------- helpers ----------
-strip <- function(x) x %>% str_replace_all("<[^>]+>", "") %>% str_replace_all("\\$\\{[^}]+\\}", "X") %>% str_squish() %>% str_to_lower()
-read_sheet <- function(sheet) { d <- read_excel(export_file, sheet = sheet, col_types = "text", .name_repair = "minimal"); attr(d, "lab") <- strip(names(d)); d }
+strip <- function(x) x %>% str_replace_all("<[^>]+>", "") %>% str_replace_all("\\*\\*", "") %>% str_replace_all("\\$\\{[^}]+\\}", "X") %>% str_squish() %>% str_to_lower()   # 1 Dec 2026: also drops markdown bold (**...**), used in the ESCWA form
+# 1 Dec 2026 (data cleaning issue 13): the ESCWA Kobo form ("GAIN 2026 + ESCWA regional module") has the same GAIN questions
+# and was not read before. Its rows are added to every sheet of the main export: each main column takes the ESCWA column with
+# the same label (formatting removed; the k-th column of a label takes the k-th one), the ESCWA module (ESC_ questions) is not
+# read, and ESCWA row numbers (_index, _parent_index) get ESCWA_OFFSET added so they never meet the main form's.
+# The ESCWA form has no consent question (INT02 stays empty, so its forms count as consenting) and no text on how results are used (PRO14C).
+escwa_file <- list.files(file.path(y26, "05 Data Collection", "Data Archive"), pattern = "^GAIN_2026__ESCWA.*\\.xlsx$", full.names = TRUE) %>% sort() %>% tail(1)
+ESCWA_OFFSET <- 9000
+if (length(escwa_file)) message("ESCWA Kobo export: ", basename(escwa_file))
+read_one <- function(f, sheet) read_excel(f, sheet = sheet, col_types = "text", .name_repair = "minimal")
+read_sheet <- function(sheet) {
+  d <- read_one(export_file, sheet); lab <- strip(names(d))
+  sname <- if (is.numeric(sheet)) excel_sheets(export_file)[sheet] else sheet
+  if (length(escwa_file) && (is.numeric(sheet) || sname %in% excel_sheets(escwa_file))) {
+    e <- read_one(escwa_file, sheet); le <- strip(names(e))
+    key <- function(l) paste0(l, "#", ave(seq_along(l), l, FUN = seq_along))
+    pos <- match(key(lab), key(le))
+    # main-form columns with no same-label column in the ESCWA form, taken from the ESCWA question that holds the same answer
+    alias <- c("pro09" = "^when preparing and implementing x, have you included components from")   # use of the Recommendations (main: calculated PRO09, 01/02/08; ESCWA: the question, Yes/No/Don't know)
+    for (k in names(alias)) { j <- which(lab == k & is.na(pos)); i <- which(str_detect(le, alias[[k]])); if (length(j) && length(i)) pos[j[1]] <- i[1] }
+    cols <- lapply(seq_along(lab), function(j) {
+      v <- if (is.na(pos[j])) rep(NA_character_, nrow(e)) else e[[pos[j]]]
+      if (names(d)[j] %in% c("_index", "_parent_index")) v <- ifelse(is.na(v), v, as.character(as.numeric(v) + ESCWA_OFFSET))
+      v })
+    d <- tibble::as_tibble(setNames(lapply(seq_along(lab), function(j) c(d[[j]], cols[[j]])), names(d)), .name_repair = "minimal")
+    message("  ", sname, ": ", nrow(e), " ESCWA rows added (", sum(!is.na(pos)), " of ", length(lab), " columns found in the ESCWA form)")
+  }
+  attr(d, "lab") <- lab; d
+}
 # column whose stripped label matches `pat` (regex); nth match; NA vector if absent
 pick <- function(d, pat, nth = 1, fixed = FALSE) {
   i <- which(if (fixed) attr(d, "lab") == strip(pat) else str_detect(attr(d, "lab"), pat))

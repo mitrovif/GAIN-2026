@@ -12,6 +12,7 @@ B="$HOME/Library/CloudStorage/OneDrive-SharedLibraries-UNHCR 2/EGRISS Secretaria
 Y="$WORK/EGRISS GAIN Survey 2026"
 mkdir -p "$Y/10 Data/01 Analysis Ready Files" "$Y/08 Output/13 Export Tables" "$Y/05 Data Collection/Data Archive" "$DESK/tables"
 cp "$B/05 Data Collection/Data Archive/"Global_Annual_Inclusion_Survey_2026*.xlsx "$Y/05 Data Collection/Data Archive/"
+cp "$B/05 Data Collection/Data Archive/"GAIN_2026__ESCWA*.xlsx "$Y/05 Data Collection/Data Archive/" 2>/dev/null || true   # 1 Dec 2026: the ESCWA form (Table 5.2 reads its pledge links)
 python3 -I "$B/06 Data Cleaning/11 Script/export_decisions.py" "$DUMP" "$B/06 Data Cleaning/01 Input/GAIN_2026_review_decisions.csv"
 cd /tmp && GAIN_OUT="$Y/10 Data/01 Analysis Ready Files" Rscript "$B/06 Data Cleaning/11 Script/GAIN_2026_Clean.R" > "$WORK/clean.log" 2>&1
 # 1 Dec 2026: two versions of the tables. TABLES=legacy (default): "GAIN Tables 2026 Legacy", one table per script as before

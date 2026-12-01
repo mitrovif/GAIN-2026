@@ -17,6 +17,18 @@ suppressPackageStartupMessages({
 # 1 Dec 2026 (data issue): this read the 29 Nov export by name, so later exports were missed; now the newest export in the archive
 kobo_export52 <- tail(sort(list.files("EGRISS GAIN Survey 2026/05 Data Collection/Data Archive", pattern = "^Global_Annual_Inclusion_Survey_2026.*\\.xlsx$", full.names = TRUE)), 1)
 final_version_data  <- read_excel(kobo_export52, sheet = 'GRF06_roster')
+# 1 Dec 2026 (data cleaning issue 13): add the pledge links of the ESCWA Kobo form, as the cleaning does: columns matched by
+# label (formatting removed), row numbers +9000 so they point to the ESCWA forms in the analysis-ready files
+escwa52 <- tail(sort(list.files("EGRISS GAIN Survey 2026/05 Data Collection/Data Archive", pattern = "^GAIN_2026__ESCWA.*\\.xlsx$", full.names = TRUE)), 1)
+if (length(escwa52) && "GRF06_roster" %in% excel_sheets(escwa52)) {
+  lab52 <- function(x) tolower(trimws(gsub("\\s+", " ", gsub("\\*\\*", "", gsub("<[^>]+>", "", x)))))
+  e52 <- read_excel(escwa52, sheet = "GRF06_roster", col_types = "text")
+  m52 <- match(lab52(names(final_version_data)), lab52(names(e52)))
+  e52 <- as_tibble(setNames(lapply(seq_along(m52), function(j) if (is.na(m52[j])) rep(NA, nrow(e52)) else e52[[m52[j]]]), names(final_version_data)))
+  for (v in intersect(c("_index", "_parent_index"), names(e52))) e52[[v]] <- as.character(as.numeric(e52[[v]]) + 9000)
+  final_version_data <- bind_rows(mutate(final_version_data, across(everything(), as.character)), e52)
+  message("AR.5.2: ", nrow(e52), " pledge links added from the ESCWA form")
+}
 in_main_path        <- file.path(working_dir, "analysis_ready_main_roster.xlsx")
 in_group_path       <- file.path(working_dir, "analysis_ready_group_roster.xlsx")
 

@@ -3400,7 +3400,7 @@ PCSS = r"""
 .pfc svg { display: block; }
 .pfn { font-size: 6pt; color: #6b7385; margin: 0 0 .5mm; }
 .pfsub { height: 1.6mm; }
-.pfsech { font-size: 15pt; margin: -3mm 0 .6mm; }
+.pfsech { font-size: 14pt; margin: -4.4mm 0 .2mm; line-height: 1.1; }
 .pfn b { color: var(--navy); font-weight: 800; font-size: 6.6pt; }
 .pfnone { font-size: 7pt; color: #6b7385; font-style: italic; padding: .8mm 0; }
 .prof .foot { font-size: 5.9pt; line-height: 1.3; margin-top: 2mm; }
@@ -3573,6 +3573,17 @@ def word_count(key, paras):
     return len(re.findall(r"[A-Za-z0-9’'’-]+", plain(key + " " + " ".join(paras))))
 
 
+# English titles for 2026 examples reported in Arabic in the ESCWA Kobo form (translated by Claude, 1 Dec 2026)
+TITLE_EN = {
+    "تم تنفيذ مسح تتبع النزوح 2024 حسب الفئات العمرية وبلد الإقامة وفترة النزوح وتحديد أسباب النزوح": "Displacement tracking survey 2024 (by age group, place of residence, length of displacement and reasons for displacement)",
+    "تم": "Displacement data collected at governorate level",
+    "تم تنفيذ مسح تتبع النازحين بابريل2026": "IDP tracking survey, April 2026",
+    "البحث الوطني حول الهجرة الداخلية 2027 – مرحلة التصميم والتخطيط": "National Internal Migration Survey 2027 (design and planning)",
+    "التقرير الموضوعاتي حول الهجرة انطلاقًا من نتائج الإحصاء العام للسكان والسكنى 2024": "Thematic report on migration from the 2024 General Population and Housing Census",
+    "المشاركة في الورشة الإقليمية للإسكوا حول إدماج مصادر البيانات في الإحصاءات الديموغرافية والاجتماعية (القاهرة، نونبر 2026)": "Participation in the ESCWA regional workshop on integrating data sources in demographic and social statistics (Cairo, November 2026)",
+}
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -3584,6 +3595,10 @@ def main():
     L = G["L"]
     rl = [r for r in roster if r["year"] == str(L)]
     G["rows"] = rl   # current-year examples, for tables built straight from the data (2.12.a, 2.12.b, ...)
+    for r in roster:   # 1 Dec 2026: English titles for examples reported in Arabic (ESCWA form), used in the draft texts
+        for k in ("PRO02A", "PRO03", "project"):
+            if r.get(k, "").strip() in TITLE_EN:
+                r[k] = TITLE_EN[r[k].strip()]
     G["all"] = roster   # all years, for the regional profiles
     if LEGACY:
         LB.G = G   # the 30 Nov text generators read the same data
