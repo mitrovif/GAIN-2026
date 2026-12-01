@@ -7,7 +7,10 @@
 #     "Please specify the other official purpose" coded by hand into one theme per answer
 #   - updates on examples reported in 2023-2025: UPD04_other_cat (analysis_ready_updates_2026.xlsx), coded the same way
 # Rows: the eight themes in a fixed order, then Total. Columns: new examples by lead, updates by lead, all.
-# The English text of the answers (PRO14B_other_en / UPD04_other_en) is listed in Table 2.12.d.
+# The English text of the answers (PRO14B_other_en / UPD04_other_en) is written to aux_2.12.d.csv by AR.2.12.d.
+# 1 Dec 2026 (review note, "expand a bit from the previous two"): two column groups are added, the breakdowns that
+# Tables 2.12.a and 2.12.b (now Table 2.12) had and this table lacked: new examples by use of the Recommendations
+# (PRO09: using / not using and other), and updates by the GAIN round in which the example was first reported (ref_year).
 # ============================================================================================================
 
 # Read into their own objects so the shared group_roster used by later scripts is not changed
@@ -45,10 +48,10 @@ lead12c <- function(x) case_when(
 # One row per coded answer: source, lead, theme
 new12c <- oth12c_roster %>%
   filter(year == survey_year, !is.na(PRO14B_other_cat)) %>%
-  transmute(lead = lead12c(g_conled), theme = PRO14B_other_cat)
+  transmute(lead = lead12c(g_conled), theme = PRO14B_other_cat, rec = ifelse(PRO09 %in% 1, "using", "not"))
 upd12c <- oth12c_updates %>%
   filter(!is.na(UPD04_other_cat)) %>%
-  transmute(lead = lead12c(g_conled), theme = UPD04_other_cat)
+  transmute(lead = lead12c(g_conled), theme = UPD04_other_cat, round = ref_year)
 
 # Every coded theme must be one of the eight
 bad12c <- setdiff(c(new12c$theme, upd12c$theme), themes12c)
@@ -58,6 +61,8 @@ cnt12c <- function(d, ld = NULL) {
   if (!is.null(ld)) d <- d %>% filter(lead == ld)
   as.integer(table(factor(d$theme, levels = themes12c)))
 }
+cnt_by12c <- function(d, col, val) as.integer(table(factor(d$theme[d[[col]] %in% val], levels = themes12c)))
+rounds12c <- sort(unique(oth12c_updates$ref_year))
 
 oth12c_table <- tibble(
   theme = themes12c,
@@ -65,11 +70,16 @@ oth12c_table <- tibble(
   n_i   = cnt12c(new12c, "i"),
   n_o   = cnt12c(new12c, "o"),
   n_t   = cnt12c(new12c),
+  r_u   = cnt_by12c(new12c, "rec", "using"),
+  r_n   = cnt_by12c(new12c, "rec", "not"),
   u_c   = cnt12c(upd12c, "c"),
   u_i   = cnt12c(upd12c, "i"),
   u_t   = cnt12c(upd12c)
-) %>%
-  mutate(all = n_t + u_t)
+)
+for (y in rounds12c) oth12c_table[[paste0("y", y)]] <- cnt_by12c(upd12c, "round", y)
+oth12c_table <- oth12c_table %>% mutate(all = n_t + u_t)
+stopifnot(all(oth12c_table$r_u + oth12c_table$r_n == oth12c_table$n_t),
+          all(rowSums(oth12c_table[, paste0("y", rounds12c), drop = FALSE]) == oth12c_table$u_t))
 oth12c_table <- bind_rows(
   oth12c_table,
   oth12c_table %>% summarise(across(-theme, sum)) %>% mutate(theme = lab_total12c, .before = 1)
@@ -99,16 +109,19 @@ if (contr12c$new_coded != contr12c$new_x || contr12c$upd_coded != contr12c$upd_x
   message("AR.2.12.c: coded answers differ from the 'other official purpose' option (new ", contr12c$new_coded, " vs ",
           contr12c$new_x, "; updates ", contr12c$upd_coded, " vs ", contr12c$upd_x, ")")
 
+oth12c_table <- oth12c_table %>% select(theme, n_c, n_i, n_o, n_t, r_u, r_n, u_c, u_i, u_t, all_of(paste0("y", rounds12c)), all)
+ncol_y12c <- length(rounds12c)
 ar.2.12.c <- flextable(oth12c_table) %>%
-  set_header_labels(
+  set_header_labels(values = c(list(
     theme = "Theme",
     n_c = "Country-led", n_i = "Institution-led", n_o = "CSO-led or other", n_t = "Total",
+    r_u = "Using the Recommendations", r_n = "Not using the Recommendations and other*",
     u_c = "Country-led", u_i = "Institution-led", u_t = "Total",
-    all = "All"
-  ) %>%
+    all = "All"), setNames(as.list(paste("GAIN", rounds12c)), paste0("y", rounds12c)))) %>%
   add_header_row(
-    values = c("", head_new12c, head_upd12c, ""),
-    colwidths = c(1, 4, 3, 1)
+    values = c("", paste0(head_new12c, ", by example lead"), paste0(head_new12c, ", by use of the Recommendations"),
+               paste0(head_upd12c, ", by example lead"), paste0(head_upd12c, ", by round first reported"), ""),
+    colwidths = c(1, 4, 2, 3, ncol_y12c, 1)
   ) %>%
   theme_vanilla() %>%
   fontsize(size = 10, part = "all") %>%
@@ -117,29 +130,29 @@ ar.2.12.c <- flextable(oth12c_table) %>%
   align(part = "header", i = 1, align = "center") %>%
   autofit() %>%
   width(j = 1, width = 2.4) %>%
-  width(j = 2:8, width = 0.8) %>%
-  width(j = 9, width = 0.7) %>%
+  width(j = 2:(ncol(oth12c_table) - 1), width = 0.75) %>%
+  width(j = ncol(oth12c_table), width = 0.7) %>%
   border_outer(border = fp_border(color = "black", width = 2)) %>%
   border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
   fontsize(size = 10, part = "header") %>%
   fontsize(size = 10, part = "body") %>%
-  bg(bg = "#c9daf8", j = c(5, 8), part = "body") %>%
-  bold(j = 9, part = "body") %>%
+  bg(bg = "#c9daf8", j = c("n_t", "u_t"), part = "body") %>%
+  bold(j = "all", part = "body") %>%
   bold(i = total_row12c, part = "body") %>%
   add_footer_row(
     values = notes(
       "Table 2.12.c is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
-      paste0("When the results were used for an 'other official purpose' (see Tables 2.12.a and 2.12.b), respondents were asked to specify it. ",
+      paste0("When the results were used for an 'other official purpose' (see Table 2.12), respondents were asked to specify it. ",
              "The answers were coded into themes by the EGRISS Secretariat: ", nrow(new12c), " answers on examples reported in ",
              survey_year, " and ", nrow(upd12c), " on updates given on examples first reported in GAIN from ", first_round12c,
              " to ", last_round12c, "."),
       "Each answer has one theme, so the themes add up to the number of answers.",
       paste0("'Not a use or no information' covers placeholders, answers left blank and answers that describe no use yet (",
              in_words12c(n_none_new12c, n_none_upd12c)[1], " on new examples and ", in_words12c(n_none_new12c, n_none_upd12c)[2], " on updates)."),
-      "The answers themselves are listed in Table 2.12.d.",
+      "New examples are also shown by use of the Recommendations, and updates by the GAIN round in which the example was first reported; each of these column groups adds up to its Total.",
       paste0("Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other); the lead of an update is that of the respondent's organization.",
              if (no_cso_upd12c) " No updates on CSO-led or other examples described an other official purpose." else ""),
-      note_leads),
+      note_leads, note_other),
     colwidths = ncol(oth12c_table)
   ) %>%
   fontsize(size = 7, part = "footer") %>%

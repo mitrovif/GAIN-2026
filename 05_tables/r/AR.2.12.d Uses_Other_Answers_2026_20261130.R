@@ -6,6 +6,9 @@
 #   - updates on examples reported in 2023-2025: UPD04_other_en, UPD04_other_cat
 # Answers coded "Not a use or no information" are left out and counted in the note.
 # Answers are shown verbatim and cut at 300 characters. They hold no names of people; names of organizations are kept.
+# 1 Dec 2026 (review note): no longer exported as a table. The listing is written to aux_2.12.d.csv in the Export
+# Tables folder (theme, source, example lead, answer in English, full and shortened); the print version turns it
+# into text above Table 2.12.c. The flextable code is kept below but not run.
 # ============================================================================================================
 
 lab_src_new12d <- "New example"
@@ -69,6 +72,23 @@ contr12d <- list(
   cut      = n_cut12d
 )
 
+# 1 Dec 2026: aux file for the print version, instead of the table
+aux12d <- list12d %>%
+  transmute(
+    theme_order    = match(theme, themes12c),
+    theme          = theme,
+    source         = src,
+    example_lead   = lead,
+    answer_english = answer,
+    answer_short   = cut12d(answer)
+  )
+if (bExport == 1) {
+  readr::write_csv(aux12d, file.path(output_dir, "aux_2.12.d.csv"), na = "")
+}
+message("AR.2.12.d: aux_2.12.d.csv, ", nrow(aux12d), " answers listed (", n_none12d, " coded 'Not a use or no information' left out, ",
+        nrow(ans12d), " coded in all)")
+
+if (FALSE) {   # 1 Dec 2026: table no longer built or exported (see aux_2.12.d.csv)
 ar.2.12.d <- flextable(oth12d_table) %>%
   theme_vanilla() %>%
   fontsize(size = 10, part = "all") %>%
@@ -123,3 +143,4 @@ ar.2.12.d
 if (bExport == 1){
   save_as_html(ar.2.12.d, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.12.d.html")
 }
+}   # end of the 2.12.d table code (not run)

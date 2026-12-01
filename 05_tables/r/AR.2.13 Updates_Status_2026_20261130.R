@@ -5,6 +5,12 @@
 #   UPD01A progress since the last report (1 yes, 2 no, 8 don't know, 9 no response)
 #   UPD02  current status, coded like PRO06 (asked when UPD01A == 1)
 #   UPD03  end year changed (1 yes; not asked when the example is completed)
+# 1 Dec 2026 (review note): no longer exported as a table. One row per update is written to aux_2.13.csv in the
+# Export Tables folder, for a timeline visual in the print version: year first reported, start and end years as
+# first reported (PRO04_year / PRO05_year of the original example in the group roster), phase when first reported,
+# progress since the last report, status in 2026, whether the end year changed and the new end year (UPD03A).
+# The original example is found from proj_code, PP_<...>_<year><pindex1, 4 digits><index, 4 digits>.
+# The flextable code is kept below but not run.
 # ============================================================================================================
 
 upd13 <- read.xlsx(file.path(working_dir, "analysis_ready_updates_2026.xlsx"))
@@ -72,6 +78,43 @@ n_prog13  <- sum(upd13$UPD01A == 1, na.rm = TRUE)
 n_asked_end13 <- sum(!is.na(upd13$UPD03))
 no_cso13  <- !(lab_cso %in% leads_present13)
 
+# 1 Dec 2026: aux file for the print version (timeline), instead of the table
+orig13 <- read.xlsx(file.path(working_dir, "analysis_ready_group_roster.xlsx")) %>%
+  transmute(o_year = as.numeric(year), o_pindex1 = as.numeric(pindex1), o_index = as.numeric(index),
+            start_year = suppressWarnings(as.numeric(PRO04_year)), end_year_first_reported = suppressWarnings(as.numeric(PRO05_year)))
+key13 <- stringr::str_match(upd13$proj_code, "_(20[0-9]{2})([0-9]{4})([0-9]{4})$")
+upd13 <- upd13 %>% mutate(o_year = as.numeric(key13[, 2]), o_pindex1 = as.numeric(key13[, 3]), o_index = as.numeric(key13[, 4]))
+orig13 <- orig13 %>% filter(o_year %in% upd13$o_year, !is.na(o_pindex1), !is.na(o_index))
+stopifnot(!any(duplicated(orig13[, c("o_year", "o_pindex1", "o_index")])))
+aux13 <- upd13 %>%
+  left_join(orig13, by = c("o_year", "o_pindex1", "o_index")) %>%
+  transmute(
+    proj_code,
+    example                  = project,
+    example_lead             = lead13,
+    country                  = mcountry,
+    organization             = morganization,
+    year_first_reported      = ref_year,
+    start_year,
+    end_year_first_reported,
+    phase_when_first_reported = pull_phase,
+    progress_since_last_report = case_when(UPD01A == 1 ~ "Yes", UPD01A == 2 ~ "No", TRUE ~ "Don't know or no response"),
+    status_2026              = case_when(UPD02 == 1 ~ "Design or planning", UPD02 == 2 ~ "Implementation", UPD02 == 3 ~ "Completed",
+                                         UPD02 == 4 ~ "Ongoing or recurring", UPD02 == 6 ~ "Other", UPD02 == 8 ~ "Don't know",
+                                         TRUE ~ "Not asked (no progress reported)"),
+    end_year_changed         = case_when(UPD03 == 1 ~ "Yes", UPD03 == 2 ~ "No", is.na(UPD03) ~ "Not asked", TRUE ~ "Don't know or no response"),
+    new_end_year             = UPD03A
+  ) %>%
+  arrange(year_first_reported, factor(example_lead, levels = c(lab_country, lab_inst, lab_cso, "Unknown")), proj_code)
+names(aux13)[names(aux13) == "status_2026"] <- paste0("status_", survey_year)
+n_matched13 <- sum(!is.na(aux13$start_year) | !is.na(aux13$end_year_first_reported))
+if (bExport == 1) {
+  readr::write_csv(aux13, file.path(output_dir, "aux_2.13.csv"), na = "")
+}
+message("AR.2.13: aux_2.13.csv, ", nrow(aux13), " updates on ", n_distinct(aux13$proj_code), " examples; start or end year found for ",
+        n_matched13, " updates")
+
+if (FALSE) {   # 1 Dec 2026: table no longer built or exported (see aux_2.13.csv)
 ar.2.13 <- flextable(upd13_table) %>%
   set_header_labels(
     lead13 = "Example lead", round13 = "Round first reported", n_upd = "Updates",
@@ -136,3 +179,4 @@ ar.2.13
 if (bExport == 1){
   save_as_html(ar.2.13, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.13.html")
 }
+}   # end of the 2.13 table code (not run)

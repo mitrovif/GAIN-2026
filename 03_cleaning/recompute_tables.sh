@@ -18,6 +18,7 @@ rm -rf "$WORK/scripts"; cp -R "$B/08 Output/11 Script/GAIN Tables 2026" "$WORK/s
 cd "$WORK/scripts" && RSTUDIO_PANDOC=/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/aarch64 GAIN_SCRIPTS_DIR="$WORK/scripts" GAIN_BASE_DIR="$Y" \
   Rscript -e 'source("AR.0.1 Intro_20260511TU.R")' > "$WORK/tables.log" 2>&1
 rm -f "$DESK/tables/"ar.*.html; cp "$Y/08 Output/13 Export Tables/"ar.*.html "$DESK/tables/"
+cp "$Y/08 Output/13 Export Tables/"aux_*.csv "$DESK/tables/" 2>/dev/null || true   # 1 Dec 2026: data for the print visuals (2.12.d text, 2.13 timeline, 6.1/6.2 charts)
 N=$(python3 -c "import csv;print(sum(1 for r in csv.DictReader(open('$B/06 Data Cleaning/01 Input/GAIN_2026_review_decisions.csv')) if r['source']=='Filip'))")
 python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_tables_index.py" "$DESK/tables" "$WORK/clean.log" "your Data review decisions ($N decided by you; every example you have not moved to Exclude stays in)"
 python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/build_all_tables.py" "$DESK/tables"

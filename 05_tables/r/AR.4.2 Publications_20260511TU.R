@@ -52,8 +52,7 @@ impact_labels <- c(
   "ACT06.C" = "Supported training or capacity-building initiatives",
   "ACT06.D" = "Aided in effective dissemination of information",
   "ACT06.E" = "Facilitated data integration across systems",
-  "ACT06.X" = "Other",
-  "ACT06.Z" = "Don't know"   # 2026 fix: straight apostrophe so the row order below matches
+  "ACT06.XZ" = "Other or don't know"   # 1 Dec 2026 (review note): 'Other' (X) and 'Don't know' (Z) merged into one row
 )
 # 2026 fix: the aligned 2026 cleaning uses the 2024-2025 letters (A-E, X, Z), so one mapping serves every year;
 # the earlier cleaning had shifted the letters, which is why 'Increased general knowledge' showed 0 in 2026.
@@ -61,6 +60,9 @@ impact_labels <- c(
 impact_data <- main_roster %>%
   filter(year %in% c(2025, 2026), ACT03 == 1) %>%
   select(year, matches("^ACT06")) %>%
+  # 1 Dec 2026: one row for 'Other or don't know'; a respondent who ticked both is counted once
+  mutate(ACT06.XZ = ifelse(ACT06.X %in% "1" | ACT06.Z %in% "1", "1", "0")) %>%
+  select(year, any_of(paste0("ACT06.", c("A", "B", "C", "D", "E", "XZ")))) %>%
   pivot_longer(cols = matches("^ACT06"), names_to = "Impact", values_to = "Reported") %>%
   filter(Reported == "1") %>%
   mutate(Impact = recode(Impact, !!!impact_labels)) %>%
@@ -79,8 +81,7 @@ impact_data <- impact_data %>%
                                       'Supported training or capacity-building initiatives',
                                       'Facilitated data integration across systems',
                                       'Aided in effective dissemination of information',
-                                      'Other',
-                                      "Don't know")))
+                                      "Other or don't know")))
 
 # Step 4: Combine Both Tables
 # 2026 fix: a heading row instead of the blank spacer row, as in Table 4.1; both 2025 and 2026 columns kept even if empty
@@ -110,7 +111,8 @@ ar.4.2 <- flextable(combined_data) %>%
     values = paste0(
       # 2026 fix: no Annual Report claim, house wording
       notes("GAIN respondents who saw or received EGRISS publications, by whether the publications had an impact on their organization and the type of impact, by year of the GAIN round.",
-            "A respondent can report more than one type of impact. The table shows 2025 and 2026.")
+            "A respondent can report more than one type of impact. The table shows 2025 and 2026.",
+            "Other or don't know: respondents who reported another type of impact or did not know the type; a respondent who gave both is counted once.")
     ),
     colwidths = ncol(combined_data)
   ) %>%

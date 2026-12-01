@@ -1,6 +1,12 @@
 
 # ============================================================================================================
 # AR.2.8: Overview of Country-Led Examples with Implementation Partnerships (AR: pg. 29)
+# 1 Dec 2026 (review note): Table 2.14.a (partnerships and type of support, 2026) is merged into this table as a
+# fourth block, "Type of support given by partners", by example lead (all leads). The 2026 roster variables are
+# PRO17 (partners involved), PRO18_any_tech / PRO18_any_fin (at least one partner gave technical / financial
+# support). Earlier rounds did not ask about the type of support, so their columns show a dash.
+# The split by use of the Recommendations and the partner-mention counts of 2.14.a are not carried over;
+# partners by name and type of support are in Table 2.9.
 # ============================================================================================================
 
 library(dplyr)
@@ -97,13 +103,34 @@ partnership_data2 <- partnership_data %>%
                          str_c(`2024`, "*"), `2024`))   # Errata
 partnership_regions <- partnership_regions %>% mutate(across(everything(), as.character))
 
+# 1 Dec 2026: type of support, 2026 only (former Table 2.14.a), by example lead (all leads)
+lab_sup28 <- c(n = "Examples", p = "Examples with partners",
+               t = "With technical support from at least one partner", f = "With financial support from at least one partner")
+sup_base28 <- data %>% filter(year == survey_year) %>%
+  mutate(lead28 = case_when(g_conled == 1 ~ lab_country, g_conled == 2 ~ lab_inst, g_conled == 3 ~ lab_cso, TRUE ~ "Unknown"))
+sup_one28 <- function(d, lead) {
+  v <- c(nrow(d), sum(d$PRO17 == 1, na.rm = TRUE), sum(d$PRO18_any_tech == 1, na.rm = TRUE), sum(d$PRO18_any_fin == 1, na.rm = TRUE))
+  out <- tibble(Partnerships = lead, Region = unname(lab_sup28))
+  for (y in year_order) out[[y]] <- if (y == as.character(survey_year)) as.character(v) else "\u2013"
+  out$Total <- as.character(v)   # only one year asked, so the total equals the 2026 figure
+  out
+}
+leads28 <- intersect(c(lab_country, lab_inst, lab_cso), unique(sup_base28$lead28))
+support28 <- bind_rows(sup_one28(sup_base28, "Overall"), lapply(leads28, function(l) sup_one28(sup_base28 %>% filter(lead28 == l), l)))
+n_support28 <- sum(!is.na(sup_base28$PRO18_any_tech) | !is.na(sup_base28$PRO18_any_fin))
+# Check figures: country-led examples with partners in 2026 equal the Overview block
+stopifnot(as.numeric(support28[[as.character(survey_year)]][support28$Partnerships == lab_country & support28$Region == lab_sup28["p"]]) ==
+          partnership_data[[as.character(survey_year)]][partnership_data$`Partnership Type` == "Country-led examples with partnerships"])
+
 final_table2 <- bind_rows(
   heading_row(partnership_data2, "Overview"),
   partnership_data2 %>% filter(Partnerships %in% c("All country-led examples", "Country-led examples with partnerships")),
   heading_row(partnership_data2, "Type of partnership"),
   partnership_data2 %>% filter(str_detect(Partnerships, "^With ")),
   heading_row(partnership_data2, "Country-led examples using the Recommendations, by region"),
-  partnership_regions
+  partnership_regions,
+  heading_row(partnership_data2, paste0("Type of support given by partners, ", survey_year, " (all example leads)")),
+  support28
 )
 head_rows <- which(final_table2$Partnerships == final_table2$Total)
 
@@ -125,7 +152,7 @@ ar.2.8 <- flextable(final_table2) %>%
   merge_h(i = head_rows) %>%                                    # 2026 fix: heading text in one cell (was repeated in Total)
   merge_at(i = 2, j = 1:2) %>%  merge_at(i = 3, j = 1:2) %>%     # first-block rows have no region
   merge_at(i = 5, j = 1:2) %>%  merge_at(i = 6, j = 1:2) %>%  merge_at(i = 7, j = 1:2) %>%
-  set_header_labels(Partnerships = "Partnerships", Region = "Region") %>%
+  set_header_labels(Partnerships = "Partnerships or example lead", Region = "Region or type of support") %>%
   add_footer_row(
     # 2026 fix: no 2025 Annual Report page reference; explains why the regional block adds up to fewer examples
     values = notes("Partnerships in country-led examples, by type of partner and year of reporting in GAIN, and by region.",
@@ -134,6 +161,9 @@ ar.2.8 <- flextable(final_table2) %>%
                           partnership_data[[as.character(survey_year)]][partnership_data$`Partnership Type` == "All country-led examples"], ")."),
                    "Respondents can list more than one type of partner.",
                    "Asia and Oceania are shown together.",
+                   paste0("The last block (new in GAIN ", survey_year, ") covers all examples reported in ", survey_year, " by example lead; the type of support given by each partner was first asked in ", survey_year,
+                          " (\u2013: not asked), and ", n_support28, " examples with partners answered it. A partner can give both technical and financial support, so an example can be counted under both."),
+                   note_leads,
                    "* The method for 2024 has been revised; figures differ from those published in 2025."),
     colwidths = ncol(final_table2)
   ) %>%
@@ -141,7 +171,7 @@ ar.2.8 <- flextable(final_table2) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.8: Overview of country-led examples with implementation partnerships, ", span(2021)),   # 2026 fix: period shown
+        paste0("Table 2.8: Overview of country-led examples with implementation partnerships, ", span(2021), ", and type of support given by partners in ", survey_year),   # 1 Dec 2026: 2.14.a merged   # 2026 fix: period shown
         props = fp_text(font.family = "Helvetica", font.size = 10)
       )
     )

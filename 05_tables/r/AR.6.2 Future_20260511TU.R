@@ -1,5 +1,8 @@
 # =============================================================================================================
 # AR.6.2: Add Future Projects with Quarterly Breakdown
+# 1 Dec 2026 (review note): table unchanged. aux_6.2_compare.csv (Export Tables folder) compares the 6.2 breakdown
+# (population group, region, example lead, by main data source or tool) of the future examples listed in GAIN 2025
+# with those listed in GAIN 2026, for a comparison visual in the print version. Same rules as the table.
 # =============================================================================================================
 
 #rm(list = ls())
@@ -378,3 +381,39 @@ ar.6.2
 if (bExport == 1){
   save_as_html(ar.6.2, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.6.2.html") 
 }
+
+# =============================================================================================================
+# 1 Dec 2026: aux_6.2_compare.csv, future examples listed in GAIN survey_year - 1 and in GAIN survey_year
+# =============================================================================================================
+src_lab62 <- c("11" = "Survey", "12" = "Administrative data", "13" = "Census", "14" = "Data integration", "15" = "Non-traditional",
+               "16" = "Strategy", "17" = "Guidance/toolkit", "18" = "Workshop/training", "96" = "Other")
+breakdown62 <- function(d) {
+  nn <- gsub("[^A-Za-z0-9]+", ".", names(d))
+  pick <- function(opt) { j <- which(grepl("^FPR04\\.", nn) & grepl(paste0("\\.", opt, "$"), nn))
+    if (length(j) == 0) stop("AR.6.2 aux: FPR04 option ", opt, " not found"); suppressWarnings(as.numeric(d[[j[1]]])) %in% 1 }
+  r <- pick("REFUGEES"); i <- pick("IDPS"); st <- pick("STATELESSNESS"); k <- r + i + st
+  pop <- case_when(k == 1 & r ~ "Refugees only", k == 1 & i ~ "IDPs only", k == 1 & st ~ "Stateless persons only",
+                   k > 1 ~ "More than one group", TRUE ~ "Other")
+  src <- unname(src_lab62[as.character(suppressWarnings(as.numeric(d$FPR05)))]); src[is.na(src)] <- "Unknown"
+  loc <- suppressWarnings(as.numeric(d$LOC01))
+  lead <- case_when(loc == 1 ~ lab_country, loc %in% c(2, 3) ~ lab_inst, TRUE ~ "Other")   # as the table: CSO-led in institution-led
+  base <- tibble(src = src, `Population group` = pop, Region = gain_region(d$egriss_region), `Example lead` = lead)
+  bind_rows(lapply(c("Population group", "Region", "Example lead"), function(cat) {
+    b <- base %>% transmute(category = cat, label = .data[[cat]], src)
+    bind_rows(b %>% count(category, label, source = src), b %>% count(category, label) %>% mutate(source = "Total"))
+  }))
+}
+prev62 <- read.xlsx(gain_hist_file(survey_year - 1, "10 Data", "01 Analysis Ready Files", "analysis_ready_group_roster2.xlsx"))
+cur62  <- read.xlsx(file.path(working_dir, "analysis_ready_group_roster2.xlsx"))
+col_prev62 <- paste0("future_listed_gain", survey_year - 1)
+col_cur62  <- paste0("future_listed_gain", survey_year)
+aux62 <- full_join(breakdown62(prev62) %>% rename(!!col_prev62 := n), breakdown62(cur62) %>% rename(!!col_cur62 := n),
+                   by = c("category", "label", "source")) %>%
+  mutate(across(all_of(c(col_prev62, col_cur62)), ~ coalesce(.x, 0L))) %>%
+  arrange(factor(category, levels = c("Population group", "Region", "Example lead")),
+          factor(label, levels = c("Refugees only", "IDPs only", "Stateless persons only", "More than one group", lab_country, lab_inst)), label,
+          factor(source, levels = c(unname(src_lab62), "Unknown", "Total")))
+# Check figures: the survey-year totals equal Table 6.2 (Total column of each block)
+stopifnot(all(aux62 %>% filter(source == "Total") %>% group_by(category) %>% summarise(n = sum(.data[[col_cur62]])) %>% pull(n) == nrow(cur62)))
+if (bExport == 1) readr::write_csv(aux62, file.path(output_dir, "aux_6.2_compare.csv"), na = "")
+message("AR.6.2: aux_6.2_compare.csv written (future examples listed: GAIN ", survey_year - 1, " ", nrow(prev62), ", GAIN ", survey_year, " ", nrow(cur62), ")")

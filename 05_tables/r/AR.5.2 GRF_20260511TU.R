@@ -14,7 +14,9 @@ suppressPackageStartupMessages({
 # --------------------------- Paths -----------------------------------
 # base_dir <- "C:/Users/Ladina/UNHCR/EGRISS Secretariat - Documents/905 - Implementation of Recommendations/01_GAIN Survey/Integration & GAIN Survey/EGRISS GAIN Survey 2024"
 
-final_version_data  <- read_excel("EGRISS GAIN Survey 2026/05 Data Collection/Data Archive/Global_Annual_Inclusion_Survey_2026_-_all_versions_-_English_en_-_2026-11-29-04-11-41.xlsx", sheet = 'GRF06_roster')
+# 1 Dec 2026 (data issue): this read the 29 Nov export by name, so later exports were missed; now the newest export in the archive
+kobo_export52 <- tail(sort(list.files("EGRISS GAIN Survey 2026/05 Data Collection/Data Archive", pattern = "^Global_Annual_Inclusion_Survey_2026.*\\.xlsx$", full.names = TRUE)), 1)
+final_version_data  <- read_excel(kobo_export52, sheet = 'GRF06_roster')
 in_main_path        <- file.path(working_dir, "analysis_ready_main_roster.xlsx")
 in_group_path       <- file.path(working_dir, "analysis_ready_group_roster.xlsx")
 
@@ -243,11 +245,17 @@ cur_yr  <- as.character(survey_year)
 # 2026 fix: the hard-coded figures below are the 2024 column of GAIN Tables 2025 (19, 3, 4, 17, 3, 3, 2, 0, 1),
 # so the column is labelled 2024, not survey_year - 1. The 2025 figures are not added here (decision pending).
 prev_yr <- as.character(survey_year - 2)
+# 1 Dec 2026 (review note): the 2025 column is added, with the figures published in GAIN Tables 2025 (Table 5.2,
+# 2025 column: 22, 2, 2, 6, 2, 0, 16, 0, 2). They equal a recount of GRF06_roster_clean.xlsx of GAIN 2025 with the
+# rules above (country-led and institution-led only; 'Don't know' and blank counted as don't know or no response).
+last_yr <- as.character(survey_year - 1)
 
 tbl_rows <- tbl_rows %>%
   rename(!!sym(cur_yr) := Total) %>% # Ensure sym() is used for the LHS
   mutate(!!sym(prev_yr) := c(19, 3, 4, 17, 3, 3, 2, 0, 1), .before = !!sym(cur_yr)) %>%
-  mutate(Total = .data[[prev_yr]] + .data[[cur_yr]])
+  mutate(!!sym(last_yr) := c(22, 2, 2, 6, 2, 0, 16, 0, 2), .before = !!sym(cur_yr)) %>%
+  mutate(Total = .data[[prev_yr]] + .data[[last_yr]] + .data[[cur_yr]])
+stopifnot(all(tbl_rows[[last_yr]][1:3] == tbl_rows[[last_yr]][4:6] + tbl_rows[[last_yr]][7:9]))
 
 
 # ---- Flextable styling (EGRISS palette) ----
@@ -270,6 +278,7 @@ ar.5.2 <- flextable(tbl_rows) %>%
   ) %>%
   # Use an alternative method to rename the dynamic year columns
   mk_par(j = prev_yr, part = "header", value = as_paragraph(paste0(prev_yr, "*"))) %>%
+  mk_par(j = last_yr, part = "header", value = as_paragraph(paste0(last_yr, "*"))) %>%
   mk_par(j = cur_yr, part = "header", value = as_paragraph(cur_yr)) %>%
   border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
   bold(part = "header") %>%
@@ -284,7 +293,7 @@ ar.5.2 <- flextable(tbl_rows) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 5.2: Linkages of GAIN examples with GRF pledges on statistical inclusion, ", prev_yr, " and ", survey_year),   # 2026 fix: period shown
+        paste0("Table 5.2: Linkages of GAIN examples with GRF pledges on statistical inclusion, ", span(as.numeric(prev_yr))),   # 1 Dec 2026: 2025 added
         props = fp_text(font.size = 10)
       )
     )
@@ -293,7 +302,7 @@ ar.5.2 <- flextable(tbl_rows) %>%
     values = paste0(
       # 2026 fix: header and note now give the same year
       notes("GAIN examples reported by organizations that hold GRF pledges on statistical inclusion, by whether the example is linked to one of those pledges and example lead.",
-            paste0("* ", prev_yr, " figures as published in GAIN Tables 2025, entered by hand."),
+            paste0("* ", prev_yr, " and ", last_yr, " figures as published in GAIN Tables 2025, entered by hand."),
             "CSO-led or other examples are not included.")
     ),
     colwidths = ncol(tbl_rows)

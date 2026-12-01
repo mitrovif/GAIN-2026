@@ -171,6 +171,19 @@ note_year  <- "Examples are counted in the year they were reported in GAIN."
 note_multi <- "Multiple-choice question: an example can be counted in more than one row."
 notes <- function(...) paste(c(...), collapse = " ")
 
+# 1 Dec 2026: files of earlier GAIN rounds (5.1, 6.1, 6.2 compare years). Looked up next to this round's folder
+# (EGRISS GAIN Survey <year>, a sibling of base_dir), then in the shared OneDrive folder.
+gain_hist_file <- function(yr, ...) {
+  rel <- file.path(paste("EGRISS GAIN Survey", yr), ...)
+  cands <- c(file.path(dirname(base_dir), rel),
+             file.path(path.expand("~"), "Library", "CloudStorage", "OneDrive-SharedLibraries-UNHCR 2",
+                       "EGRISS Secretariat - Documents", "905 - Implementation of Recommendations",
+                       "01_GAIN Survey", "Integration & GAIN Survey", rel))
+  hit <- cands[file.exists(cands)][1]
+  if (is.na(hit)) stop("GAIN ", yr, " file not found: ", rel)
+  hit
+}
+
 # Section heading row inside a table: the text fills every column so merge_h() makes one cell
 heading_row <- function(df, text) {
   as_tibble(setNames(as.list(rep(text, ncol(df))), names(df)))
@@ -186,31 +199,36 @@ source(file.path(scripts_dir, "AR.1.2 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.3 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.4.a Overall_20260511TU.R"))
 # 1 Dec 2026: AR.1.4.b removed, merged into AR.1.4.a (column "Main source, 2026")
-source(file.path(scripts_dir, "AR.2.2 Overall_20260511TU.R"))
-source(file.path(scripts_dir, "AR.2.3 Overall_20260511TU.R"))
-source(file.path(scripts_dir, "AR.2.4 Overall_20260511TU.R"))
+source(file.path(scripts_dir, "AR.2.2 Overall_20260511TU.R"))   # 1 Dec 2026: 2025 column added
+source(file.path(scripts_dir, "AR.2.3 Overall_20260511TU.R"))   # 1 Dec 2026: includes the former Table 2.4 (second block)
+# 1 Dec 2026: AR.2.4 removed, merged into AR.2.3 (block "By main data source or tool")
+# source(file.path(scripts_dir, "AR.2.4 Overall_20260511TU.R"))
 
 # Analysis files
 source(file.path(scripts_dir, "AR.1.5 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.6 Analysis_20260511TU.R"))
-source(file.path(scripts_dir, "AR.1.7 Countries_20261129.R"))   # new in 2026; since 1 Dec 2026 only 1.7.b (1.7.a merged into 1.5, 1.7.c replaced by the regional profiles)
+# 1 Dec 2026 (review note): Table 1.7.b cut; AR.1.7 is no longer run (1.7.a is in Table 1.5, 1.7.c replaced by the regional profiles; no other script uses it)
+# source(file.path(scripts_dir, "AR.1.7 Countries_20261129.R"))
 source(file.path(scripts_dir, "AR.2.1 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.5 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.6 Analysis_NewVersion_long_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.7 Analysis_20260511TU.R"))
-source(file.path(scripts_dir, "AR.2.8 Analysis_20260511TU.R"))
-source(file.path(scripts_dir, "AR.2.9 Analysis_20260511TU.R"))
+source(file.path(scripts_dir, "AR.2.14.0 Partner_Map_2026_20261130.R"))       # new in 2026: shared partner names for Table 2.9 (no table); moved before 2.8/2.9 on 1 Dec 2026
+source(file.path(scripts_dir, "AR.2.8 Analysis_20260511TU.R"))   # 1 Dec 2026: includes the former Table 2.14.a (type of support, 2026)
+source(file.path(scripts_dir, "AR.2.9 Analysis_20260511TU.R"))   # 1 Dec 2026: includes the former Tables 2.14.b and 2.14.c (2026 columns)
 source(file.path(scripts_dir, "AR.2.10 Analysis_20260511TU.R"))
 # 1 Dec 2026: AR.2.11 removed, merged into AR.2.12.b (2026 block split by use of the Recommendations)
-source(file.path(scripts_dir, "AR.2.12.a Uses_Updates_2026_20261130.R"))      # new in 2026
-source(file.path(scripts_dir, "AR.2.12.b Uses_All_2026_20261130.R"))          # new in 2026 (replaces the draft 2.12)
-source(file.path(scripts_dir, "AR.2.12.c Uses_Other_Themes_2026_20261130.R"))  # new in 2026: other official purposes, by theme
-source(file.path(scripts_dir, "AR.2.12.d Uses_Other_Answers_2026_20261130.R")) # new in 2026: listing of the answers (needs 2.12.c)
-source(file.path(scripts_dir, "AR.2.13 Updates_Status_2026_20261130.R"))       # new in 2026
-source(file.path(scripts_dir, "AR.2.14.a Partnerships_2026_20261130.R"))       # new in 2026
-source(file.path(scripts_dir, "AR.2.14.0 Partner_Map_2026_20261130.R"))       # new in 2026: shared partner names for 2.14.b and 2.14.c (no table)
-source(file.path(scripts_dir, "AR.2.14.b Financial_Partners_2026_20261130.R")) # new in 2026
-source(file.path(scripts_dir, "AR.2.14.c Technical_Partners_2026_20261130.R")) # new in 2026
+# 1 Dec 2026 (review note): Tables 2.12.a and 2.12.b merged into one Table 2.12 (ar.2.12.html); the two scripts are kept but not run
+# source(file.path(scripts_dir, "AR.2.12.a Uses_Updates_2026_20261130.R"))
+# source(file.path(scripts_dir, "AR.2.12.b Uses_All_2026_20261130.R"))
+source(file.path(scripts_dir, "AR.2.12 Uses_2026_20261201.R"))                 # new on 1 Dec 2026: uses of the results (former 2.12.a and 2.12.b)
+source(file.path(scripts_dir, "AR.2.12.c Uses_Other_Themes_2026_20261130.R"))  # new in 2026: other official purposes, by theme (1 Dec 2026: by use of the Recommendations and by round added)
+source(file.path(scripts_dir, "AR.2.12.d Uses_Other_Answers_2026_20261130.R")) # 1 Dec 2026: no table; writes aux_2.12.d.csv (the answers, shown as text in the print) (needs 2.12.c)
+source(file.path(scripts_dir, "AR.2.13 Updates_Status_2026_20261130.R"))       # 1 Dec 2026: no table; writes aux_2.13.csv (one row per update, for a timeline in the print)
+# 1 Dec 2026 (review note): 2.14.a merged into Table 2.8, 2.14.b and 2.14.c into Table 2.9 (AR.2.14.0 now runs before 2.8)
+# source(file.path(scripts_dir, "AR.2.14.a Partnerships_2026_20261130.R"))
+# source(file.path(scripts_dir, "AR.2.14.b Financial_Partners_2026_20261130.R"))
+# source(file.path(scripts_dir, "AR.2.14.c Technical_Partners_2026_20261130.R"))
 source(file.path(scripts_dir, "AR.2.15 Financing_2026_20261130.R"))            # new in 2026
 
 # Methodological files
@@ -224,11 +242,11 @@ source(file.path(scripts_dir, "AR.4.1 Publications_20260511TU.R"))
 source(file.path(scripts_dir, "AR.4.2 Publications_20260511TU.R"))
 
 
-source(file.path(scripts_dir, "AR.5.1 GRF_20260511TU.R"))
-source(file.path(scripts_dir, "AR.5.2 GRF_20260511TU.R"))
+source(file.path(scripts_dir, "AR.5.1 GRF_20260511TU.R"))   # 1 Dec 2026: 2024 and 2025 shown next to 2026 (reads the GAIN 2024 and 2025 pledge files)
+source(file.path(scripts_dir, "AR.5.2 GRF_20260511TU.R"))   # 1 Dec 2026: 2025 column added
 
-source(file.path(scripts_dir, "AR.6.1 LOC01_Future_20260511TU.R"))
-source(file.path(scripts_dir, "AR.6.2 Future_20260511TU.R"))
+source(file.path(scripts_dir, "AR.6.1 LOC01_Future_20260511TU.R"))   # 1 Dec 2026: all sources column added; writes aux_6.1_planned_vs_reported.csv
+source(file.path(scripts_dir, "AR.6.2 Future_20260511TU.R"))         # 1 Dec 2026: writes aux_6.2_compare.csv
 
 # Final Output Script
 source(file.path(scripts_dir, "AR.0.2 Output_20260511TU.R"))

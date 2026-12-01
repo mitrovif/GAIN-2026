@@ -38,9 +38,11 @@ center_table <- function(ft) {
 
 table_names <- c(
   # 1 Dec 2026: 1.4.b merged into 1.4.a, 1.7.a into 1.5, 2.11 into 2.12.b; 1.7.c replaced by the regional profiles (print version)
-  "ar.1.1", "ar.1.2", "ar.1.3", "ar.1.4.a", "ar.1.5", "ar.1.6", "ar.1.7.b",
-  "ar.2.1", "ar.2.2", "ar.2.3", "ar.2.4", "ar.2.5", "ar.2.6", "ar.2.7", "ar.2.8", "ar.2.9", "ar.2.10",
-  "ar.2.12.a", "ar.2.12.b", "ar.2.12.c", "ar.2.12.d", "ar.2.13", "ar.2.14.a", "ar.2.14.b", "ar.2.14.c", "ar.2.15",
+  # 1 Dec 2026 (review notes): 1.7.b cut; 2.4 merged into 2.3; 2.14.a into 2.8; 2.14.b and 2.14.c into 2.9;
+  # 2.12.a and 2.12.b merged into 2.12; 2.12.d and 2.13 are no longer tables (aux_2.12.d.csv, aux_2.13.csv)
+  "ar.1.1", "ar.1.2", "ar.1.3", "ar.1.4.a", "ar.1.5", "ar.1.6",
+  "ar.2.1", "ar.2.2", "ar.2.3", "ar.2.5", "ar.2.6", "ar.2.7", "ar.2.8", "ar.2.9", "ar.2.10",
+  "ar.2.12", "ar.2.12.c", "ar.2.15",
   "ar.3.1", "ar.3.2",
   "ar.4.1", "ar.4.2",
   "ar.5.1", "ar.5.2",
@@ -149,23 +151,16 @@ list_items <- c(
   "",
   "Section 2: Analysis of example implementation:",
   glue("    Table 2.1: Institution-led examples by level of implementation in {survey_year} (AR: {ar_refs['2.1']})"),
-  glue("    Table 2.2: Inclusion of national population in reported census, survey and administrative data examples, in {survey_year} (Not in AR)"),
-  glue("    Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples in {survey_year} (AR: {ar_refs['2.3']})"),
-  glue("    Table 2.4: Breakdown of policy use awareness among IRRS, IRIS and IROSS implementation examples by main data source in {survey_year} (Not in AR)"),
+  glue("    Table 2.2: Inclusion of national population in reported census, survey and administrative data examples, {survey_year - 1}\u2013{survey_year} (Not in AR)"),
+  glue("    Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source, in {survey_year} (AR: {ar_refs['2.3']})"),
   glue("    Table 2.5: Components of IRRS, IRIS and IROSS Recommendations most frequently used by example lead in {survey_year} (AR: {ar_refs['2.5']})"),
   glue("    Table 2.6: Overview of examples facing challenges with implementation, including types of challenges faced, in {survey_year} (AR: {ar_refs['2.6']})"),
   glue("    Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced in {survey_year} (Not in AR)"),
-  glue("    Table 2.8: Overview of country-led examples with implementation partnerships in {survey_year} (AR: {ar_refs['2.8']})"),
-  glue("    Table 2.9: Mentions of partnership organizations in country-led examples in {survey_year} (AR: {ar_refs['2.9']})"),
+  glue("    Table 2.8: Overview of country-led examples with implementation partnerships, 2021\u2013{survey_year}, and type of support given by partners in {survey_year} (AR: {ar_refs['2.8']})"),
+  glue("    Table 2.9: Mentions of partner organizations in examples with partnerships, 2021\u2013{survey_year}, and partners named as giving financial or technical support in {survey_year} (AR: {ar_refs['2.9']})"),
   glue("    Table 2.10: Expected length of time for implementation of examples reported in {survey_year} (Not in AR)"),
-  glue("    Table 2.12.a: Uses of the results of examples reported in earlier rounds, updated in {survey_year} (Not in AR)"),
-  glue("    Table 2.12.b: Uses of the results of all examples reported or updated in {survey_year} (Not in AR)"),
+  glue("    Table 2.12: Uses of the results of examples reported or updated in {survey_year} (Not in AR)"),
   glue("    Table 2.12.c: How the results were used: other official purposes described, {survey_year} (Not in AR)"),
-  glue("    Table 2.12.d: Other official purposes described in {survey_year}, by theme (Not in AR)"),
-  glue("    Table 2.13: Status and progress of examples reported in earlier rounds, {survey_year} (Not in AR)"),
-  glue("    Table 2.14.a: Partnerships and type of support in {survey_year} (Not in AR)"),
-  glue("    Table 2.14.b: Partners most often named as providing financial support in {survey_year} (Not in AR)"),
-  glue("    Table 2.14.c: Partners most often named as providing technical support in {survey_year} (Not in AR)"),
   glue("    Table 2.15: Sources of financing of examples in {survey_year} (Not in AR)"),
   "",
   "Section 3: Methodological developments:",
@@ -177,11 +172,11 @@ list_items <- c(
   glue("    Table 4.2: Impact of EGRISS-developed publications on example implementation in {survey_year} (Not in AR)"),
   "",
   "Section 5: GRF Pledges:",
-  glue("    Table 5.1: Update on implementation of GRF pledges on statistical inclusion in {survey_year} (Not in AR)"),
-  glue("    Table 5.2: Linkages of GAIN {survey_year} Examples with GRF pledges on statistical inclusion (Not in AR)"),
+  glue("    Table 5.1: Update on implementation of GRF pledges on statistical inclusion, {survey_year - 2}\u2013{survey_year} (Not in AR)"),
+  glue("    Table 5.2: Linkages of GAIN examples with GRF pledges on statistical inclusion, {survey_year - 2}\u2013{survey_year} (Not in AR)"),
   "",
   "Section 6: Future Examples:",
-  glue("    Table 6.1: Future examples using main type of data source or tool by implementation group (AR: {ar_refs['6.1']})"),
+  glue("    Table 6.1: Future examples by main data source or tool and by all data sources or tools reported, by implementation group (AR: {ar_refs['6.1']})"),
   glue("    Table 6.2: Breakdown of future example implementation by population group, region, example lead, and main data source (Not in AR)")
 )
 
@@ -260,11 +255,7 @@ word_doc <- add_table_header(word_doc, "1.6",
 word_doc <- body_add_flextable(word_doc, ar.1.6)
 word_doc <- body_add_break(word_doc)
 
-# New in 2026 (AR.1.7): countries using the Recommendations through census, surveys or administrative data
-# (1 Dec 2026: 1.7.a is merged into Table 1.5; the 1.7.c country profile is replaced by the regional profiles in the print version)
-word_doc <- add_table_header(word_doc, "1.7.b", glue("Countries using the Recommendations through census, national surveys or administrative data, 2021\u2013{survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.1.7.b)
-word_doc <- body_add_break(word_doc)
+# 1 Dec 2026 (review note): Table 1.7.b cut (AR.1.7 no longer run)
 
 # ==========================================================
 # Section 2  (heading 2 — appears in ToC)
@@ -278,18 +269,13 @@ word_doc <- body_add_flextable(word_doc, ar.2.1)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.2",
-                             glue("Inclusion of national population in reported census, survey and administrative data examples, in {survey_year}"))
+                             glue("Inclusion of national population in reported census, survey and administrative data examples, {survey_year - 1}\u2013{survey_year}"))
 word_doc <- body_add_flextable(word_doc, ar.2.2)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.3",
-                             glue("Policy use awareness among IRRS, IRIS and IROSS implementation examples in {survey_year}"), "2.3")
+                             glue("Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source, in {survey_year}"), "2.3")   # 1 Dec 2026: includes the former 2.4
 word_doc <- body_add_flextable(word_doc, ar.2.3)
-word_doc <- body_add_break(word_doc)
-
-word_doc <- add_table_header(word_doc, "2.4",
-                             glue("Breakdown of policy use awareness among IRRS, IRIS and IROSS implementation examples by main data source in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.4)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.5",
@@ -308,12 +294,12 @@ word_doc <- body_add_flextable(word_doc, ar.2.7)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.8",
-                             glue("Overview of country-led examples with implementation partnerships in {survey_year}"), "2.8")
+                             glue("Overview of country-led examples with implementation partnerships, 2021\u2013{survey_year}, and type of support given by partners in {survey_year}"), "2.8")   # 1 Dec 2026: includes the former 2.14.a
 word_doc <- body_add_flextable(word_doc, ar.2.8)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.9",
-                             glue("Mentions of partnership organizations in country-led examples in {survey_year}"), "2.9")
+                             glue("Mentions of partner organizations in examples with partnerships, 2021\u2013{survey_year}, and partners named as giving financial or technical support in {survey_year}"), "2.9")   # 1 Dec 2026: includes the former 2.14.b and 2.14.c
 word_doc <- body_add_flextable(word_doc, ar.2.9)
 word_doc <- body_add_break(word_doc)
 
@@ -326,14 +312,9 @@ word_doc <- body_add_flextable(word_doc, ar.2.10)
 word_doc <- body_add_break(word_doc)
 
 # New in 2026: uses of results incl. updates, updates on earlier examples, partnerships, financing
-word_doc <- add_table_header(word_doc, "2.12.a",
-                             glue("Uses of the results of examples reported in earlier rounds, updated in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.12.a)
-word_doc <- body_add_break(word_doc)
-
-word_doc <- add_table_header(word_doc, "2.12.b",
-                             glue("Uses of the results of all examples reported or updated in {survey_year}"))   # 1 Dec 2026: includes the former Table 2.11
-word_doc <- body_add_flextable(word_doc, ar.2.12.b)
+word_doc <- add_table_header(word_doc, "2.12",
+                             glue("Uses of the results of examples reported or updated in {survey_year}"))   # 1 Dec 2026: the former 2.11, 2.12.a and 2.12.b
+word_doc <- body_add_flextable(word_doc, ar.2.12)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "2.12.c",
@@ -341,30 +322,8 @@ word_doc <- add_table_header(word_doc, "2.12.c",
 word_doc <- body_add_flextable(word_doc, ar.2.12.c)
 word_doc <- body_add_break(word_doc)
 
-word_doc <- add_table_header(word_doc, "2.12.d",
-                             glue("Other official purposes described in {survey_year}, by theme"))
-word_doc <- body_add_flextable(word_doc, ar.2.12.d)
-word_doc <- body_add_break(word_doc)
-
-word_doc <- add_table_header(word_doc, "2.13",
-                             glue("Status and progress of examples reported in earlier rounds, {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.13)
-word_doc <- body_add_break(word_doc)
-
-word_doc <- add_table_header(word_doc, "2.14.a",
-                             glue("Partnerships and type of support in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.14.a)
-word_doc <- body_add_break(word_doc)
-
-word_doc <- add_table_header(word_doc, "2.14.b",
-                             glue("Partners most often named as providing financial support in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.14.b)
-word_doc <- body_add_break(word_doc)
-
-word_doc <- add_table_header(word_doc, "2.14.c",
-                             glue("Partners most often named as providing technical support in {survey_year}"))
-word_doc <- body_add_flextable(word_doc, ar.2.14.c)
-word_doc <- body_add_break(word_doc)
+# 1 Dec 2026 (review notes): 2.12.d and 2.13 are no longer tables (aux_2.12.d.csv and aux_2.13.csv for the print version);
+# 2.14.a is merged into Table 2.8, and 2.14.b and 2.14.c into Table 2.9
 
 word_doc <- add_table_header(word_doc, "2.15",
                              glue("Sources of financing of examples in {survey_year}"))
@@ -413,12 +372,12 @@ word_doc <- body_add_break(word_doc)
 word_doc <- body_add_par(word_doc, "Section 5. Global Refugee Forum Pledges", style = "heading 2")
 
 word_doc <- add_table_header(word_doc, "5.1",
-                             glue("Update on implementation of GRF pledges on statistical inclusion in {survey_year}"))
+                             glue("Update on implementation of GRF pledges on statistical inclusion, {survey_year - 2}\u2013{survey_year}"))   # 1 Dec 2026: 2024 and 2025 added
 word_doc <- body_add_flextable(word_doc, ar.5.1)
 word_doc <- body_add_break(word_doc)
 
 word_doc <- add_table_header(word_doc, "5.2",
-                             glue("Linkages of GAIN {survey_year} Examples with GRF pledges on statistical inclusion"))
+                             glue("Linkages of GAIN examples with GRF pledges on statistical inclusion, {survey_year - 2}\u2013{survey_year}"))   # 1 Dec 2026: 2025 added
 word_doc <- body_add_flextable(word_doc, ar.5.2)
 word_doc <- body_add_break(word_doc)
 
@@ -429,7 +388,7 @@ word_doc <- body_add_break(word_doc)
 word_doc <- body_add_par(word_doc, "Section 6. Future/Expected Examples", style = "heading 2")
 
 word_doc <- add_table_header(word_doc, "6.1",
-                             "Future examples using main type of data source or tool by implementation group", "6.1")
+                             "Future examples by main data source or tool and by all data sources or tools reported, by implementation group", "6.1")   # 1 Dec 2026: all-sources column
 word_doc <- body_add_flextable(word_doc, ar.6.1)
 word_doc <- body_add_break(word_doc)
 

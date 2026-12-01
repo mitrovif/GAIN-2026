@@ -568,6 +568,48 @@ rep_all <- req_fix(align(rr, hr %>% filter(year != survey_year))) %>%
   mutate(across(any_of(c("egriss_region", "region")), ~ str_replace_all(.x, "\u00a0", " ")))   # 2026 align: one spelling of regions, as in the group roster
 write.xlsx(rep_all, file.path(out_dir, "analysis_ready_repeat_PRO11_PRO12.xlsx"), overwrite = TRUE)
 
-# GRF pledge files are not part of the 2026 form change: carry the 2025 versions for tables 5.1/5.2
-for (f in c("Stat_Inclusion_Pledges_Upd.xlsx", "GRF06_roster_clean.xlsx")) if (!file.exists(file.path(out_dir, f))) file.copy(file.path(hist_dir, f), file.path(out_dir, f))
+# ---------- GRF pledges on statistical inclusion (tables 5.1 / 5.2) ----------
+# DATA CLEANING ISSUE fixed 1 Dec 2026 (Filip): until today this step copied the 2025 files (Stat_Inclusion_Pledges_Upd.xlsx,
+# GRF06_roster_clean.xlsx), so 5.1 showed 2025 figures as 2026 and the 2026 answers on pledge status (Kobo sheet
+# repeat_pledges, GRF04) were never read. Now rebuilt as in 2025 step 52, with this round's answers:
+#   - GRF database extract: the newest *PledgeData*.xlsx in 2026/10 Data/03 GRF Files External and Internal, else the 2025 one
+#     (20260107_PledgeData.xlsx, follow-ups up to Dec 2025: ask for a fresh extract before the tables are final);
+#   - per pledge, the newer information wins: the GAIN 2026 status answer (latest form) over a GRF follow-up submitted
+#     earlier; "Don't know" in GAIN keeps the GRF stage. (2025 preferred GRF always; its extract was newer than the survey.)
+#   - source_pledge: 1 GRF database, 2 GAIN survey data, NA none (as in 2025).
+# GRF06_roster_clean.xlsx (links examples to pledges, table 5.2) is written by AR.5.2 from the latest Kobo export.
+grf_dirs <- c(file.path(y26, "10 Data", "03 GRF Files External and Internal"), file.path(y25, "10 Data", "03 GRF Files External and Internal"))
+grf_file <- unlist(lapply(grf_dirs, function(d) sort(list.files(d, pattern = "PledgeData.*\\.xlsx$", full.names = TRUE), decreasing = TRUE)))[1]
+message("GRF pledge extract: ", grf_file)
+grf_all <- read_excel(grf_file) %>% mutate(pledge_id = as.character(`Pledge ID`))
+stat_pl <- grf_all %>% filter(grepl("Development – Inclusion of Forcibly Displaced", `Multistakeholder pledge`)) %>% distinct(pledge_id, .keep_all = TRUE)
+grf_fu  <- grf_all %>% filter(!is.na(`Implementation Stage_FU`)) %>% mutate(fu_date = suppressWarnings(as.Date(substr(as.character(`Follow-up Submitted`), 1, 10), format = "%Y-%m-%d"))) %>%
+  arrange(pledge_id, fu_date) %>% group_by(pledge_id) %>% slice_tail(n = 1) %>% ungroup() %>%
+  select(pledge_id, stage_grf = `Implementation Stage_FU`, fu_date)
+rp_raw <- read_sheet("repeat_pledges")
+rp26 <- tibble(pledge_name = rp_raw[["pledge_name"]], `_parent_index` = num(rp_raw[["_parent_index"]]), `_index` = num(rp_raw[["_index"]]),
+               `_submission__submission_time` = rp_raw[["_submission__submission_time"]],
+               GRF04 = pick(rp_raw, "current status of the pledge implementation"),
+               GRF04_other = pick(rp_raw, "elaborate on other phase of implementation"),
+               GRF05 = pick(rp_raw, "comments or additional insights on the p")) %>%
+  mutate(pledge_id = str_replace(pledge_name, "^GRF_", "GRF-"), year = survey_year,
+         grf4_pledge = case_when(GRF04 == "Completed" ~ "Fulfilled", GRF04 == "Design/planning" ~ "Planning stage",
+                                 GRF04 %in% c("Implementation", "Ongoing or recurring activity") ~ "In progress", TRUE ~ NA_character_)) %>%
+  left_join(main %>% select(any_of(c("index", "mcountry", "morganization", "LOC01"))), by = c("_parent_index" = "index"))
+write.xlsx(rp26, file.path(out_dir, "repeat_pledges_cleaned.xlsx"), overwrite = TRUE)
+gain_pl <- rp26 %>% filter(!is.na(grf4_pledge)) %>% mutate(gain_date = { x <- `_submission__submission_time`; n <- suppressWarnings(as.numeric(x))   # read as text: Excel day numbers or "YYYY-MM-DD hh:mm:ss"
+           as.Date(ifelse(!is.na(n), as.character(as.Date(n, origin = "1899-12-30")), substr(x, 1, 10))) }) %>%
+  arrange(pledge_id, gain_date) %>% group_by(pledge_id) %>% slice_tail(n = 1) %>% ungroup() %>% select(pledge_id, grf4_pledge, gain_date)
+stat_pl <- stat_pl %>% select(-any_of(c("stage_final", "source_pledge"))) %>%
+  left_join(grf_fu, by = "pledge_id") %>% left_join(gain_pl, by = "pledge_id") %>%
+  mutate(use_gain = !is.na(grf4_pledge) & (is.na(stage_grf) | is.na(fu_date) | gain_date >= fu_date),
+         use_gain = coalesce(use_gain, !is.na(grf4_pledge) & is.na(stage_grf)),   # no usable date: keep GRF unless GAIN is the only source
+         stage_final = if_else(use_gain, grf4_pledge, stage_grf),
+         source_pledge = case_when(use_gain ~ 2L, !is.na(stage_grf) ~ 1L, TRUE ~ NA_integer_)) %>%
+  select(-stage_grf, -fu_date, -grf4_pledge, -gain_date, -use_gain) %>%
+  mutate(bAll = 1) %>% left_join(regions %>% select(mcountry, egriss_region), by = c("Country - Submitting Entity" = "mcountry"))
+message("GRF pledges on statistical inclusion: ", nrow(stat_pl), "; stage from GRF ", sum(stat_pl$source_pledge == 1, na.rm = TRUE),
+        ", from GAIN 2026 ", sum(stat_pl$source_pledge == 2, na.rm = TRUE), ", none ", sum(is.na(stat_pl$source_pledge)),
+        "; GAIN 2026 pledge answers ", nrow(rp26), " (", sum(!rp26$pledge_id %in% stat_pl$pledge_id), " on pledges not in the statistical-inclusion list)")
+write.xlsx(stat_pl, file.path(out_dir, "Stat_Inclusion_Pledges_Upd.xlsx"), overwrite = TRUE)
 message("Done. Files in: ", out_dir)

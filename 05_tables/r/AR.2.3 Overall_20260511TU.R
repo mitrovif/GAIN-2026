@@ -1,6 +1,11 @@
 
 # ============================================================================================================
-# AR.2.3: Policy Use Awareness among IRRS, IRIS and IROSS Implementation Examples in [YEAR] (AR: pg. 30) 
+# AR.2.3: Policy Use Awareness among IRRS, IRIS and IROSS Implementation Examples in [YEAR] (AR: pg. 30)
+# 1 Dec 2026 (review note): Tables 2.3 and 2.4 are merged into this one table, as two blocks of rows:
+#   - by set of the Recommendations used (the former Table 2.3)
+#   - by main data source or tool (the former Table 2.4, same code as AR.2.4, which is no longer sourced)
+# Both blocks cover the same examples (reported in the survey year, using the Recommendations), so each lead's
+# Total adds up to the same number in both blocks.
 # ============================================================================================================
 
 group_roster_file <- file.path(working_dir, "analysis_ready_group_roster.xlsx")
@@ -110,40 +115,79 @@ recuse_table <- rbind(recuse_table_overall, recuse_table) %>%
 
 
 
+
+# ---- Second block: by main data source or tool (former Table 2.4, AR.2.4 code unchanged) ----
+src_recode23 <- function(Source) {
+  ifelse(Source == 'ADMINISTRATIVE DATA', 'Administrative data',
+  ifelse(Source == 'CENSUS', 'Census',
+  ifelse(Source == 'SURVEY', 'Survey',
+  ifelse(Source == 'DATA INTEGRATION', 'Data integration',
+  ifelse(Source == 'NON-TRADITIONAL', 'Non-traditional',
+  ifelse(Source %in% c('GUIDANCE/TOOLKIT', 'OTHER', 'STRATEGY', 'WORKSHOP/TRAINING'), 'Tools and Other**',
+  ifelse(is.na(Source), 'Unknown', Source)))))))
+}
+pol23 <- function(x) case_when(x == 1 ~ "Yes", x == 2 ~ "No", x == 8 ~ "No answer", TRUE ~ "No answer")
+
+src_base23 <- group_roster %>%
+  filter(PRO09 == 1, year == survey_year) %>%
+  mutate(Source = src_recode23(PRO08), Policy = pol23(PRO14B),
+         `Example Lead` = case_when(g_conled == 1 ~ lab_country, g_conled == 2 ~ lab_inst, g_conled == 3 ~ lab_cso,
+                                    g_conled == 8 ~ "Unknown", TRUE ~ ""))
+src_sum23 <- function(df) {
+  df %>% group_by(`Example Lead`, Source, Policy) %>% summarise(Count = n(), .groups = "drop") %>%
+    pivot_wider(names_from = Policy, values_from = Count, values_fill = 0)
+}
+recuse_src23 <- bind_rows(src_sum23(src_base23 %>% mutate(`Example Lead` = "Overall")), src_sum23(src_base23))
+for (v in c("Yes", "No", "No answer")) if (!v %in% names(recuse_src23)) recuse_src23[[v]] <- 0
+recuse_src23 <- recuse_src23 %>%
+  mutate(across(c(`Yes`, `No`, `No answer`), as.numeric),
+         Total = rowSums(across(c(`Yes`, `No`, `No answer`)), na.rm = TRUE)) %>%
+  arrange(factor(`Example Lead`, levels = house_lead_levels), factor(Source, levels = src_levels)) %>%
+  select(`Example lead` = `Example Lead`, Breakdown = Source, `Yes`, `No`, `No answer`, Total)
+
+# ---- Combine the two blocks under heading rows ----
+lab_rec_block23 <- "By set of the Recommendations used"
+lab_src_block23 <- "By main data source or tool"
+rec_block23 <- recuse_table %>% rename(Breakdown = `Recommendations used`) %>% select(`Example lead`, Breakdown, `Yes`, `No`, `No answer`, Total)
+# Check figures: each lead's examples add up to the same total in both blocks
+stopifnot(all.equal(rec_block23 %>% group_by(`Example lead`) %>% summarise(n = sum(Total)) %>% arrange(`Example lead`),
+                    recuse_src23 %>% group_by(`Example lead`) %>% summarise(n = sum(Total)) %>% arrange(`Example lead`)))
+chr23 <- function(d) d %>% mutate(across(everything(), as.character))
+table23 <- bind_rows(
+  heading_row(chr23(rec_block23), lab_rec_block23), chr23(rec_block23),
+  heading_row(chr23(rec_block23), lab_src_block23), chr23(recuse_src23)
+)
+head_rows23 <- which(table23$Breakdown %in% c(lab_rec_block23, lab_src_block23) & table23$`Example lead` == table23$Total)
+
 # Create flextable with consistent styling and colors
-ar.2.3 <- flextable(recuse_table) %>%
+ar.2.3 <- flextable(table23) %>%
   theme_vanilla() %>%
   fontsize(size = 10, part = "all") %>%
   bold(part = "header") %>%
   bg(part = "header", bg = "#4cc3c9") %>%
+  set_header_labels(Breakdown = "Recommendations used or main data source or tool") %>%
   autofit() %>%
   border_outer(border = fp_border(color = "black", width = 2)) %>%  # Added outer border
   border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  # bg(i = 1, bg = iris_color, part = "body") %>%  # IRIS
-  # bg(i = 2, bg = irrs_color, part = "body") %>%  # IRRS
-  # bg(i = 3, bg = iross_color, part = "body") %>%  # IROSS
-  # bg(i = 4, bg = mixed_color, part = "body") %>%  # Mixed
-  # bg(i = 5, bg = undetermined_color, part = "body") %>%  # Undetermined
-  # bg(i = 1, j = "Example Lead", bg = "white", part = "body") %>%
   fontsize(size = 10, part = "header") %>%
   fontsize(size = 10, part = "body") %>%
-  merge_v(j = ~ `Example lead`) %>%
-  # color(i = 1:5, color = "white", part = "body") %>%  # White text for first five rows
-  color(i = 4, color = "black", part = "body") %>%
-  # color(j = 7:8, color = "black", part = "body") %>%
-  # bg(bg = "#f4cccc", j = as.character(survey_year)) %>%
   bg(bg = "#c9daf8", j = ~ Total) %>%
+  merge_v(j = ~ `Example lead`) %>%
+  merge_h(i = head_rows23) %>%
+  bg(bg = "#D9D9D9", i = head_rows23) %>%
+  bold(i = head_rows23, part = "body") %>%
   add_footer_row(
-    # 2026 fix: no 2025 Annual Report page reference, house wording
-    values = notes("Examples reported in", paste0(survey_year), "that used the Recommendations, by whether the respondent knows the data informed a policy, strategy or programme, example lead and set of Recommendations used.",
-                   "Mixed: more than one set of the Recommendations.", note_leads, note_recs),
-    colwidths = ncol(recuse_table)  # Ensure footer spans the full table width dynamically
+    # 1 Dec 2026: merged with the former Table 2.4 (second block)
+    values = paste0(notes("Examples reported in", paste0(survey_year), "that used the Recommendations, by whether the respondent knows the data informed a policy, strategy or programme, by example lead, and by set of the Recommendations used (first block) or main data source or tool (second block).",
+                   "Both blocks cover the same examples, so each lead adds up to the same total in both.",
+                   "Mixed: more than one set of the Recommendations.", note_leads, note_recs), "\n", note_tools),
+    colwidths = ncol(table23)  # Ensure footer spans the full table width dynamically
   ) %>%
   fontsize(size = 7, part = "footer") %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples in ", survey_year),
+        paste0("Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source, in ", survey_year),
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,
