@@ -2,6 +2,9 @@
 # ======================================================
 # AR.1.4.a: Overview of All Data Sources and Tools in Reported Examples in [YEAR] (Figure 5, pg. 28 in New Version of AR)
 # ======================================================
+# 1 Dec 2026 (Filip, B2): Table 1.4.b (main data source, 2026 only) is merged into this table as the column
+# "Main source, 2026", aligned to the same lead x use of the Recommendations x source rows, with Total rows
+# for that column (as in the old 1.4.b). The old AR.1.4.b script is removed; its logic is in Step 3b below.
 
 # 2026 fix: sentence-case labels from AR.0.1 (lab_country, lab_inst, src_levels), footnote and title below
 # Step 1: Prepare the data for National Examples (g_conled == 1)
@@ -101,6 +104,46 @@ aggregated_data <- bind_rows(aggregated_national, aggregated_institutional) %>%
     factor(Source, levels = src_levels)
   )
 
+# Step 3b (1 Dec 2026, was Table 1.4.b): main data source or tool (PRO08, one answer) of each example reported in survey_year
+main_col14 <- paste0("Main source, ", survey_year)
+main14 <- group_roster %>%
+  filter(year == survey_year, g_conled %in% c(1, 2, 3)) %>%
+  mutate(
+    `Example Lead` = ifelse(g_conled == 1, lab_country, lab_inst),   # institution-led includes CSO-led or other, as in 1.4.a
+    `Use of Recommendations` = ifelse(PRO09 %in% 1, "Using the Recommendations", "Not using the Recommendations and other*"),
+    Source = case_when(
+      PRO08 == "ADMINISTRATIVE DATA" ~ "Administrative data",
+      PRO08 == "CENSUS"              ~ "Census",
+      PRO08 == "SURVEY"              ~ "Survey",
+      PRO08 == "DATA INTEGRATION"    ~ "Data integration",
+      PRO08 == "NON-TRADITIONAL"     ~ "Non-traditional",
+      PRO08 %in% c("GUIDANCE/TOOLKIT", "OTHER", "STRATEGY", "WORKSHOP/TRAINING") ~ "Tools and Other**",
+      is.na(PRO08)                   ~ "Unknown",
+      TRUE                           ~ PRO08
+    )
+  ) %>%
+  count(`Example Lead`, `Use of Recommendations`, Source, name = main_col14)
+
+# Align to the rows of 1.4.a (a source missing on one side counts 0), then Total rows for the main-source column
+yr_cols14 <- as.character(2021:survey_year)
+aggregated_data <- aggregated_data %>%
+  mutate(`Use of Recommendations` = as.character(`Use of Recommendations`)) %>%
+  full_join(main14, by = c("Example Lead", "Use of Recommendations", "Source")) %>%
+  mutate(across(all_of(c(yr_cols14, "Total", main_col14)), ~ as.integer(coalesce(as.numeric(.x), 0))))
+sub_tot14 <- aggregated_data %>%
+  group_by(`Example Lead`, `Use of Recommendations`) %>%
+  summarise(!!main_col14 := sum(.data[[main_col14]]), .groups = "drop") %>%
+  mutate(Source = "Total")
+grand_tot14 <- tibble(`Example Lead` = "Total", `Use of Recommendations` = "All examples", Source = "Total",
+                      !!main_col14 := sum(aggregated_data[[main_col14]]))
+aggregated_data <- bind_rows(aggregated_data, sub_tot14) %>%
+  arrange(factor(`Example Lead`, levels = house_lead_levels),
+          factor(`Use of Recommendations`, levels = c("Using the Recommendations", "Not using the Recommendations and other*")),
+          factor(Source, levels = c(src_levels, "Total"))) %>%
+  bind_rows(grand_tot14) %>%
+  select(`Example Lead`, `Use of Recommendations`, Source, all_of(yr_cols14), Total, all_of(main_col14))
+total_rows14 <- which(aggregated_data$Source == "Total")
+
 # Define borders
 solid_border <- fp_border(color = "#3b71b3", width = 2, style = "solid")  # For "Using the Recommendations" (Graph Data)
 dashed_border <- fp_border(color = "#3b71b3", width = 2, style = "dashed")  # For "Not using the Recommendations and other*" (Graph Data)
@@ -114,8 +157,10 @@ ar.1.4.a <- flextable(aggregated_data) %>%
   merge_v(j = ~ `Example Lead`) %>%  
   merge_v(j = ~ `Use of Recommendations`) %>%  
   set_header_labels(`Example Lead` = "Example lead", `Use of Recommendations` = "Use of the Recommendations") %>%   # 2026 fix: sentence case
+  colformat_int(na_str = "", big.mark = "") %>%   # Total rows: the all-sources columns are left blank (several answers per example)
   bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   
   bg(bg = "#c9daf8", j = ~ Total) %>%   
+  bg(bg = "#f4cccc", j = main_col14) %>%   
   border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
   border_inner_h(border = fp_border(color = "gray", width = 0.5)) %>%  # Inner borders
   fontsize(size = 10, part = "header") %>%
@@ -145,14 +190,20 @@ ar.1.4.a <- flextable(aggregated_data) %>%
          border.bottom = fp_border(color = "gray", width = 0.5)) %>%
   
   border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
+  bg(i = total_rows14, bg = "#3B71B3") %>%                      # Total rows as in the old Table 1.4.b and Table 1.3
+  color(i = total_rows14, color = "white", part = "body") %>%
+  border(j = main_col14, border.left = fp_border(color = "black", width = 1.5), part = "all") %>%
   
-  # Footer details
   # Footer details
   add_footer_row(
     values = paste0(
       # 2026 fix: no 2025 Annual Report figure/page reference, house wording
+      # 1 Dec 2026: the main-source column (was Table 1.4.b) is explained here
       notes("All data sources and tools reported in country-led and institution-led examples, by use of the Recommendations and year of reporting in GAIN.",
-            note_multi, note_inst_incl_cso), "\n", note_other, "\n", note_tools
+            "Columns 2021 to", paste0(survey_year, " and Total: all data sources and tools, a multiple-choice question, so an example can be counted in more than one row."),
+            paste0(main_col14, ": the main data source or tool of each example reported in ", survey_year, ", a single answer, so each example is counted once;"),
+            "the Total rows count examples and are given for this column only.",
+            note_inst_incl_cso), "\n", note_other, "\n", note_tools
     ),
     colwidths = ncol(aggregated_data)
   ) %>%
@@ -160,7 +211,7 @@ ar.1.4.a <- flextable(aggregated_data) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 1.4.a: Overview of all data sources and tools in reported examples, ", span(2021)),   # 2026 fix: period shown
+        paste0("Table 1.4.a: Overview of all data sources and tools in reported examples, ", span(2021), ", and of the main data source or tool in ", survey_year),   # 1 Dec 2026: with the main source (was 1.4.b)
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,

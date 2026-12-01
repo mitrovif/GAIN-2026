@@ -1,6 +1,6 @@
 # ============================================================================================================
 # AR.2.12.a: Uses of the Results of Examples Reported in Earlier Rounds, Updated in [YEAR] (Not in AR)
-# New in GAIN 2026 (30 Nov 2026). The counterpart of Table 2.11 for updates.
+# New in GAIN 2026 (30 Nov 2026). The counterpart, for updates, of the 2026 block of Table 2.12.b (the former Table 2.11).
 # Source: analysis_ready_updates_2026.xlsx, one row per update given in 2026 on an example first reported in
 # GAIN 2023, 2024 or 2025 (ref_year). UPD04.A-Z (0/1) is the same multi-select of uses as PRO14B_use.A-Z.
 # Rows: Overall, then each lead present (lead of the respondent's organization), split by round first reported.

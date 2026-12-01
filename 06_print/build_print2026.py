@@ -452,28 +452,15 @@ def t_1_4_a(t):
           + join([f"{tx(a)} ({N(b)})" for a, b in ri[1:3]]),
           f"Institution-led examples using the Recommendations and reporting {tx(ri[0][0])} {chg(ri[0][1], iup.get(ri[0][0]), P, L)}"]
     p2 = para(*s2)
-    p3 = para("An example can report more than one data source or tool, so the figures add up to more than the number of examples")
+    # 1 Dec 2026: Table 1.4.b (main data source, one answer) is now the column "Main source, {L}" of this table
+    ms = f"Main source, {L}"
+    mc, mi = _src(t, ["country"], True, ms), _src(t, ["institution"], True, ms)
+    rmc, rmi = rank(mc.items()), rank(mi.items())
+    p3 = para(f"Counting each example once, under its main data source or tool, {tx(rmc[0][0])} was the main source of {N(rmc[0][1])} of the "
+              f"{N(sum(mc.values()))} country-led examples using the Recommendations in {L}, followed by " + join([f"{tx(a)} ({N(b)})" for a, b in rmc[1:3]]),
+              f"Among institution-led examples using the Recommendations, {tx(rmi[0][0])} was most often the main source ({N(rmi[0][1])} of {N(sum(mi.values()))})",
+              "An example can report more than one data source or tool, so the yearly figures add up to more than the number of examples; the main source is a single answer")
     return key, [p1, p2, p3]
-
-
-def t_1_4_b(t):
-    L, _ = years(t)
-    cu, cn = _src(t, ["country"], True, L), _src(t, ["country"], False, L)
-    iu, inn = _src(t, ["institution"], True, L), _src(t, ["institution"], False, L)
-    c1, i1 = top1(cu.items()), top1(iu.items())
-    sc, si = sum(cu.values()), sum(iu.values())
-    key = (f"When considering only the main data source, {tx(c1[0])} accounted for the largest share of country-led examples using "
-           f"{REC1} ({N(c1[1])} of {N(sc)}), while {tx(i1[0])} prevailed among institution-led examples ({N(i1[1])} of {N(si)}).")
-    rc = rank(cu.items())
-    p1 = para(f"Of {N(sc)} country-led examples using the Recommendations, {N(rc[0][1])} reported {tx(rc[0][0])} as their main source, followed by "
-              + join([f"{tx(a)} ({N(b)})" for a, b in rc[1:3]]),
-              f"For the {N(sum(cn.values()))} country-led examples not using the Recommendations, {tx(top1(cn.items())[0])} was the most reported main source "
-              f"({N(top1(cn.items())[1])})")
-    ri = rank(iu.items())
-    p2 = para(f"Of {N(si)} institution-led examples using the Recommendations, {N(ri[0][1])} reported {tx(ri[0][0])} as their main source, followed by "
-              + join([f"{tx(a)} ({N(b)})" for a, b in ri[1:3]]),
-              f"Each example is counted once, under its main data source or tool (see {XREF('Table 1.4.a')} for all sources)")
-    return key, [p1, p2]
 
 
 def _regions(t, grp, col):
@@ -494,24 +481,58 @@ def consecutive_top(t, grp, name):
 ORD = {2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh", 8: "eighth"}
 
 
+def _blocks(t):
+    """{sub-heading (lower case): [data rows]} for tables with heading rows (Table 1.5 since 1 Dec 2026)."""
+    out, cur = {}, None
+    for r in t.rows:
+        if r.kind == "sub":
+            cur = (r.labs[0] or "").lower()
+            out[cur] = []
+        elif cur is not None:
+            out[cur].append(r)
+    return out
+
+
 def t_1_5(t):
+    # 1 Dec 2026: Tables 1.5 and 1.7.a merged (countries by region and year, new countries, cumulative)
     L, P = years(t)
-    tot = find(t, r"^total$")
-    T, Tp = V(t, tot, L), V(t, tot, P)
-    rg = _regions(t, None, L)
-    rgp = dict(_regions(t, None, P))
+    F = min(t.years)
+    bl = _blocks(t)
+    yr = next(v for k, v in bl.items() if k.startswith("countries reporting"))
+    nw = next(v for k, v in bl.items() if k.startswith("new countries"))
+    al = next(v for k, v in bl.items() if k.startswith("all regions"))
+    reg = lambda rs, y: [(lab(r), V(t, r, y)) for r in rs if not is_total(r)]
+    tot = lambda rs: next(r for r in rs if is_total(r))
+    T, Tp = V(t, tot(yr), L), V(t, tot(yr), P)
+    rg, rgp = reg(yr, L), dict(reg(yr, P))
     rk = rank(rg)
-    k = consecutive_top(t, None, rk[0][0])
+    k = 0
+    for y in sorted(t.years, reverse=True):
+        d = dict(reg(yr, y))
+        if d and d.get(rk[0][0], -1) == max(d.values()):
+            k += 1
+        else:
+            break
+    cu = next(r for r in al if "cumulative" in lab(r).lower())
+    ex = next(r for r in al if lab(r).lower().startswith("examples"))
+    c, cp = V(t, cu, L), V(t, cu, P)
     key = (f"{tx(rk[0][0])} {'maintained' if k > 1 else 'had'} the highest count of countries reporting examples using {REC1}"
-           + (f" for the {ORD.get(k, str(k) + 'th')} consecutive year" if k > 1 else "") + f" ({N(rk[0][1])} of {N(T)} countries). "
-           f"In {L} it was followed by {tx(rk[1][0])} ({N(rk[1][1])}).")
+           + (f" for the {ORD.get(k, str(k) + 'th')} consecutive year" if k > 1 else "") + f" ({N(rk[0][1])} of {N(T)} countries in {L}). "
+           f"By {L}, {N(c)} countries had reported at least one such country-led example since {F}, {N(c - cp)} more than in {P}.")
     key = " ".join(fin(s) for s in re.split(r"(?<=\.) ", key))
-    p1 = para(f"The number of countries reporting country-led examples using the Recommendations {chg(T, Tp, P, L)}",
+    p1 = para(f"In {L}, {N(T)} countries reported {N(V(t, ex, L))} country-led examples using the Recommendations; the number of countries {chg(T, Tp, P, L)}",
               f"Most countries were located in {tx(rk[0][0])} ({N(rk[0][1])} of {N(T)}), followed by " + join([f"{tx(a)} ({N(b)})" for a, b in rk[1:]]),
               f"Compared with {P}, {tx(rk[0][0])} {chg(rk[0][1], rgp.get(rk[0][0]))}, while {tx(rk[1][0])} {chg(rk[1][1], rgp.get(rk[1][0]))}")
-    p2 = para(f"As one country can report several examples each year, the country counts in this table differ from the example counts in {XREF('Table 1.6')}",
+    nl = V(t, tot(nw), L)
+    nreg = rank(reg(nw, L))
+    inc = [(y, V(t, tot(nw), y)) for y in t.years if y > F]
+    by = max(inc, key=lambda x: x[1]) if inc else None
+    p2 = para(f"{N(nl)} countries reported such an example for the first time in {L}" + (": " + join([f"{N(b)} in {tx(a)}" for a, b in nreg]) if nreg else ""),
+              f"The cumulative count of countries grew from {N(V(t, cu, F))} in {F} to {N(c)} in {L}"
+              + (f", with the largest annual increase in {by[0]} ({N(by[1])} countries reporting for the first time)" if by else ""))
+    p3 = para(f"A country is counted once a year, however many examples it reported, so the country counts in this table differ from the example counts in {XREF('Table 1.6')}",
               f"For a visual representation of country coverage, see {XREF('Map 7.2')} and {DASH}")
-    return key, [p1, p2]
+    return key, [p1, p2, p3]
 
 
 def moves(cur, prev):
@@ -548,22 +569,6 @@ def t_1_6(t):
     return key, [p1, p2]
 
 
-def t_1_7_a(t):
-    L, P = years(t)
-    ex, cy, cu = find(t, ["example"]), find(t, ["that year"]), find(t, ["cumulative"])
-    F = min(t.years)
-    c, cp = V(t, cu, L), V(t, cu, P)
-    key = (f"By {L}, {N(c)} countries had reported at least one country-led example using {REC1} since {F}, "
-           f"{N(c - cp)} more than in {P}.")
-    inc = [(y, V(t, cu, y) - V(t, cu, y - 1)) for y in t.years if y - 1 in t.years]
-    by = max(inc, key=lambda x: x[1]) if inc else None
-    p1 = para(f"In {L} alone, {N(V(t, cy, L))} countries reported {N(V(t, ex, L))} such examples",
-              f"The number of countries reporting in a given year {chg(V(t, cy, L), V(t, cy, P), P, L)}, while the number of examples {chg(V(t, ex, L), V(t, ex, P))}",
-              f"The cumulative count grew from {N(V(t, cu, F))} in {F} to {N(c)} in {L}" + (f", with the largest annual increase in {by[0]} ({N(by[1])} countries reporting for the first time)" if by else ""),
-              "This table is new in the 2026 edition")
-    return key, [p1]
-
-
 def t_1_7_b(t):
     L, P = years(t)
     ex, cy, cu = find(t, ["example"]), find(t, ["that year"]), find(t, ["cumulative"])
@@ -579,22 +584,6 @@ def t_1_7_b(t):
               f"{chg(V(t, srcs[1][1], L), V(t, srcs[1][1], P))} and those using a census {chg(V(t, srcs[2][1], L), V(t, srcs[2][1], P))}",
               "A country can use more than one source, so these figures add up to more than the number of countries",
               "Examples that are only workshops, trainings, guidance or strategies are left out. This table is new in the 2026 edition")
-    return key, [p1]
-
-
-def t_1_7_c(t):
-    tot = find(t, r"^total$")
-    cs = [r for r in rows(t) if not is_total(r)]
-    rk = rank([(lab(r), V(t, r, "Examples")) for r in cs])
-    T, CL = V(t, tot, "Examples"), V(t, tot, "Country-led")
-    act = sum(1 for r in cs if str(r.vals[t.col_index("Latest year reported")]).startswith(str(G["L"])))
-    key = (f"From {G['F']} to {G['L']}, {N(T)} GAIN examples came from {N(len(cs))} countries in the Arab States region, "
-           f"{N(CL)} ({pc(CL, T)}) of them country-led, with {rk[0][0]} ({N(rk[0][1])}) and {rk[1][0]} ({N(rk[1][1])}) reporting the most.")
-    p1 = para(f"Refugees were covered in {N(V(t, tot, 'Refugees'))} examples, IDPs in {N(V(t, tot, 'IDPs'))} and stateless persons in {N(V(t, tot, 'Stateless'))}; "
-              "an example can cover more than one group",
-              f"The IRRS were used in {N(V(t, tot, 'IRRS'))} examples, the IRIS in {N(V(t, tot, 'IRIS'))} and the IROSS in {N(V(t, tot, 'IROSS'))}",
-              f"Of the {N(len(cs))} countries, {N(act)} reported at least one example in {G['L']}",
-              "Countries with no GAIN example are not listed. This country profile is new in the 2026 edition")
     return key, [p1]
 
 
@@ -1039,35 +1028,7 @@ USES = [("A", "a national or sub-national strategy, plan or policy"), ("B", "a l
         ("D", "reporting to international bodies"), ("E", "a humanitarian or development response plan or programme"), ("X", "another official purpose")]
 
 
-def t_2_11(t):
-    L = G["L"]
-    rows = [r for r in G.get("rows", []) if any(str(r.get(f"PRO14B_use.{k}", "")).strip() not in ("", "NA") for k in "ABCDEXYZ")]
-    if not rows:
-        raise LookupError("no PRO14B_use answers in the roster")
-    one = lambda r, k: str(r.get(f"PRO14B_use.{k}", "")).strip() in ("1", "1.0")
-    lead = lambda r: {"1": "country", "1.0": "country", "2": "institution", "2.0": "institution", "3": "cso", "3.0": "cso"}.get(str(r.get("g_conled", "")).strip(), "")
-    T = len(rows)
-    used = [r for r in rows if any(one(r, k) for k, _ in USES)]
-    cnt = lambda rs, k: sum(1 for r in rs if one(r, k))
-    rk = sorted([(lab, cnt(rows, k)) for k, lab in USES], key=lambda x: -x[1])
-    key = (f"Results of {of(len(used), T, 'examples')} reported in {L} were used, or are planned to be used, for at least one official purpose, "
-           f"most often for {rk[0][0]} ({N(rk[0][1])} examples), followed by {rk[1][0]} ({N(rk[1][1])}).")
-    p1 = para(f"Further uses were {join([f'{a} ({N(b)})' for a, b in rk[2:]])}",
-              f"An example can be used for several purposes, so the uses add up to more than the number of examples")
-    paras = [p1]
-    for ld, name in (("country", "country-led"), ("institution", "institution-led")):
-        rs = [r for r in rows if lead(r) == ld]
-        if not rs: continue
-        u = [r for r in rs if any(one(r, k) for k, _ in USES)]
-        rr = sorted([(lab, cnt(rs, k)) for k, lab in USES], key=lambda x: -x[1])
-        paras.append(para(f"Among {N(len(rs))} {name} examples, the results of {of(len(u), len(rs))} had at least one official use, led by {rr[0][0]} ({N(rr[0][1])}) and {rr[1][0]} ({N(rr[1][1])})"))
-    y, z = cnt(rows, "Y"), cnt(rows, "Z")
-    paras.append(para(f"Respondents reported no official use for {N(y)} examples and did not know how the results were used for {N(z)}",
-                      f"This question was asked in this form for the first time in {L}, so there is no comparison with earlier years"))
-    return key, paras
-
-
-# ---- New in 2026 (30 Nov 2026): Tables 2.12.a-2.15, built from the data like 2.11 (2.14.b/c from the table) ---------------------------
+# ---- New in 2026 (30 Nov 2026): Tables 2.12.a-2.15, built from the data (2.14.b/c from the table); 2.11 merged into 2.12.b on 1 Dec 2026 ---------------------------
 def _is1(r, col):
     return str(r.get(col, "")).strip() in ("1", "1.0")
 
@@ -1180,6 +1141,7 @@ def t_2_12_a(t):
 
 
 def t_2_12_b(t):
+    # 1 Dec 2026: includes the key points of the former Table 2.11 (examples reported in the year, by lead and use of the Recommendations)
     L = G["L"]
     new, upd = _new_rows(), _upd_rows()
     if not new or not upd:
@@ -1191,32 +1153,30 @@ def t_2_12_b(t):
     un = [r for r in new if _used(r, "PRO14B_use")]
     uu = [r for r in upd if _used(r, "UPD04")]
     cnt = {k: (sum(1 for r in new if _is1(r, f"PRO14B_use.{k}")), sum(1 for r in upd if _is1(r, f"UPD04.{k}"))) for k in "ABCDEXYZ"}
-    comb = sorted([(lab_, sum(cnt[k])) for k, lab_ in USES], key=lambda x: -x[1])
-    key = (f"Taking together the {N(T)} examples reported in {L} and the {N(U)} updates on examples from {ys[0]} to {ys[-1]}, "
-           f"{N(len(un) + len(uu))} of {N(A)} ({pc(len(un) + len(uu), A)}) had at least one official use, "
-           f"with {pc(len(un), T)} for new examples and {pc(len(uu), U)} for updates.")
     rn, ru = _rank_uses(new, "PRO14B_use"), _rank_uses(upd, "UPD04")
-    s1 = [f"{cap(rn[0][0])} was the leading use for both new examples ({N(rn[0][1])}) and updates ({N(ru[0][1])})" if rn[0][0] == ru[0][0] else
+    key = (f"Results of {of(len(un), T, 'examples')} reported in {L} were used, or are planned to be used, for at least one official purpose, "
+           f"most often for {rn[0][0]} ({N(rn[0][1])}), as were those of {N(len(uu))} of the {N(U)} updates on examples from {ys[0]} to {ys[-1]} ({pc(len(uu), U)}).")
+    # examples reported in the year (former Table 2.11)
+    rec = [r for r in new if _is1(r, "PRO09")]
+    nrec = [r for r in new if not _is1(r, "PRO09")]
+    urec, unrec = [r for r in rec if _used(r, "PRO14B_use")], [r for r in nrec if _used(r, "PRO14B_use")]
+    bl = []
+    for ld, name in LEADS:
+        rs = [r for r in new if _lead(r) == ld]
+        if rs:
+            bl.append(f"{N(sum(1 for r in rs if _used(r, 'PRO14B_use')))} of {N(len(rs))} {name} examples")
+    s1 = [f"For examples reported in {L}, {rn[1][0]} ({N(rn[1][1])}) and {rn[2][0]} ({N(rn[2][1])}) followed",
+          f"An official use was reported for {pc(len(urec), len(rec))} of examples using the Recommendations ({N(len(urec))} of {N(len(rec))}) "
+          f"and {pc(len(unrec), len(nrec))} of the others ({N(len(unrec))} of {N(len(nrec))}), and for " + join(bl),
+          f"Respondents reported no official use for {N(cnt['Y'][0])} examples and did not know how the results were used for {N(cnt['Z'][0])}; "
+          f"the question was asked in this form for the first time in {L}"]
+    # new examples and updates together
+    s2 = [f"Taking together the {N(T)} new examples and the {N(U)} updates, {N(len(un) + len(uu))} of {N(A)} ({pc(len(un) + len(uu), A)}) had at least one official use",
+          f"{cap(rn[0][0])} was the leading use for both new examples ({N(rn[0][1])}) and updates ({N(ru[0][1])})" if rn[0][0] == ru[0][0] else
           f"The leading use was {rn[0][0]} for new examples ({N(rn[0][1])}) and {ru[0][0]} for updates ({N(ru[0][1])})"]
     sh = [(lab_, cnt[k][0] / T, cnt[k][1] / U, cnt[k][0], cnt[k][1]) for k, lab_ in USES]
     d = max(sh, key=lambda x: abs(x[2] - x[1]))
-    s1.append(f"The largest difference concerns {d[0]}, reported for {pc(d[4], U)} of updates and {pc(d[3], T)} of new examples")
-    zn, zu = cnt["Z"][0] / T, cnt["Z"][1] / U
-    s1.append(f"Don't know answers were given for a similar share of new examples ({pc(cnt['Z'][0], T)}) and updates ({pc(cnt['Z'][1], U)})"
-              if abs(zn - zu) < 0.03 else
-              f"Don't know answers were {'more' if zn > zu else 'less'} frequent among new examples ({pc(cnt['Z'][0], T)}) than among updates ({pc(cnt['Z'][1], U)})")
-    s2 = [f"Combined, the most frequent uses were {comb[0][0]} ({N(comb[0][1])}), {comb[1][0]} ({N(comb[1][1])}) and {comb[2][0]} ({N(comb[2][1])})"]
-    bl = []
-    for ld, name in LEADS:
-        rs_n = [r for r in new if _lead(r) == ld]
-        rs_u = [r for r in upd if _lead(r) == ld]
-        n_ = len(rs_n) + len(rs_u)
-        if n_:
-            u_ = sum(1 for r in rs_n if _used(r, "PRO14B_use")) + sum(1 for r in rs_u if _used(r, "UPD04"))
-            what = f"{name} examples and updates" if rs_u else f"{name} examples"
-            bl.append(f"{N(u_)} of {N(n_)} {what} ({pc(u_, n_)}{'' if rs_u else ', all new'})")
-    s2.append("By lead, at least one official use was reported for " + join(bl))
-    s2.append("The two sources cover different examples, so the totals can be added; an earlier example updated by several respondents is counted once per update")
+    s2.append(f"The largest difference concerns {d[0]}, reported for {pc(d[4], U)} of updates and {pc(d[3], T)} of new examples")
     return key, [para(*s1), para(*s2)]
 
 
@@ -1525,7 +1485,7 @@ SHORT = {"2.9", "2.12.d", "2.14.b", "2.14.c", "3.1", "4.1", "5.1", "5.2"}
 REF25 = {"1.1": "Figure 2, pg. 25", "1.2": "Figure 3, pg. 26", "1.3": "pg. 25", "1.4.a": "Figure 5, pg. 28",
          "1.6": "Figure 4, pg. 26", "2.1": "pg. 30", "2.3": "pg. 30", "2.5": "pg. 28", "2.6": "Figure 6, pg. 29",
          "2.8": "pg. 29", "2.9": "pg. 29", "6.1": "Figure 7, pg. 31"}
-NEW_TABLES = {"1.7.a", "1.7.b", "1.7.c", "2.12.a", "2.12.b", "2.12.c", "2.12.d", "2.13", "2.14.a", "2.14.b", "2.14.c", "2.15"}
+NEW_TABLES = {"1.7.b", "2.12.a", "2.12.b", "2.12.c", "2.12.d", "2.13", "2.14.a", "2.14.b", "2.14.c", "2.15"}
 SEC_NAMES = {"1": "Overall Trends", "2": "Analysis of Implementation Examples", "3": "Methodological Developments",
              "4": "EGRISS Publications", "5": "Global Refugee Forum Pledges", "6": "Future/Expected Examples"}
 CHARTED = {"1.1", "1.2", "1.4.a", "1.6", "2.6", "6.1"}
@@ -1977,11 +1937,29 @@ def rich(s):
 def cell_cls(t, c, L):
     cl = "num"
     cs = c.rstrip("*")
-    if c.lower() in ("total", "all years"):
+    if c.lower() in ("total", "all years") or c.lower().startswith("cumulative"):
         cl += " tot"
-    elif cs == str(L) or (not t.years and len(t.cols) == 1):
+    elif cs == str(L) or cs.lower() == f"main source, {L}" or (not t.years and len(t.cols) == 1):
         cl += " cur"
     return cl
+
+
+KEEP_LAST = r"^(main source, |cumulative )"   # 1 Dec 2026: columns that follow the year columns in Tables 1.4.a and 1.5
+
+
+def keep_last(t):
+    """The parser puts columns that are neither years nor Total first; put these back at the end, as in the table."""
+    idx = [i for i, c in enumerate(t.cols) if re.match(KEEP_LAST, c, re.I)]
+    if not idx:
+        return
+    order = [i for i in range(len(t.cols)) if i not in idx] + idx
+    t.cols = [t.cols[i] for i in order]
+    if t.top:
+        t.top = [t.top[i] for i in order]
+    for r in t.rows:
+        if r.vals:
+            r.vals = [r.vals[i] for i in order]
+    B.QA[:] = [q for q in B.QA if not (q[0] == t.id and "value columns re-ordered" in q[1])]
 
 
 def render_table(t, rs, pt, pad, widths):
@@ -2200,8 +2178,262 @@ def svg_map(counts, W=210):
 
 
 # ============================================================================
+# 8b. Regional profiles (1 Dec 2026): one A4 page per regional body, after Section 6 and before the maps.
+#     Replaces the Arab States country profile (old Table 1.7.c). Members come from regional_bodies.csv (body,
+#     country) in the GAIN Tables 2026 script folder; figures are built straight from the group roster, all years.
+# ============================================================================
+REG_CSV_DEFAULT = os.path.join(os.path.expanduser("~"), "Library", "CloudStorage", "OneDrive-SharedLibraries-UNHCR 2",
+                               "EGRISS Secretariat - Documents", "905 - Implementation of Recommendations", "01_GAIN Survey",
+                               "Integration & GAIN Survey", "EGRISS GAIN Survey 2026", "08 Output", "11 Script", "GAIN Tables 2026",
+                               "regional_bodies.csv")
+# body key in the CSV -> (name in the header, short name in the text, group label or "")
+BODIES = [("ESCWA", "Economic and Social Commission for Western Asia (ESCWA)", "ESCWA", "Arab States"),
+          ("ECE", "Economic Commission for Europe (ECE)", "ECE", ""),
+          ("ESCAP", "Economic and Social Commission for Asia and the Pacific (ESCAP)", "ESCAP", ""),
+          ("AU", "African Union (AU)", "the African Union", ""),
+          ("ECLAC", "Economic Commission for Latin America and the Caribbean (ECLAC)", "ECLAC", "Latin America and the Caribbean")]
+COUNTRY_ALIAS = {"Laos": "Lao People's Democratic Republic"}   # GAIN spelling variants -> the name in regional_bodies.csv
+
+# Partner names, as partner_map14 in AR.2.14.0 Partner_Map_2026_20261130.R (same patterns, case-insensitive)
+PARTNER_MAP = [
+    ("Joint Data Center on Forced Displacement (JDC)", r"(world bank\s*[-–/]?\s*unhcr\s*)?joint data cent(er|re)[a-z ]*|\bJDC\b"),
+    ("World Bank", r"world bank|word bank|banque mondiale|banco mundial|\bWB\b|\(BM\)"),
+    ("European Union (EU)", r"european union|unión europea|union européenne|union europeenne|\bEU\b|\bUE\b"),
+    ("United Nations High Commissioner for Refugees (UNHCR)", r"unhcr|acnur|\bHCR\b|un refugee agency|high commissioner for refugees"),
+    ("International Organization for Migration (IOM)", r"\bIOM\b|\bOIM\b|international organi[sz]ation for migration"),
+    ("United Nations Population Fund (UNFPA)", r"unfpa|fnuap|united nations population fund|fondo de poblaci(ó|o)n de las naciones unidas|صندوق الامم المتحدة للسكان"),
+    ("International Labour Organization (ILO)", r"\bILO\b|\bOIT\b|international labou?r organi[sz]ation"),
+    ("United Nations Development Programme (UNDP)", r"\bUNDP\b|\bPNUD\b|united nations development programme"),
+    ("United Nations Children's Fund (UNICEF)", r"unicef|fondo de las naciones unidas para la infancia"),
+    ("Statistics Sweden", r"stat[a-z]*stics swe+den|\bSCB\b"),
+    ("World Food Programme (WFP)", r"\bWFP\b|\bPAM\b|world food programme|programme alimentaire mondial"),
+    ("Economic and Social Commission for Asia and the Pacific (ESCAP)", r"\bESCAP\b"),
+    ("Deutsche Gesellschaft für Internationale Zusammenarbeit (GIZ)", r"\bGIZ\b"),
+    ("Expert Group on Refugee, IDP and Statelessness Statistics (EGRISS)", r"egriss|expert group on refugee"),
+    ("Joint IDP Profiling Service (JIPS)", r"\bJIPS\b|joint idp profiling"),
+    ("World Health Organization (WHO)", r"world health organi[sz]ation|organizaci.n mundial de la salud|\(WHO\)|^\s*WHO\s*$"),
+    ("African Union Commission (AUC)", r"african union|\bAUC\b|statafric"),
+    ("Vital Strategies", r"vital strateg"),
+    ("United Nations Country Team (UNCT)", r"\bUNCT\b|un country team|united nations country team"),
+    ("Statistics Norway", r"statistics norway|\bSSB\b"),
+    ("Office for the Coordination of Humanitarian Affairs (OCHA)", r"\bOCHA\b|coordination of humanitarian affairs"),
+    ("Food and Agriculture Organization (FAO)", r"\bFAO\b|food and agriculture organi[sz]ation"),
+    ("Economic and Social Commission for Western Asia (ESCWA)", r"\bESCWA\b|commission for western asia"),
+]
+PARTNER_RX = [(nm, re.compile(rx, re.I)) for nm, rx in PARTNER_MAP]
+SRC_NAME = {"SURVEY": "Survey", "ADMINISTRATIVE DATA": "Administrative data", "CENSUS": "Census", "DATA INTEGRATION": "Data integration",
+            "NON-TRADITIONAL": "Non-traditional", "GUIDANCE/TOOLKIT": "Tools and Other", "OTHER": "Tools and Other",
+            "STRATEGY": "Tools and Other", "WORKSHOP/TRAINING": "Tools and Other"}
+SRC_ORDER = ["Survey", "Census", "Administrative data", "Data integration", "Non-traditional", "Tools and Other", "Not reported"]
+REC_CATS = [("IRRS", "IRRS only"), ("IRIS", "IRIS only"), ("IROSS", "IROSS only"), ("Mixed", "Mixed (more than one)")]
+REC_TXT = {"IRRS": "the IRRS", "IRIS": "the IRIS", "IROSS": "the IROSS", "Mixed": "more than one set of the Recommendations"}
+
+
+def reg_csv_path():
+    for p in (os.environ.get("GAIN_REGIONAL_BODIES", ""), os.path.join(HERE, "regional_bodies.csv"), REG_CSV_DEFAULT):
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+def load_bodies():
+    """{body: [countries]} from regional_bodies.csv; lines starting with # are comments."""
+    p = reg_csv_path()
+    if not p:
+        raise FileNotFoundError("regional_bodies.csv not found (set GAIN_REGIONAL_BODIES)")
+    lines = [l for l in open(p, encoding="utf-8-sig") if l.strip() and not l.lstrip().startswith("#")]
+    mem = {}
+    for r in csv.DictReader(lines):
+        mem.setdefault(r["body"].strip(), []).append(r["country"].strip())
+    return p, mem
+
+
+def _cty(r):
+    c = (r.get("mcountry") or "").strip()
+    return COUNTRY_ALIAS.get(c, c)
+
+
+def _partners(r):
+    """Harmonised partners named in an example (PRO18_p1..p8, any type of support); unmatched names are left out."""
+    hits = set()
+    for k in range(1, 9):
+        txt = (r.get(f"PRO18_p{k}") or "").strip()
+        if not txt or txt == "NA":
+            continue
+        rest = txt
+        for nm, rx in PARTNER_RX:
+            if rx.search(rest):
+                hits.add(nm)
+                if "JDC" in nm:
+                    rest = rx.sub("", rest)
+    return hits
+
+
+def _rec_cat(r):
+    if not _is1(r, "PRO09"):
+        return None
+    a, b, c = (_is1(r, f"PRO10.{k}") for k in "ABC")
+    n = a + b + c
+    return "Mixed" if n >= 2 else "IRRS" if a else "IRIS" if b else "IROSS" if c else "Undetermined"
+
+
+def _src_name(r):
+    return SRC_NAME.get((r.get("PRO08") or "").strip().upper(), "Not reported")
+
+
+def profile_figures(members, rows_all, F, L):
+    ms = set(members)
+    rs = [r for r in rows_all if _cty(r) in ms]
+    yr = lambda r: str(r.get("year", "")).strip()
+    r26 = [r for r in rs if yr(r) == str(L)]
+    from collections import Counter
+    f = dict(n=len(r26), cl=sum(1 for r in r26 if _lead(r) == "country"), use=sum(1 for r in r26 if _is1(r, "PRO09")),
+             n_prev=sum(1 for r in rs if yr(r) == str(L - 1)),
+             any_c=sorted({_cty(r) for r in rs}), rec_c=sorted({_cty(r) for r in rs if _lead(r) == "country" and _is1(r, "PRO09")}),
+             c26=sorted({_cty(r) for r in r26}),
+             trend=[(y, sum(1 for r in rs if yr(r) == str(y)), sum(1 for r in rs if yr(r) == str(y) and _lead(r) == "country")) for y in range(F, L + 1)])
+    rc = Counter(_rec_cat(r) for r in r26 if _is1(r, "PRO09"))
+    f["recs"] = [(k, rc.get(k, 0)) for k, _ in REC_CATS]
+    f["rec_undet"] = rc.get("Undetermined", 0)
+    sc = Counter(_src_name(r) for r in r26)
+    f["srcs"] = sorted(sc.items(), key=lambda x: (-x[1], SRC_ORDER.index(x[0])))[:3]
+    pc_ = Counter(p for r in r26 for p in _partners(r))
+    f["partners"] = sorted(pc_.items(), key=lambda x: (-x[1], x[0]))[:3]
+    f["n_partner_ex"] = sum(1 for r in r26 if _partners(r))
+    ex = sorted([r for r in r26 if _lead(r) == "country"], key=lambda r: (_cty(r), (r.get("PRO02A") or "").strip().lower()))
+    f["examples"] = [(_cty(r), (r.get("PRO02A") or "").strip(), _src_name(r)) for r in ex]
+    return f
+
+
+def profile_text(f, short, nm, F, L):
+    """Two or three drafted sentences, 2025 style, number rules applied by fin()."""
+    s = []
+    if f["n"]:
+        s.append(f"In {L}, {N(f['n'])} examples were reported for the {N(nm)} member countries of {short}, {N(f['cl'])} of them country-led"
+                 + (f", compared with {N(f['n_prev'])} examples in {L - 1}" if f["n_prev"] != f["n"] else f", the same number as in {L - 1}"))
+        top = max(f["recs"], key=lambda x: x[1])
+        s.append(f"Of these examples, {N(f['use'])} ({pc(f['use'], f['n'])}) used {REC1}"
+                 + (f", most often {REC_TXT[top[0]]} ({N(top[1])})" if f["use"] and top[1] else ""))
+    else:
+        s.append(f"No examples were reported in {L} for the {N(nm)} member countries of {short}")
+    s.append(f"From {F} to {L}, {N(len(f['any_c']))} member countries reported at least one GAIN example, and {N(len(f['rec_c']))} "
+             f"used the Recommendations in at least one country-led example")
+    return [fin(x) for x in s]
+
+
+def _trim(t, k=118):
+    t = re.sub(r"\s+", " ", t)
+    return t if len(t) <= k else t[:k - 1].rsplit(" ", 1)[0] + "…"
+
+
+def profile_page(code, name, short, grp, members, f, F, L, page, first):
+    nm = len(members)
+    sents = profile_text(f, short, nm, F, L)
+    pct = f"{int(100 * f['use'] / f['n'] + 0.5)}%" if f["n"] else "–"
+    tiles = [(N_fig(f["n"]), f"examples reported in {L}, of which {f['cl']} country-led"),
+             (pct, f"of the {L} examples using the Recommendations ({f['use']} of {f['n']})"),
+             (N_fig(len(f["any_c"])), f"member countries with any GAIN example, {F}–{L}"),
+             (N_fig(len(f["rec_c"])), f"member countries using the Recommendations in a country-led example, {F}–{L} (cumulative)")]
+    th = "".join(f'<div class="tile"><div class="big">{esc(a)}</div><div class="lbl">{esc(b)}</div></div>' for a, b in tiles)
+    trend, _ = svg_pills([(str(y), [(a, c, C_LIGHT, C_DARK)]) for y, a, c in f["trend"]],
+                         [("All examples", C_DARK, "ring"), ("Country-led examples", C_DARK, "dot")], W=300, H=150)
+    if f["use"]:
+        recs, _ = svg_hlolli([(lab_, [v]) for (k, lab_), (_, v) in zip(REC_CATS, f["recs"])], [(C_LIGHT, C_DARK)], W=300)
+        if f["rec_undet"]:
+            recs += f'<div class="pfnote">Set not identified: {f["rec_undet"]}</div>'
+    else:
+        recs = '<div class="pfnone">No example using the Recommendations in ' + str(L) + '</div>'
+    lst = lambda xs: ("<ol>" + "".join(f"<li><span>{esc(a)}</span><b>{b}</b></li>" for a, b in xs) + "</ol>") if xs else '<div class="pfnone">None reported</div>'
+    exs = f["examples"]
+    if exs:
+        rows_ = "".join(f"<tr><td>{esc(c)}</td><td>{esc(_trim(ti) or '[title not given]')}</td><td>{esc(sr)}</td></tr>" for c, ti, sr in exs[:8])
+        more = f'<p class="pfmore">and {len(exs) - 8} more</p>' if len(exs) > 8 else ""
+        ext = (f'<table class="gt pfex" style="font-size:7.4pt;--pad:1.1mm"><colgroup><col style="width:34mm"><col><col style="width:30mm"></colgroup>'
+               f'<thead><tr><th>Country</th><th>Title of the example</th><th>Main data source or tool</th></tr></thead><tbody>{rows_}</tbody></table>{more}')
+    else:
+        ext = f'<div class="pfnone">No country-led example reported in {L}</div>'
+    sec = '<div class="sech cond">Regional<br>profiles</div>' if first else ""
+    sub = f"{nm} member countries" + (f" ({grp})" if grp else "") + f" · GAIN {F}–{L}"
+    foot = [f"Members: {PROF_SRC.get(code, '')} Examples are counted for the country they were reported for; examples without a country (global or regional examples) are not included. "
+            "Country-led examples are led by a national statistical office or another part of the national statistical system. "
+            "Using the Recommendations: the example reports using the IRRS, IRIS or IROSS; mixed: more than one of them. "
+            "Main data source or tool: a single answer per example; Tools and Other: strategy, guidance/toolkit, workshop/training and other. "
+            "Partners: names harmonised as in Tables 2.14.b and 2.14.c; an example counts once per partner, whatever the type of support. "
+            f"Source: GAIN Survey, {F}–{L}."]
+    inner = (f'<div class="bandwrap pfband">{waves()}{sec}<div class="pfkick">Regional profile</div><h2 class="ttl pfname">{esc(name)}</h2>'
+             f'<div class="ref">{esc(sub)}</div><div class="pftext gen"><p class="key">{rich(" ".join(sents))}</p></div></div>'
+             f'<div class="tiles">{th}</div>'
+             f'<div class="pfgrid"><div class="pfbox"><h3>Examples per year, {F}–{L}</h3>{trend}</div>'
+             f'<div class="pfbox"><h3>Recommendations used in {L}</h3>{recs}</div>'
+             f'<div class="pfbox"><h3>Main data sources or tools in {L} (top 3)</h3>{lst(f["srcs"])}</div>'
+             f'<div class="pfbox"><h3>Most-mentioned partners in {L} (top 3)</h3>{lst(f["partners"])}</div></div>'
+             f'<div class="pfbox wide"><h3>Country-led examples reported in {L}</h3>{ext}</div>'
+             f'<div class="foot">' + "".join(f"<p>{esc(x)}</p>" for x in foot) + "</div>")
+    return sheet(inner, page=page, cls="prof", draft="Draft text: check before publication")
+
+
+def N_fig(n):
+    return f"{n:,}"
+
+
+PROF_SRC = {"ESCWA": "the Arab States, as in the earlier Arab States profile (22 members of the League of Arab States; ESCWA's own list differs slightly).",
+            "ECE": "the 56 member States of the United Nations Economic Commission for Europe.",
+            "ESCAP": "the 53 member States of ESCAP, including those outside the region; associate members are not included.",
+            "AU": "the 55 member states of the African Union.",
+            "ECLAC": "the 33 Latin American and Caribbean member States of ECLAC; its members outside the region are not included."}
+
+
+def build_profiles(F, L, first_page):
+    """[(code, html)] one page per body, and a console report of the name matching."""
+    p, mem = load_bodies()
+    rows_all = G.get("all", [])
+    data_c = {_cty(r) for r in rows_all if _cty(r)}
+    out, rep_ = [], [f"Regional profiles (members from {p}):"]
+    page = first_page
+    for k, (code, name, short, grp) in enumerate([b for b in BODIES if b[0] in mem]):
+        members = mem[code]
+        f = profile_figures(members, rows_all, F, L)
+        out.append((code, profile_page(code, name, short, grp, members, f, F, L, page, k == 0)))
+        page += 1
+        um = sorted(set(members) - data_c)
+        rep_.append(f"  {code}: {len(members)} members, {len(set(members) & data_c)} matched to GAIN examples (any year); "
+                    f"{len(um)} with no GAIN example or a name not in the data: {', '.join(um)}")
+        rep_.append(f"     headline: {f['n']} examples in {L} ({f['cl']} country-led), {f['use']} using the Recommendations; "
+                    f"{len(f['any_c'])} member countries with any example {F}-{L}; {len(f['rec_c'])} using the Recommendations country-led")
+    extra = sorted(c for c in data_c if not any(c in m for m in mem.values()))
+    rep_.append(f"  GAIN countries in no regional body: {', '.join(extra) if extra else 'none'}")
+    for c in [c for c in mem if c not in [b[0] for b in BODIES]]:
+        qa("profiles", f"body {c} in the CSV has no header name in BODIES and is left out")
+    return out, rep_
+
+
+# ============================================================================
 # 9. CSS
 # ============================================================================
+PCSS = r"""
+/* regional profiles (1 Dec 2026) */
+.pfband { padding-bottom: 4mm; }
+.pfkick { color: var(--teal); font-weight: 800; letter-spacing: .08em; font-size: 8pt; text-transform: uppercase; position: relative; }
+.pfname { position: relative; }
+.pfband .ref { margin-bottom: 3mm; position: relative; }
+.pftext .key { font-weight: 600; font-size: 9.2pt; margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 4mm; margin: 4mm 0 3mm; }
+.tile { border-top: .9mm solid var(--teal); padding: 1.6mm 0 0; }
+.tile .big { font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-size: 24pt; color: var(--navy); line-height: 1; }
+.tile .lbl { font-size: 7.2pt; line-height: 1.3; color: #2c3550; margin-top: 1mm; }
+.pfgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; row-gap: 2mm; }
+.pfbox h3 { font-size: 8.4pt; color: var(--navy); margin: 0 0 1.2mm; font-weight: 800; }
+.pfbox.wide { margin-top: 2mm; }
+.pfbox ol { margin: 0; padding: 0; list-style: none; counter-reset: k; font-size: 8pt; }
+.pfbox ol li { display: flex; justify-content: space-between; gap: 3mm; padding: 1mm 0; border-bottom: .2mm solid #d9dee7; counter-increment: k; }
+.pfbox ol li span::before { content: counter(k) ". "; color: var(--blue); font-weight: 700; }
+.pfbox ol li b { color: var(--blue); }
+.pfnone { font-size: 8pt; color: #6b7385; font-style: italic; padding: 1mm 0; }
+.pfnote { font-size: 6.8pt; color: #6b7385; }
+.pfmore { font-size: 7.4pt; color: #2c3550; margin: 1mm 0 0; font-style: italic; }
+table.pfex th { font-size: 7.4pt; }
+table.pfex td { vertical-align: top; }
+"""
 CSS = r"""
 @page { size: A4; margin: 0; }
 :root { --navy:#1d2c5b; --teal:#62c9cf; --blue:#3b6fc0; --band:#f3f7fd; --pink:#f3cccc; --lblue:#dde8f8;
@@ -2335,13 +2567,15 @@ html.show-dm .gen { outline: .35mm dashed #fdba74; outline-offset: 1mm; }
 }
 """
 
+CSS += PCSS
+
 JS = r"""<script>
 (function(){
   var cb=document.getElementById('dmtoggle');var root=document.documentElement;
   function apply(){root.classList.toggle('show-dm',cb.checked);}
   try{var s=localStorage.getItem('gain26-dm');if(s!==null)cb.checked=s==='1';}catch(e){}
   apply();cb.addEventListener('change',function(){apply();try{localStorage.setItem('gain26-dm',cb.checked?'1':'0');}catch(e){}});
-  window.addEventListener('load',function(){document.querySelectorAll('.sheet.tp, .sheet.intro, .sheet.annex').forEach(function(s){
+  window.addEventListener('load',function(){document.querySelectorAll('.sheet.tp, .sheet.intro, .sheet.annex, .sheet.prof').forEach(function(s){
     var lim=s.getBoundingClientRect().bottom-(16*96/25.4);var last=null;
     s.querySelectorAll(':scope > :not(.pno):not(.dm)').forEach(function(e){last=e;});
     if(!last)return;var slack=(lim-last.getBoundingClientRect().bottom)*25.4/96;s.setAttribute('data-slack',slack.toFixed(1));
@@ -2370,7 +2604,8 @@ def main():
     G.update(L=yrs[-1], F=yrs[0], csv=csvp)
     L = G["L"]
     rl = [r for r in roster if r["year"] == str(L)]
-    G["rows"] = rl   # current-year examples, for tables built straight from the data (2.11)
+    G["rows"] = rl   # current-year examples, for tables built straight from the data (2.12.a, 2.12.b, ...)
+    G["all"] = roster   # all years, for the regional profiles
     n_cty = len({r["mcountry"] for r in rl if r["mcountry"].strip()})
 
     # --- tables -------------------------------------------------------------
@@ -2380,6 +2615,7 @@ def main():
         B.CUR_TABLE[0] = meta["id"]
         try:
             t = B.Table(meta, path)
+            keep_last(t)
             if meta["id"] in LISTING:
                 as_listing(t, path)
         except Exception as e:
@@ -2441,6 +2677,13 @@ def main():
         for t in ts:
             t._page = page
             page += len(t._pages)
+    pg["profiles"] = page   # 1 Dec 2026: regional profiles after Section 6
+    try:
+        profs, prof_rep = build_profiles(G["F"], L, page)
+    except Exception as e:
+        profs, prof_rep = [], [f"Regional profiles left out ({type(e).__name__}: {e})"]
+        qa("profiles", prof_rep[0])
+    page += len(profs)
     pg["maps"] = page; page += 2
     pg["annexes"] = page; pg["a1"] = page; page += 1
     pg["a2"] = page; page += 1
@@ -2466,6 +2709,11 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
     for k, (no, ts) in enumerate(sections):
         cl = "lvl2" + (" last" if k == len(sections) - 1 else "")
         toc.append(f'<tr class="{cl}"><td class="t">Section {no}. {esc(SEC_NAMES.get(no, ts[0].section))}</td><td class="pg">{ts[0]._page:02d}</td></tr>')
+    if profs:
+        toc.append(f'<tr class="top"><td class="t">Regional profiles</td><td class="pg">{pg["profiles"]:02d}</td></tr>')
+        for k, (code, _) in enumerate(profs):
+            nm_ = next(b[1] for b in BODIES if b[0] == code)
+            toc.append(f'<tr class="lvl2{" last" if k == len(profs) - 1 else ""}"><td class="t">{esc(nm_)}</td><td class="pg">{pg["profiles"] + k:02d}</td></tr>')
     toc.append(f'<tr class="top"><td class="t">Maps of Examples</td><td class="pg">{pg["maps"]:02d}</td></tr>')
     toc.append(f'<tr class="top"><td class="t">Annexes</td><td class="pg">{pg["annexes"]:02d}</td></tr>')
     ann = [("Annex 1. GAIN Glossary", "a1"), ("Annex 2. Acknowledgements", "a2"), (f"Annex 3. Errata in GAIN Tables (2021–{L - 1})", "a3"), ("Annex 4. Response Rates", "a4")]
@@ -2481,7 +2729,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 <p>The GAIN Survey is managed by the EGRISS Secretariat. Initiated in 2021, it first captured data on examples (see <span class="xref">Annex 1</span> for terminology) related to the IRRS and IRIS, seeking input from respondents within EGRISS’ existing membership base, and was administered only in English. In 2023, the survey was expanded to include statelessness and IROSS-related examples and to broaden coverage beyond EGRISS members, and was administered in English, French and Spanish. In 2025, Russian and Arabic were added, together with questions on the main data source, the inclusion of the national population and the use of results in policy practice.</p>
 <p>In {L}, the survey was again administered in English, French, Spanish, Russian and Arabic. New questions were introduced on host communities covered by the reported examples <span class="ph">[to confirm]</span> and on examples that are ongoing or recurring activities, added as a new implementation phase <span class="ph">[to confirm]</span>. GAIN {L} results are based on {n_all} examples from {n_cty} countries and territories <span class="ph">[to confirm after data review]</span>, collected through a self-administered questionnaire shared with EGRISS members and focal points, participants in previous rounds of the GAIN Survey and participants in other EGRISS trainings and workshops (see <span class="xref">Annex 2</span> for acknowledgements). Following a data quality review conducted in {L}, historical data from 2021 to {L - 1} have been revised in selected tables; a full list of revisions is provided in the Errata (<span class="xref">Annex 3</span>) <span class="ph">[to confirm]</span>.</p>
 <p class="bold">“GAIN Tables” is a publication developed in response to increased demand for GAIN data. As the survey has expanded in scope, use of the data produced has grown, now supporting methodological work, capacity-building efforts, stakeholder data needs and other workstreams. Following the scope and structure of the 2024 first edition and the 2025 second edition, this third edition is based on data published in the EGRISS {L} Annual Report and the <a class="xref" href="https://egrisstats.org/implementation/gain-survey/">GAIN dashboard</a>, but also provides additional tables, maps and snapshots of the GAIN Survey’s {L} results.</p>
-<p>The publication is organized as follows: it begins with a series of tables displaying overall trends on examples and the use of IRRS, IRIS and IROSS, including new tables on the countries using the Recommendations over time (Section 1); followed by example implementation analysis, including country-led and institution-led examples disaggregated by policy use, inclusion of national population, components of IRRS, IRIS and IROSS most frequently used, as well as challenges (Section 2). The document continues with tables on methodological developments (Section 3), EGRISS publications and their visibility (Section 4), Global Refugee Forum pledges (Section 5) and future examples (Section 6). The publication concludes with a maps section providing supplementary visual geographical information.</p>
+<p>The publication is organized as follows: it begins with a series of tables displaying overall trends on examples and the use of IRRS, IRIS and IROSS, including new tables on the countries using the Recommendations over time (Section 1); followed by example implementation analysis, including country-led and institution-led examples disaggregated by policy use, inclusion of national population, components of IRRS, IRIS and IROSS most frequently used, as well as challenges (Section 2). The document continues with tables on methodological developments (Section 3), EGRISS publications and their visibility (Section 4), Global Refugee Forum pledges (Section 5) and future examples (Section 6). It continues with one-page profiles of the examples reported in the member countries of five regional bodies, and concludes with a maps section providing supplementary visual geographical information.</p>
 </div>
 <div class="dash"><div class="blob"></div><a href="https://egrisstats.org/implementation/gain-survey/">{dash_thumb()}</a><div class="cap">Click on the image to<br>access the dashboard</div></div>""",
                      page=pg["intro"], cls="intro", draft="Draft text: check before publication. Figures may change after the data review."))
@@ -2521,6 +2769,9 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
                     inner.append('<div class="foot">' + "".join(f"<p>{esc(x)}</p>" for x in t._foot) + "</div>")
                 draft = ("Draft text: check before publication" if t._gen else "Draft text NOT generated: write by hand") if pi == 0 else None
                 out.append(sheet("".join(inner), page=t._page + pi, cls="tp", draft=draft))
+
+    # regional profiles
+    out.extend(h for _, h in profs)
 
     # maps
     t11 = next((t for t in tables if t.id == "1.1"), None)
@@ -2611,6 +2862,15 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 </body></html>"""
     dest = os.path.join(tdir, "print.html")
     open(dest, "w", encoding="utf-8").write(doc)
+    if profs:   # standalone page with the profile pages only, for the portal
+        pdoc = f"""<!doctype html><html lang="en" class="show-dm"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAIN {L} regional profiles</title><style>{CSS}</style></head><body>
+<label class="toolbar"><input type="checkbox" id="dmtoggle" checked> Show draft marks</label>
+{''.join(h for _, h in profs)}
+{JS}
+</body></html>"""
+        open(os.path.join(tdir, "profiles.html"), "w", encoding="utf-8").write(pdoc)
     n_sheets = len(out)
     print(f"wrote {dest}: {n_sheets} A4 pages ({len(tables)} tables)")
     print("\nDraft text (words; target 120-220, short tables 60-100):")
@@ -2621,6 +2881,9 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
         print("\nTABLES WITHOUT GENERATED TEXT:")
         for tid, why in FAILED:
             print(f"  [{tid}] {why}")
+    print("")
+    for x in prof_rep:
+        print(x)
     print("\nQA log")
     for tid, msg in B.QA + QA:
         print(f"  [{tid}] {msg}")

@@ -2,7 +2,7 @@
 # AR.2.15: Sources of Financing of Examples in [YEAR] (Not in AR)
 # New in GAIN 2026 (30 Nov 2026). PRO16A.A-Z (0/1, 2026 rows only), several sources possible.
 # PRO18B names the donors or funding institutions (free text); only its count is used here.
-# Rows by example lead and use of the Recommendations, as Table 2.11.
+# Rows by example lead and use of the Recommendations, as the 2026 block of Table 2.12.b (former Table 2.11).
 # ============================================================================================================
 
 finance_roster <- read.xlsx(file.path(working_dir, "analysis_ready_group_roster.xlsx"))

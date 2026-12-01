@@ -1,0 +1,236 @@
+# Regional bodies and their member countries, for the one-page regional profiles in the print version of GAIN Tables 2026
+# (build_print2026.py, section "Regional profiles"). Made 1 Dec 2026; replaces the Arab States country profile (old Table 1.7.c).
+# Columns: body (short name, used as the key in build_print2026.py), country (one member per row).
+# Country names follow the GAIN data spelling (mcountry) where the country appears in GAIN, e.g. "Turkiye",
+# "Netherlands (Kingdom of the)", "United States of America"; otherwise the UN short name. build_print2026.py prints
+# the members it cannot match to any GAIN example, so a spelling difference shows up there.
+# Lines starting with # are comments.
+#
+# ESCWA: as decided by Filip, the Arab States list used in AR.1.7 (the 22 members of the League of Arab States).
+#   ESCWA's own membership list differs slightly; check against https://www.unescwa.org/about-escwa/member-states if needed.
+# ECE: the 56 member States of the United Nations Economic Commission for Europe (unece.org/member-states).
+# ESCAP: the 53 member States of the Economic and Social Commission for Asia and the Pacific, including the members
+#   outside the region (France, Netherlands, United Kingdom, United States); the 9 associate members (territories) are not listed.
+# AU: the 55 member states of the African Union, including the Sahrawi Arab Democratic Republic and members under suspension.
+# ECLAC: the 33 Latin American and Caribbean member States of the Economic Commission for Latin America and the Caribbean;
+#   its members outside the region are not listed.
+body,country
+ESCWA,Algeria
+ESCWA,Bahrain
+ESCWA,Comoros
+ESCWA,Djibouti
+ESCWA,Egypt
+ESCWA,Iraq
+ESCWA,Jordan
+ESCWA,Kuwait
+ESCWA,Lebanon
+ESCWA,Libya
+ESCWA,Mauritania
+ESCWA,Morocco
+ESCWA,Oman
+ESCWA,State of Palestine
+ESCWA,Qatar
+ESCWA,Saudi Arabia
+ESCWA,Somalia
+ESCWA,Sudan
+ESCWA,Syrian Arab Republic
+ESCWA,Tunisia
+ESCWA,United Arab Emirates
+ESCWA,Yemen
+ECE,Albania
+ECE,Andorra
+ECE,Armenia
+ECE,Austria
+ECE,Azerbaijan
+ECE,Belarus
+ECE,Belgium
+ECE,Bosnia and Herzegovina
+ECE,Bulgaria
+ECE,Canada
+ECE,Croatia
+ECE,Cyprus
+ECE,Czechia
+ECE,Denmark
+ECE,Estonia
+ECE,Finland
+ECE,France
+ECE,Georgia
+ECE,Germany
+ECE,Greece
+ECE,Hungary
+ECE,Iceland
+ECE,Ireland
+ECE,Israel
+ECE,Italy
+ECE,Kazakhstan
+ECE,Kyrgyzstan
+ECE,Latvia
+ECE,Liechtenstein
+ECE,Lithuania
+ECE,Luxembourg
+ECE,Malta
+ECE,Monaco
+ECE,Montenegro
+ECE,Netherlands (Kingdom of the)
+ECE,North Macedonia
+ECE,Norway
+ECE,Poland
+ECE,Portugal
+ECE,Republic of Moldova
+ECE,Romania
+ECE,Russian Federation
+ECE,San Marino
+ECE,Serbia
+ECE,Slovakia
+ECE,Slovenia
+ECE,Spain
+ECE,Sweden
+ECE,Switzerland
+ECE,Tajikistan
+ECE,Turkiye
+ECE,Turkmenistan
+ECE,Ukraine
+ECE,United Kingdom
+ECE,United States of America
+ECE,Uzbekistan
+ESCAP,Afghanistan
+ESCAP,Armenia
+ESCAP,Australia
+ESCAP,Azerbaijan
+ESCAP,Bangladesh
+ESCAP,Bhutan
+ESCAP,Brunei Darussalam
+ESCAP,Cambodia
+ESCAP,China
+ESCAP,Democratic People's Republic of Korea
+ESCAP,Fiji
+ESCAP,France
+ESCAP,Georgia
+ESCAP,India
+ESCAP,Indonesia
+ESCAP,Iran (Islamic Republic of)
+ESCAP,Japan
+ESCAP,Kazakhstan
+ESCAP,Kiribati
+ESCAP,Kyrgyzstan
+ESCAP,Lao People's Democratic Republic
+ESCAP,Malaysia
+ESCAP,Maldives
+ESCAP,Marshall Islands
+ESCAP,Micronesia (Federated States of)
+ESCAP,Mongolia
+ESCAP,Myanmar
+ESCAP,Nauru
+ESCAP,Nepal
+ESCAP,Netherlands (Kingdom of the)
+ESCAP,New Zealand
+ESCAP,Pakistan
+ESCAP,Palau
+ESCAP,Papua New Guinea
+ESCAP,Philippines
+ESCAP,Republic of Korea
+ESCAP,Russian Federation
+ESCAP,Samoa
+ESCAP,Singapore
+ESCAP,Solomon Islands
+ESCAP,Sri Lanka
+ESCAP,Tajikistan
+ESCAP,Thailand
+ESCAP,Timor-Leste
+ESCAP,Tonga
+ESCAP,Turkiye
+ESCAP,Turkmenistan
+ESCAP,Tuvalu
+ESCAP,United Kingdom
+ESCAP,United States of America
+ESCAP,Uzbekistan
+ESCAP,Vanuatu
+ESCAP,Viet Nam
+AU,Algeria
+AU,Angola
+AU,Benin
+AU,Botswana
+AU,Burkina Faso
+AU,Burundi
+AU,Cabo Verde
+AU,Cameroon
+AU,Central African Republic
+AU,Chad
+AU,Comoros
+AU,Republic of the Congo
+AU,Côte d'Ivoire
+AU,Democratic Republic of the Congo
+AU,Djibouti
+AU,Egypt
+AU,Equatorial Guinea
+AU,Eritrea
+AU,Eswatini
+AU,Ethiopia
+AU,Gabon
+AU,Gambia
+AU,Ghana
+AU,Guinea
+AU,Guinea-Bissau
+AU,Kenya
+AU,Lesotho
+AU,Liberia
+AU,Libya
+AU,Madagascar
+AU,Malawi
+AU,Mali
+AU,Mauritania
+AU,Mauritius
+AU,Morocco
+AU,Mozambique
+AU,Namibia
+AU,Niger
+AU,Nigeria
+AU,Rwanda
+AU,Sahrawi Arab Democratic Republic
+AU,Sao Tome and Principe
+AU,Senegal
+AU,Seychelles
+AU,Sierra Leone
+AU,Somalia
+AU,South Africa
+AU,South Sudan
+AU,Sudan
+AU,Togo
+AU,Tunisia
+AU,Uganda
+AU,United Republic of Tanzania
+AU,Zambia
+AU,Zimbabwe
+ECLAC,Antigua and Barbuda
+ECLAC,Argentina
+ECLAC,Bahamas
+ECLAC,Barbados
+ECLAC,Belize
+ECLAC,Bolivia (Plurinational State of)
+ECLAC,Brazil
+ECLAC,Chile
+ECLAC,Colombia
+ECLAC,Costa Rica
+ECLAC,Cuba
+ECLAC,Dominica
+ECLAC,Dominican Republic
+ECLAC,Ecuador
+ECLAC,El Salvador
+ECLAC,Grenada
+ECLAC,Guatemala
+ECLAC,Guyana
+ECLAC,Haiti
+ECLAC,Honduras
+ECLAC,Jamaica
+ECLAC,Mexico
+ECLAC,Nicaragua
+ECLAC,Panama
+ECLAC,Paraguay
+ECLAC,Peru
+ECLAC,Saint Kitts and Nevis
+ECLAC,Saint Lucia
+ECLAC,Saint Vincent and the Grenadines
+ECLAC,Suriname
+ECLAC,Trinidad and Tobago
+ECLAC,Uruguay
+ECLAC,Venezuela (Bolivarian Republic of)

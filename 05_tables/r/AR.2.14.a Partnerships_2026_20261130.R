@@ -4,7 +4,7 @@
 #   PRO17 partners involved (1 yes), PRO18_n partners listed (max 8),
 #   PRO18_any_tech / PRO18_any_fin at least one partner gave technical / financial support (0/1),
 #   PRO18_n_tech / PRO18_n_fin partners giving each kind of support.
-# Rows by example lead and use of the Recommendations, as Table 2.11.
+# Rows by example lead and use of the Recommendations, as the 2026 block of Table 2.12.b (former Table 2.11).
 # ============================================================================================================
 
 part_roster <- read.xlsx(file.path(working_dir, "analysis_ready_group_roster.xlsx"))

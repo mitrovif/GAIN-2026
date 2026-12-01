@@ -1,10 +1,14 @@
 # ============================================================================================================
 # AR.1.7: Countries using the Recommendations (new in 2026, requested by Natalia Krynsky, Aug-Oct 2026)
-#   ar.1.7.a  Countries using the Recommendations, by year and cumulative (2021 to survey_year)
+#   ar.1.7.a  (merged into Table 1.5 on 1 Dec 2026) Countries using the Recommendations, by year and cumulative
 #   ar.1.7.b  ... of which through census, national surveys or administrative data (workshops, trainings,
 #             guidance, strategies and similar examples left out)
-#   ar.1.7.c  Country profile for one group of countries (default: Arab States), all GAIN rounds
+#   ar.1.7.c  (not built since 1 Dec 2026; see the regional profiles) Country profile for one group of countries
 # Uses the analysis-ready example file (excluded examples already removed by the cleaning).
+# 1 Dec 2026 (Filip): 1.7.a is merged into Table 1.5 (AR.1.5: by region and year, with cumulative totals) and is no
+# longer built here. 1.7.c (country profile) is replaced by the one-page regional profiles in the print version
+# (build_print2026.py, members in regional_bodies.csv); its code is kept below as a reference but not run.
+# Only 1.7.b is built and exported.
 # ============================================================================================================
 
 library(dplyr)
@@ -38,8 +42,9 @@ cum_table <- function(d, label) {
 use_cl <- g17 %>% filter(g_conled == 1, PRO09 == 1)                           # country-led, using the Recommendations
 stats_src <- use_cl %>% filter(PRO08B.A == 1 | PRO08B.B == 1 | PRO08B.C == 1)  # A survey, B administrative data, C census
 
+# 1 Dec 2026: 1.7.a is now part of Table 1.5 (same definitions); kept as data only, not built or exported
 ar.1.7.a.data <- cum_table(use_cl, "country-led, using the Recommendations")
-ar.1.7.a <- flextable(ar.1.7.a.data) %>% colformat_num(big.mark = "") %>% style17(paste0("Table 1.7.a: Countries using the Recommendations (country-led), by year and cumulative, ", span(2021))) %>%   # 2026 fix: en dash in title
+if (FALSE) ar.1.7.a <- flextable(ar.1.7.a.data) %>% colformat_num(big.mark = "") %>% style17(paste0("Table 1.7.a: Countries using the Recommendations (country-led), by year and cumulative, ", span(2021))) %>%   # 2026 fix: en dash in title
   add_footer_lines(values = paste0("Country-led examples that report using the IRRS, IRIS or IROSS. Cumulative: distinct countries in any round from 2021 to that year. Source: GAIN Survey, ", span(2021), ".")) %>%
   fontsize(size = 7, part = "footer")   # 2026 fix: footnote 7pt like the other tables (was 11pt)
 
@@ -57,6 +62,8 @@ ar.1.7.b <- flextable(ar.1.7.b.data) %>% colformat_num(big.mark = "", na_str = "
   fontsize(size = 7, part = "footer")   # 2026 fix: footnote 7pt
 
 # ---------- c: country profile for a group of countries ----------
+# 1 Dec 2026: no longer built (replaced by the regional one-page profiles in the print version). Kept as a reference.
+if (FALSE) {
 profile_name <- if (exists("profile_name")) profile_name else "Arab States"
 profile_countries <- if (exists("profile_countries")) profile_countries else c(
   "Algeria", "Bahrain", "Comoros", "Djibouti", "Egypt", "Iraq", "Jordan", "Kuwait", "Lebanon", "Libya", "Mauritania", "Morocco",
@@ -78,11 +85,10 @@ ar.1.7.c <- flextable(bind_rows(ar.1.7.c.data, ar.1.7.c.total)) %>% colformat_nu
                           sum(ar.1.7.c.data$`Country-led`), " of them country-led. The IRRS, IRIS and IROSS columns count examples that report using that set of the Recommendations ",
                           "(an example can use more than one). Stateless: stateless persons; IDPs: internally displaced persons. Countries with no GAIN example are not listed. Source: GAIN Survey, ", span(2021), ".")) %>%
   fontsize(size = 7, part = "footer")   # 2026 fix: footnote 7pt, prose "from 2021 to 2026"
+}   # end of the 1.7.c reference code (not run)
 
 if (bExport == 1) {
-  save_as_html(ar.1.7.a, path = file.path(output_dir, "ar.1.7.a.html"))
   save_as_html(ar.1.7.b, path = file.path(output_dir, "ar.1.7.b.html"))
-  save_as_html(ar.1.7.c, path = file.path(output_dir, "ar.1.7.c.html"))
 }
-message("AR.1.7: ", tail(ar.1.7.a.data[[as.character(survey_year)]], 1), " countries cumulative (all country-led using the Recommendations); ",
-        ar.1.7.b.data$`All years`[3], " through census, survey or administrative data; ", profile_name, " profile: ", nrow(ar.1.7.c.data), " countries")
+message("AR.1.7: ", tail(ar.1.7.a.data[[as.character(survey_year)]], 1), " countries cumulative (all country-led using the Recommendations, now in Table 1.5); ",
+        ar.1.7.b.data$`All years`[3], " through census, survey or administrative data")

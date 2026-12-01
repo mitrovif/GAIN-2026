@@ -185,7 +185,7 @@ source(file.path(scripts_dir, "AR.1.1 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.2 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.3 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.4.a Overall_20260511TU.R"))
-source(file.path(scripts_dir, "AR.1.4.b Overall_20260511TU.R"))
+# 1 Dec 2026: AR.1.4.b removed, merged into AR.1.4.a (column "Main source, 2026")
 source(file.path(scripts_dir, "AR.2.2 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.3 Overall_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.4 Overall_20260511TU.R"))
@@ -193,7 +193,7 @@ source(file.path(scripts_dir, "AR.2.4 Overall_20260511TU.R"))
 # Analysis files
 source(file.path(scripts_dir, "AR.1.5 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.1.6 Analysis_20260511TU.R"))
-source(file.path(scripts_dir, "AR.1.7 Countries_20261129.R"))   # new in 2026
+source(file.path(scripts_dir, "AR.1.7 Countries_20261129.R"))   # new in 2026; since 1 Dec 2026 only 1.7.b (1.7.a merged into 1.5, 1.7.c replaced by the regional profiles)
 source(file.path(scripts_dir, "AR.2.1 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.5 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.6 Analysis_NewVersion_long_20260511TU.R"))
@@ -201,7 +201,7 @@ source(file.path(scripts_dir, "AR.2.7 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.8 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.9 Analysis_20260511TU.R"))
 source(file.path(scripts_dir, "AR.2.10 Analysis_20260511TU.R"))
-source(file.path(scripts_dir, "AR.2.11 Uses_2026_20261130.R"))   # new in 2026
+# 1 Dec 2026: AR.2.11 removed, merged into AR.2.12.b (2026 block split by use of the Recommendations)
 source(file.path(scripts_dir, "AR.2.12.a Uses_Updates_2026_20261130.R"))      # new in 2026
 source(file.path(scripts_dir, "AR.2.12.b Uses_All_2026_20261130.R"))          # new in 2026 (replaces the draft 2.12)
 source(file.path(scripts_dir, "AR.2.12.c Uses_Other_Themes_2026_20261130.R"))  # new in 2026: other official purposes, by theme

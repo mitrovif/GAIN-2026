@@ -1,6 +1,6 @@
 # ============================================================================================================
 # AR.2.12.c: How the Results Were Used: Other Official Purposes Described, [YEAR] (Not in AR)
-# New in GAIN 2026 (30 Nov 2026). Follows Tables 2.11, 2.12.a and 2.12.b, which count the option
+# New in GAIN 2026 (30 Nov 2026). Follows Tables 2.12.a and 2.12.b (2.11 merged into 2.12.b on 1 Dec 2026), which count the option
 # "Other official purpose" (PRO14B_use.X / UPD04.X); this table shows what respondents described under it.
 # Sources:
 #   - examples reported in 2026: PRO14B_other_cat (group roster, 2026 rows), the open follow-up
@@ -129,7 +129,7 @@ ar.2.12.c <- flextable(oth12c_table) %>%
   add_footer_row(
     values = notes(
       "Table 2.12.c is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
-      paste0("When the results were used for an 'other official purpose' (see Tables 2.11 to 2.12.b), respondents were asked to specify it. ",
+      paste0("When the results were used for an 'other official purpose' (see Tables 2.12.a and 2.12.b), respondents were asked to specify it. ",
              "The answers were coded into themes by the EGRISS Secretariat: ", nrow(new12c), " answers on examples reported in ",
              survey_year, " and ", nrow(upd12c), " on updates given on examples first reported in GAIN from ", first_round12c,
              " to ", last_round12c, "."),
