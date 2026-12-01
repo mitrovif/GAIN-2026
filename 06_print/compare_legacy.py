@@ -180,7 +180,7 @@ P.append(("3", "2.3 + 2.4: policy use awareness by Recommendations and by main s
           "One table with two blocks (by Recommendations used, by main data source), leads as column groups. 34 rows become 11.",
           "13 number columns: fits a landscape page or the print at 7 pt. Alternative: only the All examples group in the print and the full table in the annex.",
           "Merge with leads as columns."))
-P.append(("4", "2.6: challenges in implementation, lead as columns", ["2.6"], pivot(L["2.6"], ["2024", "2025", "2026", "Total"], "Proposal: Table 2.6 with lead as columns"), "lead as columns",
+P.append(("4", "2.6: challenges in implementation, lead as columns", ["2.6"], pivot(load(sys.argv[4], "2.6") if len(sys.argv) > 4 else L["2.6"], ["2024", "2025", "2026", "Total"], "Proposal: Table 2.6 with lead as columns"), "lead as columns",
           "Same numbers; the leads become column groups (Country-led, Institution-led, CSO-led or other, All examples), years under each. 44 rows become about 16; two pages become one.",
           "16 number columns at 7 pt. Option: show only 2026 and Total under each lead (8 columns) and keep years in the annex.",
           "Lead as columns."))
