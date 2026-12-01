@@ -79,30 +79,7 @@ graph_data_table <- graph_data_table %>%
 summary_table <- summary_table %>%
   select(`Example Lead/Placement`, `Use of Recommendations`, everything())
 
-# Create Flextable for Graph Data (Color Rows and Fully Hide g_conled & PRO09)
-
-figure_graph_data <- flextable(graph_data_table) %>%
-  set_header_labels(`Example Lead/Placement` = "Example Lead/Placement", `Use of Recommendations` = "Use of Recommendations") %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  autofit() %>%
-  color(j = c("g_conled", "PRO09"), color = "#4cc3c9") %>%  # Hide values by matching background
-  bg(i = 1:2, bg = "#3b71b3", part = "body") %>%  # First two rows dark blue
-  bg(i = 3:4, bg = "#4cc3c9", part = "body")  # Next two rows light blue
-
-# Create Flextable for Summary Table (Fully Hide g_conled & PRO09)
-
-ar.1.1_no_header <- flextable(summary_table) %>%
-  set_header_labels(`Example Lead/Placement` = "Example Lead/Placement", `Use of Recommendations` = "Use of Recommendations") %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#3b71b3") %>%
-  autofit() %>%
-  color(j = c("g_conled", "PRO09"), color = "white") %>%  # Hide values
-  delete_part(part = "header")  # Remove header from second table
+# 1 Dec 2026: the two helper flextables (graph data, table without header) removed; they were not exported
 
 # Merge Graph Data Table and Summary Table
 
@@ -125,59 +102,18 @@ merged_df <- bind_rows(graph_data_table, summary_table) %>%
   fill(`Example Lead/Placement`, .direction = "down") %>%
   mutate(Total = rowSums(across(c("2021", "2022", "2023", "2024", "2025", "2026")), na.rm = TRUE))
 
-# Define Colors
-primary_color <- "#4cc3c9"  # Light blue
-secondary_color <- "#3b71b3"  # Dark blue
-
-# Summary of Country-Led Examples
-# Create Merged Flextable with Enhanced Formatting
-ar.1.1 <- flextable(merged_df) %>%
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (house style of the print layout)
+ar.1.1 <- flextable(merged_df, col_keys = setdiff(names(merged_df), c("g_conled", "PRO09"))) %>%
   set_header_labels(
     `Example Lead/Placement` = "Example lead",                 # 2026 fix: sentence case
     `Use of Recommendations` = "Use of the Recommendations"
   ) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = primary_color) %>%
-  autofit() %>% 
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Added outer border
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  delete_columns(j = c("g_conled", "PRO09")) %>%  # Remove g_conled & PRO09
-  color(i = 1:2, color = secondary_color, part = "body") %>%  
-  color(i = 3:4, color = primary_color, part = "body") %>%  
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  merge_v(j = ~ `Example Lead/Placement`) %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no 2025 Annual Report figure/page reference, no "replicated above", house wording
-      notes("Examples by example lead (country-led or institution-led), the respondent's use of the Recommendations and year of reporting in GAIN.",
-            note_inst_incl_cso, note_recs, note_year)
-    ),
-    colwidths = ncol(merged_df) - 2
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%
-  bg(bg = "#c9daf8", j = ~ Total) %>%
-  ## <-- styled caption as a formatted paragraph: 
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 1.1: Trend of IRRS, IRIS and IROSS implementation examples by year, ", span(2021)),   # 2026 fix: period in title
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  set_table_properties(
-    width = 1,           # 100% of page width
-    layout = "autofit"   # auto‐adjust column widths
-  ) %>%
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 1.1: Trend of IRRS, IRIS and IROSS implementation examples by year, ", span(2021)),   # 2026 fix: period in title
+    # 2026 fix: no 2025 Annual Report figure/page reference, no "replicated above", house wording
+    note = notes("Examples by example lead (country-led or institution-led), the respondent's use of the Recommendations and year of reporting in GAIN.",
+                 note_inst_incl_cso, note_recs, note_year)
+  )
 
 # Display Merged Table
 ar.1.1

@@ -83,45 +83,15 @@ final_table <- final_table %>%
 # final_table$`Example Lead` <- ifelse(duplicated(final_table$`Example Lead`), "", final_table$`Example Lead`)
 
 # Create flextable with outer border
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.1.3 <- flextable(final_table) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%
-  bg(bg = "#c9daf8", j = ~ Total) %>%
-  merge_v(j = ~ `Example lead`) %>%
-  # 2026 fix: Total rows found by label (institution-led now has the same rows as country-led)
-  bg(i = ~ `Combination of the Recommendations used` == "Total", bg = "#3B71B3") %>%
-  color(i = ~ `Combination of the Recommendations used` == "Total", color = "white", part = "body") %>%
-  autofit() %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no 2025 Annual Report page reference, house wording
-      notes("Only examples that used more than one set of the Recommendations, by example lead and year of reporting in GAIN.",
-            note_inst_incl_cso, note_recs),
-      "\n- : not applicable. The IROSS were adopted in 2023; some examples used a draft of the statelessness recommendations in 2022."
-    ),
-    colwidths = ncol(final_table)
-  ) %>% # Correctly closed add_footer_row
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 1.3: Breakdown of mixed-use examples of IRRS, IRIS and IROSS implementation, ", span(2021)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 1.3: Breakdown of mixed-use examples of IRRS, IRIS and IROSS implementation, ", span(2021)),   # 2026 fix: period shown
+    # 2026 fix: no 2025 Annual Report page reference, house wording
+    note = paste0(notes("Only examples that used more than one set of the Recommendations, by example lead and year of reporting in GAIN.",
+                        note_inst_incl_cso, note_recs),
+                  "\n- : not applicable. The IROSS were adopted in 2023; some examples used a draft of the statelessness recommendations in 2022.")
+  )
 
 # Display the new table
 ar.1.3

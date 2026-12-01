@@ -6,13 +6,7 @@
 group_roster_file <- file.path(working_dir, "analysis_ready_group_roster.xlsx")
 group_roster <- read.xlsx(group_roster_file)
 
-# Define Colors (with transparency for better readability)
-iris_color <- "#072D62AA"        # Dark Blue (IRIS)
-irrs_color <- "#14234CAA"        # Navy Blue (IRRS)
-iross_color <- "#3B71B9AA"       # Medium Blue (IROSS)
-undetermined_color <- "#7F7F7FAA" # Grey (Undetermined)
-mixed_color <- "#D9D9D9AA"        # Light Grey (Mixed)
-
+# 1 Dec 2026: row colours removed; the look comes from gain_style() in AR.0.1
 
 contr <- group_roster %>% 
   group_by(PRO09, PRO10.A, PRO10.B, PRO10.C, PRO10.Z, g_recuse) %>% 
@@ -83,54 +77,17 @@ recuse_table <- recuse_table %>%
   mutate(`2021` = ifelse(`Use of Recommendations` == 'IROSS', '-', `2021`),
          `2022` = ifelse(`Use of Recommendations` == 'IROSS', '-', `2022`))
 
-# Create flextable with consistent styling and colors
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1. No Total rows: the Overall examples block
+# gives the totals by set, as in the published GAIN Tables 2025 (adding them pushed the table to a second print page).
 ar.1.2 <- flextable(recuse_table) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  autofit() %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Added outer border
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  bg(i = 1, bg = irrs_color, part = "body") %>%  # IRRS (2026 fix: rows now in the order IRRS, IRIS, IROSS)
-  bg(i = 2, bg = iris_color, part = "body") %>%  # IRIS
-  bg(i = 3, bg = iross_color, part = "body") %>%  # IROSS
-  bg(i = 4, bg = mixed_color, part = "body") %>%  # Mixed
-  bg(i = 5, bg = undetermined_color, part = "body") %>%  # Undetermined
-  bg(i = 1, j = "Example Lead", bg = "white", part = "body") %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  merge_v(j = ~ `Example Lead`) %>%
   set_header_labels(`Example Lead` = "Example lead", `Use of Recommendations` = "Set of the Recommendations used") %>%   # 2026 fix: sentence case header
-  color(i = 1:5, color = "white", part = "body") %>%  # White text for first five rows
-  color(i = 4, color = "black", part = "body") %>%
-  color(j = 7:8, color = "black", part = "body") %>%
-  color(j = 1, color = "black", part = "body") %>%
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%
-  bg(bg = "#c9daf8", j = ~ Total) %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no 2025 Annual Report reference, house wording
-      notes("Examples using the Recommendations, by set of Recommendations used, example lead and year of reporting in GAIN.",
-            "Mixed: the example used more than one set of the Recommendations (see Table 1.3). Undetermined: the set used could not be identified.",
-            "- : not applicable (the IROSS were adopted in 2023).", note_leads, note_recs)
-    ),
-    colwidths = ncol(recuse_table)  # Ensure footer spans the full table width dynamically
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 1.2: Breakdown of IRRS, IRIS and IROSS implementation examples, ", span(2021)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%  # Add caption 
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 1.2: Breakdown of IRRS, IRIS and IROSS implementation examples, ", span(2021)),   # 2026 fix: period shown
+    # 2026 fix: no 2025 Annual Report reference, house wording
+    note = notes("Examples using the Recommendations, by set of Recommendations used, example lead and year of reporting in GAIN.",
+                 "Mixed: the example used more than one set of the Recommendations (see Table 1.3). Undetermined: the set used could not be identified.",
+                 "- : not applicable (the IROSS were adopted in 2023).", note_leads, note_recs)
+  )
 
 # Display Merged Table
 ar.1.2

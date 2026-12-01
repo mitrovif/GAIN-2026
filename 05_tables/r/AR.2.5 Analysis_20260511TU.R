@@ -107,17 +107,9 @@ institutionally_led_data <- summarize_table(processed_data, c(2, 3)) %>%
   select(Category, IRRS, IRIS, IROSS, Total)   # 2026 fix: column order IRRS, IRIS, IROSS
 
 # EGRISS Color Scheme
-primary_color <- "#4cc3c9"
-secondary_color <- "#3b71b3"
-accent_color <- "#072d62"
-highlight_red <- "#D73027"  # Correct EGRISS red for highlighting
 background_color <- "#f0f8ff"
 
 # EGRISS Color Scheme
-primary_color <- "#4cc3c9"
-secondary_color <- "#3b71b3"
-accent_color <- "#072d62"
-highlight_red <- "#D73027"  # Correct EGRISS red for highlighting
 background_color <- "#f0f8ff"
 
 # Step 4: Merge Nationally and Institutionally Led Data
@@ -126,84 +118,23 @@ merged_table <- nationally_led_data %>%
   arrange(Category) %>% mutate(Category = as.character(Category)) %>%
   mutate(across(where(is.numeric), ~ replace_na(.x, 0)))
 
-highlight_row <- which(merged_table$Category == "Statistical framework/population group")
 
-# Create FlexTable with Enhanced Formatting
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.2.5 <- flextable(merged_table) %>%
   add_header_row(values = c("", lab_country, lab_inst),   # 2026 fix: house labels
                  colwidths = c(1, 4, 4)) %>%
   set_header_labels(
     Category = "Component of the Recommendations used",
-    IRRS_National = "IRRS",
-    IRIS_National = "IRIS",
-    IROSS_National = "IROSS",
-    IRRS_Institutional = "IRRS",
-    IRIS_Institutional = "IRIS",
-    IROSS_Institutional = "IROSS"
+    IRRS_National = "IRRS", IRIS_National = "IRIS", IROSS_National = "IROSS", Total_National = "Total",
+    IRRS_Institutional = "IRRS", IRIS_Institutional = "IRIS", IROSS_Institutional = "IROSS", Total_Institutional = "Total"
   ) %>%
-  bg(i = 1:2, part = "header", bg = primary_color) %>%
-  color(i = 1:2, part = "header", color = "black") %>%
-  bold(i = 1:2, part = "header") %>%
-  border(i = 1, part = "header", border.bottom = fp_border(color = "black", width = 2)) %>%
-  
-  # Default Outer Border for Entire Table
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  fix_border_issues() %>%
-  
-  # Inner Borders for Entire Table
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
-  
-  # Highlight total columns
-  bg(bg = "#c9daf8", j = ~ Total_National) %>%   # Highlight the Total column
-  bg(bg = "#c9daf8", j = ~ Total_Institutional) %>%   # Highlight the Total column
-  
-  # Rename total columns
-  set_header_labels(
-    Category = "Component of the Recommendations used",
-    Total_National = "Total",
-    Total_Institutional = "Total"
-  ) %>%
-  
-  # Red Outer Border for "Statistical framework/population group"
-  border(i = highlight_row, j = 1,
-         border.left = fp_border(color = highlight_red, width = 2)) %>%
-  border(i = highlight_row, j = ncol(merged_table),
-         border.right = fp_border(color = highlight_red, width = 2)) %>%
-  border(i = highlight_row,
-         border.top = fp_border(color = highlight_red, width = 2),
-         border.bottom = fp_border(color = highlight_red, width = 2)) %>%
-  
-  # Define text size
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>% 
-  
-  # AutoFit for Optimal Sizing
-  set_table_properties(width = 0.5, layout = "autofit") %>%
-  
-  # Improved User-Friendly Footnote
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.5: Components of IRRS, IRIS and IROSS most frequently used by example lead in ", survey_year),   # 2026 fix: now 2026 only, as the title says
     # 2026 fix: no 2025 Annual Report page reference, house wording
-    values = notes("Components of the Recommendations used in examples reported in", paste0(survey_year, ","), "by example lead and set of Recommendations.",
-                   "Counts are mentions: an example can use several components of several sets of the Recommendations.", note_inst_incl_cso, note_recs)
-    ,
-    colwidths = ncol(merged_table)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  
-  # Updated Caption
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.5: Components of IRRS, IRIS and IROSS most frequently used by example lead in ", survey_year),   # 2026 fix: now 2026 only, as the title says
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+    note = notes("Components of the Recommendations used in examples reported in", paste0(survey_year, ","), "by example lead and set of Recommendations.",
+                 "Counts are mentions: an example can use several components of several sets of the Recommendations.", note_inst_incl_cso, note_recs)
+  )
+
 
 # Display the Final Table
 print(ar.2.5)

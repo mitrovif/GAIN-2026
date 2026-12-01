@@ -52,7 +52,6 @@ fin_table15 <- bind_rows(
   rename(`Example lead` = `Example Lead`, `Use of the Recommendations` = Recommendations) %>%
   rename_with(~ fin_labels15, all_of(fin_vars15))
 
-total_rows15 <- which(fin_table15$`Use of the Recommendations` == lab_all15)
 
 # Examples that named donors or funding institutions (non-empty PRO18B)
 n_donors15 <- finance_roster %>%
@@ -62,48 +61,21 @@ n_donors15 <- finance_roster %>%
 # Check figures
 contr15 <- fin_base15 %>% sum_fin15() %>% mutate(named_donors = n_donors15)
 
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1. "Examples" (the number of examples, not a
+# sum of the sources) is the last column and is shown like a Total column.
 ar.2.15 <- flextable(fin_table15) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  autofit() %>%
-  width(j = 1, width = 1.2) %>%
-  width(j = 2, width = 1.5) %>%
-  width(j = 3:9, width = 0.85) %>%
-  width(j = 10, width = 0.75) %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  merge_v(j = ~ `Example lead`) %>%
-  bold(i = total_rows15, j = 2:10, part = "body") %>%
-  bg(bg = "#c9daf8", j = ~ Examples) %>%
-  add_footer_row(
-    values = paste0(notes(
+  gain_style(
+    caption = paste0("Table 2.15: Sources of financing of examples in ", survey_year),
+    total_col = "Examples",
+    note = paste0(notes(
       "Table 2.15 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("Examples reported in ", survey_year, " that answered the question on how the example was financed (",
              nrow(fin_base15), " examples)."),
       "Several sources could be selected, so the sources add up to more than the number of examples.",
       paste0("In addition, ", n_donors15, " examples answered the open question asking which donors or funding institutions were involved."),
       "Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other) and by use of the Recommendations.",
-      note_leads, note_recs), "\n", note_other),
-    colwidths = ncol(fin_table15)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.15: Sources of financing of examples in ", survey_year),
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%
-  fix_border_issues()
+      note_leads, note_recs), "\n", note_other)
+  )
 
 # Display Table
 ar.2.15

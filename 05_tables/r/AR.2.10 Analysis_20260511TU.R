@@ -180,49 +180,16 @@ aggregated_data <- bind_rows(aggregated_national, aggregated_institutional) %>%
          "More than 3 years and up to 5 years to finish", "More than 5 years to finish", "No end planned", "Undetermined", "Other**")), Total)
 
 # now build the flextable with footnote
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.2.10 <- flextable(aggregated_data) %>%
-  theme_booktabs() %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  merge_v(j = ~ `Example Lead`) %>%
-  merge_v(j = ~ `Use of Recommendations`) %>%
   set_header_labels(`Example Lead` = "Example lead", `Use of Recommendations` = "Use of the Recommendations") %>%   # 2026 fix
-  bg(bg = "#C9DAF8", j = ~ Total) %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(border = fp_border(color = "gray", width = 0.5)) %>%
-  fontsize(size = 10) %>%   # 2026 fix: house font size 10pt (was 8pt)
-  autofit() %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  
-  # new detailed footnote
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.10: Expected length of time for implementation of examples, ", span(2021)),   # 2026 fix: the table covers all rounds
     # 2026 fix: no Annual Report claim; says the table covers all GAIN rounds (its totals match Table 1.4.a)
-    values = paste0(notes("Expected time from the start to the end of the example, by example lead, use of the Recommendations and data source, for all examples reported from 2021 to", paste0(survey_year, "."),
-                          "Examples report all data sources and tools they use, so an example can be counted in more than one row; the totals match Table 1.4.a.",
-                          "Undetermined: start or end year not reported.", note_inst_incl_cso), "\n", note_other, "\n", note_tools),
-    colwidths = ncol(aggregated_data)
-  ) %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  fontsize(size = 7, part = "footer") %>%
-  
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.10: Expected length of time for implementation of examples, ", span(2021)),   # 2026 fix: the table covers all rounds
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%
-  set_table_properties(
-    width = 1,           # 100% of page width
-    layout = "autofit"   # auto‐adjust column widths
-  ) %>%
-  fix_border_issues()
+    note = paste0(notes("Expected time from the start to the end of the example, by example lead, use of the Recommendations and data source, for all examples reported from 2021 to", paste0(survey_year, "."),
+                        "Examples report all data sources and tools they use, so an example can be counted in more than one row; the totals match Table 1.4.a.",
+                        "Undetermined: start or end year not reported.", note_inst_incl_cso), "\n", note_other, "\n", note_tools)
+  )
 
 # then view
 ar.2.10

@@ -10,8 +10,6 @@ library(tidyr)
 library(officer)
 
 # Custom Colors
-header_color <- "#4cc3c9"
-gray_highlight <- "#D9D9D9"
 border_style <- fp_border(color = "black", width = 1)
 
 # Load dataset
@@ -100,45 +98,17 @@ challenges_data <- challenges_data %>%
 seen_egriss <- seen_egriss %>% mutate(across(everything(), as.character))
 challenges_data <- challenges_data %>% mutate(across(everything(), as.character))
 combined_data <- bind_rows(seen_egriss, heading_row(seen_egriss, "EGRISS publications seen or received"), challenges_data)
-head_row41 <- nrow(seen_egriss) + 1
 
 # Step 5: Create FlexTable
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows are found there)
 ar.4.1 <- flextable(combined_data) %>%
-  theme_booktabs() %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  bold(part = "header") %>%
-  bg(bg = header_color, part = "header") %>%
-  color(color = "black", part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
-  bg(j = ~ Total, bg = "#c9daf8") %>%  # Highlight the total column
-  bg(j = as.character(survey_year), bg = "#F4CCCC") %>%
-  bg(bg = "#D9D9D9", i = head_row41) %>% merge_h(i = head_row41) %>% bold(i = head_row41, part = "body") %>%
-  autofit() %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: the table is about publications (footnote said "challenges"); no Annual Report claim
-      notes("GAIN respondents who saw or received EGRISS publications, and which publications, by year of the GAIN round.",
-            "A respondent can report more than one publication. The question was first asked in 2023; the table shows 2024 onwards.",
-            "GAIN Tables and webinars, recordings and e-learning were added as options in 2026.", note_recs)
-    ),
-    colwidths = ncol(combined_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 4.1: Visibility of IRRS, IRIS and IROSS publications, ", span(2024)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%  # Add caption 
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 4.1: Visibility of IRRS, IRIS and IROSS publications, ", span(2024)),   # 2026 fix: period shown
+    # 2026 fix: the table is about publications (footnote said "challenges"); no Annual Report claim
+    note = notes("GAIN respondents who saw or received EGRISS publications, and which publications, by year of the GAIN round.",
+                 "A respondent can report more than one publication. The question was first asked in 2023; the table shows 2024 onwards.",
+                 "GAIN Tables and webinars, recordings and e-learning were added as options in 2026.", note_recs)
+  )
 
 # Display Table in RStudio Viewer
 ar.4.1

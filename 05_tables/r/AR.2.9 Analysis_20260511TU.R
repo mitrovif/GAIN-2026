@@ -156,46 +156,25 @@ stopifnot(as.numeric(table29[[sup_cols29[["fin"]]]][total_row29])  == sum(sup29_
 
 # Step 3: Create FlexTables
 # Styling Variables
-section_header_color <- "#f3f3f3"  # Light grey for section headers
 
 # Create FlexTable with Styling for specific orgs mentioned
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.2.9 <- flextable(table29) %>%
-  theme_vanilla() %>%  # Base theme
-  fontsize(size = 10, part = "all") %>%  # Set font size
-  border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 1)) %>%
-  bold(part = "header") %>%  # Bold the header
-  bg(part = "header", bg = "#4cc3c9") %>%  # Set header background color
-  bg(j = ~ `Total`, bg = "#c9daf8") %>%
-  bg(j = as.character(survey_year), bg = "#F4CCCC") %>%
-  bg(j = unname(sup_cols29), bg = "#F4CCCC") %>%
-  bold(i = total_row29, part = "body") %>%
-  autofit() %>%  # Auto-adjust column widths
-  set_table_properties(layout = "autofit", width = 1) %>%  # Adjust table sizing (1 Dec 2026: wider, three columns added)
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.9: Mentions of partner organizations in examples with partnerships, ", span(2021), ", and partners named as giving financial or technical support in ", survey_year),   # 1 Dec 2026: 2.14.b and 2.14.c merged   # 2026 fix: says what is counted and the period
     # 2026 fix: no 2025 Annual Report page reference; says what is counted (all examples, not only country-led:
     # the code has never filtered on g_conled, also in the 2025 edition)
-    values = notes("Number of examples with partnerships whose list of partners mentions each organization, by year of reporting in GAIN.",
-                   "All example leads are included. Rows are ranked by the", paste0(survey_year), "count.",
-                   "Mentions in languages other than English are included since the 2025 edition.",
-                   paste0("The last three columns (new in GAIN ", survey_year, ", formerly Tables 2.14.b and 2.14.c) count the examples reported in ", survey_year,
-                          " that name the organization in the list of partners, and those in which it was reported to give financial or technical support; an example is counted once per organization, and a partner can give both types of support."),
-                   "They use the partner names entered one by one, harmonised across languages and acronyms (for example, ACNUR is counted as UNHCR and Banque Mondiale as World Bank), so they can differ from the year columns, which search the full list of partners for the acronym.",
-                   paste0("Organizations below the first five are those among the ten most often named for financial or for technical support in ", survey_year,
-                          " (ties ranked by the number of country-led examples); they were not counted in earlier years (\u2013). Other partners groups the remaining ", n_other_names29,
-                          " partner names, each example counted once. The last row counts the examples that name at least one partner.")),
-    colwidths = ncol(table29)
+    note = notes("Number of examples with partnerships whose list of partners mentions each organization, by year of reporting in GAIN.",
+                 "All example leads are included. Rows are ranked by the", paste0(survey_year), "count.",
+                 "Mentions in languages other than English are included since the 2025 edition.",
+                 paste0("The last three columns (new in GAIN ", survey_year, ", formerly Tables 2.14.b and 2.14.c) count the examples reported in ", survey_year,
+                        " that name the organization in the list of partners, and those in which it was reported to give financial or technical support; an example is counted once per organization, and a partner can give both types of support."),
+                 "They use the partner names entered one by one, harmonised across languages and acronyms (for example, ACNUR is counted as UNHCR and Banque Mondiale as World Bank), so they can differ from the year columns, which search the full list of partners for the acronym.",
+                 paste0("Organizations below the first five are those among the ten most often named for financial or for technical support in ", survey_year,
+                        " (ties ranked by the number of country-led examples); they were not counted in earlier years (–). Other partners groups the remaining ", n_other_names29,
+                        " partner names, each example counted once. The last row counts the examples that name at least one partner."))
   ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.9: Mentions of partner organizations in examples with partnerships, ", span(2021), ", and partners named as giving financial or technical support in ", survey_year),   # 1 Dec 2026: 2.14.b and 2.14.c merged   # 2026 fix: says what is counted and the period
-        props = fp_text(font.family = "Helvetica", font.size = 10)
-      )
-    )
-  ) %>%
-  fix_border_issues()
+  bold(i = total_row29, bold = TRUE, part = "body")   # the last row (examples naming at least one partner) in bold
 
 ar.2.9
 

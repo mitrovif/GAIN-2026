@@ -75,65 +75,34 @@ merged_summary <- bind_rows(
   hd51("Pledge lead"), ent51,   # 2026 fix: sentence case
   tot51
 )
-head_rows51 <- which(merged_summary$Label %in% c("Source", "Region", "Pledge lead"))
-total_row51 <- nrow(merged_summary)
 reported51 <- sapply(names(pledges51), function(y) sum(unlist(tot51[1, paste0(c("p", "i", "f"), "_", y)])))
 
 # Styling constants
-section_header_color <- "#D9D9D9"
 sub_labels51 <- c(p = "Planning stage", i = "Implementation (in progress)", f = "Completed (fulfilled)", t = "All pledges")
 hdr51 <- setNames(as.list(c("Progress of Global Refugee Forum (GRF) pledges",
                             rep(unname(sub_labels51), length(years51)))), names(merged_summary))
 
 # Create and style flextable -----------------------------------------------------------------------------
 
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1. "All pledges" of each year is shown like a
+# Total column, the current year's columns in pink.
 ar.5.1 <- flextable(merged_summary) %>%
   set_header_labels(values = hdr51) %>%
   add_header_row(values = c("", as.character(years51)), colwidths = c(1, rep(4, length(years51)))) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  align(part = "header", i = 1, align = "center") %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 1) %>%
   colformat_int(na_str = "") %>% colformat_num(na_str = "") %>%
-  bg(j = paste0("t_", years51), bg = "#c9daf8", part = "body") %>%   # all pledges, each year
-  bg(j = paste0(c("p", "i", "f"), "_", survey_year), bg = "#F4CCCC", part = "body") %>%   # current year
-  bg(i = head_rows51, bg = section_header_color, part = "body") %>%
-  bold(i = head_rows51, part = "body") %>%
-  bg(i = total_row51, bg = "#3B71B3", part = "body") %>%
-  color(i = total_row51, color = "white", part = "body") %>%
-  bold(i = total_row51, part = "body") %>%
-  # Footer
-  add_footer_row(
-    values = paste0(
-      notes("Progress of GRF pledges on statistical inclusion, by source of the progress update, region of the pledge and type of pledge lead, as known at each GAIN round.",
-            paste0("Pledges with a progress update (planning, in progress or fulfilled): ", paste0(reported51, " of ", unlist(tot51[1, paste0("t_", years51)]),
-                   " in ", years51, collapse = "; "), "."),
-            paste0("Each year uses the pledge file prepared for that GAIN round; the set of pledges differs slightly between years."),
-            if (same_file51) paste0("No newer pledge-progress data were available for ", survey_year, ": the ", survey_year,
-                                    " columns use the same file as ", survey_year - 1, " (GRF database extract of January ", survey_year,
-                                    " and progress reported in GAIN ", survey_year - 1, "), so the two are the same.") else NULL,
-            "North and South America are shown together as Americas.")
-    ),
-    colwidths = ncol(merged_summary)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 5.1: Update on implementation of GRF pledges on statistical inclusion, ", span(survey_year - 2)),   # 1 Dec 2026: 2024 and 2025 added
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10
-        )
-      )
-    )
-  ) %>%
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 5.1: Update on implementation of GRF pledges on statistical inclusion, ", span(survey_year - 2)),   # 1 Dec 2026: 2024 and 2025 added
+    current_col = paste0(c("p", "i", "f"), "_", survey_year),
+    total_col = paste0("t_", years51),
+    note = notes("Progress of GRF pledges on statistical inclusion, by source of the progress update, region of the pledge and type of pledge lead, as known at each GAIN round.",
+                 paste0("Pledges with a progress update (planning, in progress or fulfilled): ", paste0(reported51, " of ", unlist(tot51[1, paste0("t_", years51)]),
+                        " in ", years51, collapse = "; "), "."),
+                 paste0("Each year uses the pledge file prepared for that GAIN round; the set of pledges differs slightly between years."),
+                 if (same_file51) paste0("No newer pledge-progress data were available for ", survey_year, ": the ", survey_year,
+                                         " columns use the same file as ", survey_year - 1, " (GRF database extract of January ", survey_year,
+                                         " and progress reported in GAIN ", survey_year - 1, "), so the two are the same.") else NULL,
+                 "North and South America are shown together as Americas.")
+  )
 
 # Display the table
 print(ar.5.1)

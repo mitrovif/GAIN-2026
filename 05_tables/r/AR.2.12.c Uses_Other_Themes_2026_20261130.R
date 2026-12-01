@@ -85,7 +85,6 @@ oth12c_table <- bind_rows(
   oth12c_table %>% summarise(across(-theme, sum)) %>% mutate(theme = lab_total12c, .before = 1)
 )
 
-total_row12c  <- nrow(oth12c_table)
 first_round12c <- min(oth12c_updates$ref_year, na.rm = TRUE)
 last_round12c  <- max(oth12c_updates$ref_year, na.rm = TRUE)
 head_new12c <- paste0("New examples (", survey_year, ")")
@@ -111,36 +110,24 @@ if (contr12c$new_coded != contr12c$new_x || contr12c$upd_coded != contr12c$upd_x
 
 oth12c_table <- oth12c_table %>% select(theme, n_c, n_i, n_o, n_t, r_u, r_n, u_c, u_i, u_t, all_of(paste0("y", rounds12c)), all)
 ncol_y12c <- length(rounds12c)
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1. Shorter headers under the column groups
+# ("Using", "Not using and other*": the group says "by use of the Recommendations"); the last column is the overall
+# Total (new examples and updates), headed "Total" under "All, new and updates".
 ar.2.12.c <- flextable(oth12c_table) %>%
   set_header_labels(values = c(list(
     theme = "Theme",
     n_c = "Country-led", n_i = "Institution-led", n_o = "CSO-led or other", n_t = "Total",
-    r_u = "Using the Recommendations", r_n = "Not using the Recommendations and other*",
+    r_u = "Using", r_n = "Not using and other*",
     u_c = "Country-led", u_i = "Institution-led", u_t = "Total",
-    all = "All"), setNames(as.list(paste("GAIN", rounds12c)), paste0("y", rounds12c)))) %>%
+    all = "Total"), setNames(as.list(paste("GAIN", rounds12c)), paste0("y", rounds12c)))) %>%
   add_header_row(
     values = c("", paste0(head_new12c, ", by example lead"), paste0(head_new12c, ", by use of the Recommendations"),
-               paste0(head_upd12c, ", by example lead"), paste0(head_upd12c, ", by round first reported"), ""),
+               paste0(head_upd12c, ", by example lead"), paste0(head_upd12c, ", by round first reported"), "All, new and updates"),
     colwidths = c(1, 4, 2, 3, ncol_y12c, 1)
   ) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  align(part = "header", i = 1, align = "center") %>%
-  autofit() %>%
-  width(j = 1, width = 2.4) %>%
-  width(j = 2:(ncol(oth12c_table) - 1), width = 0.75) %>%
-  width(j = ncol(oth12c_table), width = 0.7) %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  bg(bg = "#c9daf8", j = c("n_t", "u_t"), part = "body") %>%
-  bold(j = "all", part = "body") %>%
-  bold(i = total_row12c, part = "body") %>%
-  add_footer_row(
-    values = notes(
+  gain_style(
+    caption = paste0("Table 2.12.c: How the results were used: other official purposes described, ", survey_year),
+    note = notes(
       "Table 2.12.c is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("When the results were used for an 'other official purpose' (see Table 2.12), respondents were asked to specify it. ",
              "The answers were coded into themes by the EGRISS Secretariat: ", nrow(new12c), " answers on examples reported in ",
@@ -149,26 +136,12 @@ ar.2.12.c <- flextable(oth12c_table) %>%
       "Each answer has one theme, so the themes add up to the number of answers.",
       paste0("'Not a use or no information' covers placeholders, answers left blank and answers that describe no use yet (",
              in_words12c(n_none_new12c, n_none_upd12c)[1], " on new examples and ", in_words12c(n_none_new12c, n_none_upd12c)[2], " on updates)."),
-      "New examples are also shown by use of the Recommendations, and updates by the GAIN round in which the example was first reported; each of these column groups adds up to its Total.",
+      "New examples are also shown by use of the Recommendations (using: using the Recommendations; not using and other: not using the Recommendations and other), and updates by the GAIN round in which the example was first reported; each of these column groups adds up to its Total.",
+      "The last column adds new examples and updates.",
       paste0("Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other); the lead of an update is that of the respondent's organization.",
              if (no_cso_upd12c) " No updates on CSO-led or other examples described an other official purpose." else ""),
-      note_leads, note_other),
-    colwidths = ncol(oth12c_table)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.12.c: How the results were used: other official purposes described, ", survey_year),
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%
-  fix_border_issues()
+      note_leads, note_other)
+  )
 
 # Display Table
 ar.2.12.c

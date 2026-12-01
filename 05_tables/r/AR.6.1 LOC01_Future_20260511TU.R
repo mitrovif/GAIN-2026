@@ -110,42 +110,18 @@ stopifnot(sum(source_summary$All[tot_rows61]) == n_future61)
 
 
 # Create a FlexTable for Word
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.6.1 <- flextable(source_summary) %>%
-  theme_booktabs() %>%
-  bold(part = "header") %>%
-  bg(bg = "#c9daf8", j = ~ `Future Examples (2026/2027)`) %>%  # Highlight the Count column
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(border = fp_border(color = "gray", width = 0.5), part = "all") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  fontsize(size = 10, part = "all") %>%  # Set font size
-  merge_v(j = "Reported for") %>%
-  bg(i = tot_rows61, bg = "#3B71B3") %>% color(i = tot_rows61, color = "white", part = "body") %>%   # 2026 fix: Total rows
   set_header_labels(`Reported for` = "Example lead", `Future Example Source` = "Data source or tool",
                     `Future Examples (2026/2027)` = "Future examples (2026/2027), by main source",
                     All = "Future examples (2026/2027), by all sources reported") %>%   # 1 Dec 2026: all-sources column added
-  autofit() %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no 2025 Annual Report page reference or "replicated above"
-      notes("Future examples planned for 2026 and 2027, by example lead and data source or tool.",
-            "In the first column each future example is counted once, under its main data source or tool.",
-            "The second column counts every data source or tool reported for the example (the main one and any other selected; multiple-choice question), so its rows add up to more than the Total, which is the number of future examples.",
-            paste0("In total, ", n_future61, " future examples were reported."))
-    ),
-    colwidths = ncol(source_summary)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        "Table 6.1: Future examples by main data source or tool and by all data sources or tools reported, by implementation group",
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
+  gain_style(
+    caption = "Table 6.1: Future examples by main data source or tool and by all data sources or tools reported, by implementation group",
+    # 2026 fix: no 2025 Annual Report page reference or "replicated above"
+    note = notes("Future examples planned for 2026 and 2027, by example lead and data source or tool.",
+                 "In the first column each future example is counted once, under its main data source or tool.",
+                 "The second column counts every data source or tool reported for the example (the main one and any other selected; multiple-choice question), so its rows add up to more than the Total, which is the number of future examples.",
+                 paste0("In total, ", n_future61, " future examples were reported."))
   )
 
 

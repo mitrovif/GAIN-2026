@@ -439,3 +439,8 @@ current_date     <- format(Sys.Date(), "%Y-%m-%d")
 word_output_file <- file.path(working_dir, paste0("GAIN_Tables_", survey_year, "_", current_date, ".docx"))
 print(word_doc, target = word_output_file)
 message("GAIN ", survey_year, " tables saved at: ", word_output_file)
+
+# 1 Dec 2026: the same tables in one workbook (one sheet per table, house style from gain_style), next to the Word file
+xlsx_output_file <- file.path(working_dir, paste0("GAIN_Tables_", survey_year, "_", current_date, ".xlsx"))
+gain_write_xlsx(mget(table_names[sapply(table_names, exists)]), xlsx_output_file)
+message("GAIN ", survey_year, " tables (xlsx) saved at: ", xlsx_output_file)

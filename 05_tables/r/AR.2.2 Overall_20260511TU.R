@@ -131,72 +131,18 @@ aggregated_data <- bind_rows(aggregated_national, aggregated_institutional) %>%
   )
 
 # Define borders
-solid_border <- fp_border(color = "#3b71b3", width = 2, style = "solid")  # For "Using the Recommendations" (Graph Data)
-dashed_border <- fp_border(color = "#3b71b3", width = 2, style = "dashed")  # For "Not using the Recommendations and other*" (Graph Data)
-default_border <- fp_border(color = "black", width = 0.5)  # Default border for lab_inst
 
 # Step 4: Beautify and create FlexTable for Word
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.2.2 <- flextable(aggregated_data) %>%
-  theme_booktabs() %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%  # Light blue header
-  merge_v(j = ~ `Example Lead`) %>%  
-  merge_v(j = ~ `Use of Recommendations`) %>%  
   set_header_labels(`Example Lead` = "Example lead", `Use of Recommendations` = "Use of the Recommendations", `Population type` = "Population covered") %>%   # 2026 fix
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   
-  bg(bg = "#c9daf8", j = ~ Total) %>%   # 1 Dec 2026: Total column (2025 and 2026)
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
-  border_inner_h(border = fp_border(color = "gray", width = 0.5)) %>%  # Inner borders
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>% 
-  
-  # **AutoFit for Better Readability**
-  autofit() %>%
-  
-  # Apply colored borders for Graph DatCountry-Led Examples
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Using the Recommendations"), 
-         border.top = solid_border) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Using the Recommendations"), 
-         border.bottom = solid_border) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Not using the Recommendations and other*"), 
-         border.top = dashed_border) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Not using the Recommendations and other*"), 
-         border.bottom = dashed_border) %>%
-  
-  # Reset to default borders for Overall Institution Examples
-  border(i = which(aggregated_data$`Example Lead` == lab_inst), 
-         border.top = fp_border(color = "gray", width = 0.5)) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_inst), 
-         border.bottom = fp_border(color = "gray", width = 0.5)) %>%
-  
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
-  
-  # Footer details
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.2: Inclusion of national population in reported census, survey and administrative data examples, ", span(survey_year - 1)),   # 1 Dec 2026: 2025 added
     # 2026 fix: no capitals ("NOT"), no stray code text (`Population type`), no Annual Report claim
-    values = paste0(notes("Examples reported in", paste0(years22[1], " and ", years22[2]), "whose main data source is a census, a survey or administrative data, by whether the source covers only refugees, IDPs or stateless persons or also the national population.",
-                          "Censuses are counted as including the national population.", note_inst_incl_cso, note_year,
-                          paste0("The question on the population covered was first asked in GAIN ", years22[1], ".")) , "\n", note_other),
-    colwidths = ncol(aggregated_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.2: Inclusion of national population in reported census, survey and administrative data examples, ", span(survey_year - 1)),   # 1 Dec 2026: 2025 added
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+    note = paste0(notes("Examples reported in", paste0(years22[1], " and ", years22[2]), "whose main data source is a census, a survey or administrative data, by whether the source covers only refugees, IDPs or stateless persons or also the national population.",
+                        "Censuses are counted as including the national population.", note_inst_incl_cso, note_year,
+                        paste0("The question on the population covered was first asked in GAIN ", years22[1], ".")), "\n", note_other)
+  )
 
 # Display Updated Table
 print(ar.2.2)

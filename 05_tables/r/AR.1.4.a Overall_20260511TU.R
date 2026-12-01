@@ -142,85 +142,24 @@ aggregated_data <- bind_rows(aggregated_data, sub_tot14) %>%
           factor(Source, levels = c(src_levels, "Total"))) %>%
   bind_rows(grand_tot14) %>%
   select(`Example Lead`, `Use of Recommendations`, Source, all_of(yr_cols14), Total, all_of(main_col14))
-total_rows14 <- which(aggregated_data$Source == "Total")
 
 # Define borders
-solid_border <- fp_border(color = "#3b71b3", width = 2, style = "solid")  # For "Using the Recommendations" (Graph Data)
-dashed_border <- fp_border(color = "#3b71b3", width = 2, style = "dashed")  # For "Not using the Recommendations and other*" (Graph Data)
-default_border <- fp_border(color = "black", width = 0.5)  # Default border for lab_inst
 
 # Step 4: Beautify and create FlexTable for Word
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.1.4.a <- flextable(aggregated_data) %>%
-  theme_booktabs() %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%  # Light blue header
-  merge_v(j = ~ `Example Lead`) %>%  
-  merge_v(j = ~ `Use of Recommendations`) %>%  
   set_header_labels(`Example Lead` = "Example lead", `Use of Recommendations` = "Use of the Recommendations") %>%   # 2026 fix: sentence case
   colformat_int(na_str = "", big.mark = "") %>%   # Total rows: the all-sources columns are left blank (several answers per example)
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   
-  bg(bg = "#c9daf8", j = ~ Total) %>%   
-  bg(bg = "#f4cccc", j = main_col14) %>%   
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
-  border_inner_h(border = fp_border(color = "gray", width = 0.5)) %>%  # Inner borders
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>% 
-  
-  # **AutoFit for Better Readability**
-  autofit() %>%
-  
-  # Apply colored borders for Graph DatCountry-Led Examples
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Using the Recommendations"), 
-         border.top = solid_border) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Using the Recommendations"), 
-         border.bottom = solid_border) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Not using the Recommendations and other*"), 
-         border.top = dashed_border) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_country & 
-                     aggregated_data$`Use of Recommendations` == "Not using the Recommendations and other*"), 
-         border.bottom = dashed_border) %>%
-  
-  # Reset to default borders for Overall Institution Examples
-  border(i = which(aggregated_data$`Example Lead` == lab_inst), 
-         border.top = fp_border(color = "gray", width = 0.5)) %>%
-  border(i = which(aggregated_data$`Example Lead` == lab_inst), 
-         border.bottom = fp_border(color = "gray", width = 0.5)) %>%
-  
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
-  bg(i = total_rows14, bg = "#3B71B3") %>%                      # Total rows as in the old Table 1.4.b and Table 1.3
-  color(i = total_rows14, color = "white", part = "body") %>%
-  border(j = main_col14, border.left = fp_border(color = "black", width = 1.5), part = "all") %>%
-  
-  # Footer details
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no 2025 Annual Report figure/page reference, house wording
-      # 1 Dec 2026: the main-source column (was Table 1.4.b) is explained here
-      notes("All data sources and tools reported in country-led and institution-led examples, by use of the Recommendations and year of reporting in GAIN.",
-            "Columns 2021 to", paste0(survey_year, " and Total: all data sources and tools, a multiple-choice question, so an example can be counted in more than one row."),
-            paste0(main_col14, ": the main data source or tool of each example reported in ", survey_year, ", a single answer, so each example is counted once;"),
-            "the Total rows count examples and are given for this column only.",
-            note_inst_incl_cso), "\n", note_other, "\n", note_tools
-    ),
-    colwidths = ncol(aggregated_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 1.4.a: Overview of all data sources and tools in reported examples, ", span(2021), ", and of the main data source or tool in ", survey_year),   # 1 Dec 2026: with the main source (was 1.4.b)
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 1.4.a: Overview of all data sources and tools in reported examples, ", span(2021), ", and of the main data source or tool in ", survey_year),   # 1 Dec 2026: with the main source (was 1.4.b)
+    # 2026 fix: no 2025 Annual Report figure/page reference, house wording
+    # 1 Dec 2026: the main-source column (was Table 1.4.b) is explained here
+    note = paste0(notes("All data sources and tools reported in country-led and institution-led examples, by use of the Recommendations and year of reporting in GAIN.",
+                        "Columns 2021 to", paste0(survey_year, " and Total: all data sources and tools, a multiple-choice question, so an example can be counted in more than one row."),
+                        paste0(main_col14, ": the main data source or tool of each example reported in ", survey_year, ", a single answer, so each example is counted once;"),
+                        "the Total rows count examples and are given for this column only.",
+                        note_inst_incl_cso), "\n", note_other, "\n", note_tools)
+  )
 
 # Display Updated Table
 print(ar.1.4.a)

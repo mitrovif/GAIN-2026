@@ -61,8 +61,6 @@ final_unique_country_table <- bind_rows(
   hd15(head_all15),  chr15(bind_rows(cum15, ex15))
 ) %>% mutate(across(everything(), ~ ifelse(is.na(.x), "", .x)))
 
-head_rows15  <- which(final_unique_country_table$Region %in% c(head_year15, head_new15, head_all15))
-total_rows15 <- which(final_unique_country_table$Region %in% c("Total", lab_cum15))
 
 # Checks (the old tables): the yearly Total row must equal the old 1.5 Total row and the 1.7.a "countries that
 # year" row; the cumulative row the 1.7.a cumulative row; new countries add up to the cumulative count
@@ -72,48 +70,20 @@ contr15 <- list(year_total = block_year15 %>% filter(Region == "Total"), new_tot
 
 # Beautify and create FlexTable for Word (house style as the old 1.5 and 2.12.b: teal header, current year pink,
 # distinct-countries column blue, heading rows grey, total rows dark blue)
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows, Total rows and the
+# Cumulative column are found there)
 ar.1.5 <- flextable(final_unique_country_table) %>%
-  theme_vanilla() %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = primary_color) %>%
-  color(part = "header", color = "black") %>%
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%
-  bg(bg = "#c9daf8", j = cum_col15) %>%
-  merge_h(i = head_rows15) %>%
-  bg(bg = "#D9D9D9", i = head_rows15) %>%
-  bold(i = head_rows15, part = "body") %>%
-  bg(i = total_rows15, bg = secondary_color) %>%
-  color(i = total_rows15, color = "white") %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(border = fp_border(color = "gray", width = 0.5)) %>%
-  set_table_properties(width = 0.5, layout = "autofit") %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  add_footer_row(
-    values = notes(
+  gain_style(
+    caption = paste0("Table 1.5: Countries reporting IRRS, IRIS and IROSS implementation examples, by region and year, with cumulative totals, ", span(2021)),
+    note = notes(
       "Countries with at least one country-led example using the Recommendations (IRRS, IRIS or IROSS), by region and year of reporting in GAIN.",
       "Country-led examples are led by a national statistical office or another part of the national statistical system.",
       "A country is counted once a year, however many examples it reported, so country counts differ from the example counts in Table 1.6.",
       paste0("New countries in the year: countries reporting such an example for the first time since 2021. ",
              "The last column counts each country once over ", span(2021), ", so it equals the sum of the new countries; ",
              "the cumulative row counts the distinct countries from 2021 to each year."),
-      "Asia and Oceania are shown together."),
-    colwidths = ncol(final_unique_country_table)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 1.5: Countries reporting IRRS, IRIS and IROSS implementation examples, by region and year, with cumulative totals, ", span(2021)),
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%
-  fix_border_issues()
+      "Asia and Oceania are shown together.")
+  )
 
 # Display Table
 ar.1.5

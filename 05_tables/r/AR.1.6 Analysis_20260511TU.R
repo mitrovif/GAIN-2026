@@ -56,68 +56,16 @@ regional_data_combined <- regional_data_combined %>%
   rename(`Example lead` = `Example Lead`)
 
 # Define border styles
-highlight_border <- fp_border(color = "#3b71b3", width = 1.5)  # Blue for Graph Data section
-default_border <- fp_border(color = "black", width = 1)  # Default black border for Overall section
-header_color <- "#4cc3c9"  # Primary color for header row
-header_border <- fp_border(color = "black", width = 1)  # Black border for header
 
 # Step 4: Create FlexTable
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.1.6 <- flextable(regional_data_combined) %>%
-  theme_vanilla() %>%
-  bold(part = "header") %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%  # Set font size 10 for body text
-  merge_v(j = ~ `Example lead`) %>%  # Merge vertical cells for "Example Lead"
-  autofit() %>%
-  
-  # Header Styling
-  bg(part = "header", bg = header_color) %>%
-  color(part = "header", color = "black") %>%  # Black font in header for better contrast
-  border(part = "header", border.top = header_border, border.bottom = header_border) %>%  # Header Border
-  
-  # Apply blue border styling for "Country-led Example Using EGRISS Recommendations"
-  border(i = which(regional_data_combined$`Example lead` == "Country-led examples using the Recommendations"), 
-         border.top = highlight_border, 
-         border.bottom = highlight_border) %>% 
-  # border.left = highlight_border, 
-  # border.right = highlight_border) %>%
-  
-  # Apply black border styling for "Overall Country-led Examples"
-  border(i = which(regional_data_combined$`Example lead` == "Overall country-led examples"), 
-         border.top = fp_border(color = "gray", width = 0.5), 
-         border.bottom = fp_border(color = "gray", width = 0.5)) %>% 
-  # border.left = fp_border(color = "gray", width = 0.5), 
-  # border.right = fp_border(color = "gray", width = 0.5)) %>%
-  
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  
-  # Highlight Key Year Columns
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%
-  bg(bg = "#c9daf8", j = ~ Total) %>%
-  bg(i = ~ Region == "Total", bg = "#3B71B3") %>%                  # 2026 fix: Total rows as in Table 1.5
-  color(i = ~ Region == "Total", color = "white", part = "body") %>%
-  
-  # Footer details
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 1.6: Overall country-led examples by region, ", span(2021)),   # 2026 fix: period shown
     # 2026 fix: no 2025 Annual Report figure/page reference, no "replicated above"
-    values = notes("Country-led examples using the Recommendations, and all country-led examples whether or not they used the Recommendations, by region and year of reporting in GAIN.",
-                   "Asia and Oceania are shown together."),
-    colwidths = ncol(regional_data_combined)  # Ensure footer spans full table width
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 1.6: Overall country-led examples by region, ", span(2021)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+    note = notes("Country-led examples using the Recommendations, and all country-led examples whether or not they used the Recommendations, by region and year of reporting in GAIN.",
+                 "Asia and Oceania are shown together.")
+  )
 
 # Display the table
 ar.1.6

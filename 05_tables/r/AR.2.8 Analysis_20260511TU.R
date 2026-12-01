@@ -14,9 +14,6 @@ library(tidyr)
 library(flextable)
 
 # EGRISS Color Scheme
-primary_color <- "#4cc3c9"
-secondary_color <- "#3b71b3"
-accent_color <- "#072d62"
 background_color <- "#f0f8ff"
 
 # Load dataset
@@ -132,51 +129,27 @@ final_table2 <- bind_rows(
   heading_row(partnership_data2, paste0("Type of support given by partners, ", survey_year, " (all example leads)")),
   support28
 )
-head_rows <- which(final_table2$Partnerships == final_table2$Total)
 
 # Create visual table
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows are found there)
 ar.2.8 <- flextable(final_table2) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 1)) %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  bg(j = ~ `Total`, bg = "#c9daf8") %>%
-  bg(j = as.character(survey_year), bg = "#F4CCCC") %>%
-  bg(i = head_rows, bg = "#D9D9D9") %>%
-  bold(i = head_rows, bold = TRUE) %>%
-  autofit() %>%
-  set_table_properties(layout = "autofit", width = 0.6) %>%
-  merge_v(j = ~ `Partnerships`) %>%
-  merge_h(i = head_rows) %>%                                    # 2026 fix: heading text in one cell (was repeated in Total)
-  merge_at(i = 2, j = 1:2) %>%  merge_at(i = 3, j = 1:2) %>%     # first-block rows have no region
-  merge_at(i = 5, j = 1:2) %>%  merge_at(i = 6, j = 1:2) %>%  merge_at(i = 7, j = 1:2) %>%
   set_header_labels(Partnerships = "Partnerships or example lead", Region = "Region or type of support") %>%
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.8: Overview of country-led examples with implementation partnerships, ", span(2021), ", and type of support given by partners in ", survey_year),   # 1 Dec 2026: 2.14.a merged   # 2026 fix: period shown
     # 2026 fix: no 2025 Annual Report page reference; explains why the regional block adds up to fewer examples
-    values = notes("Partnerships in country-led examples, by type of partner and year of reporting in GAIN, and by region.",
-                   "The first two blocks cover all country-led examples; the regional block covers country-led examples using the Recommendations only, so it adds up to fewer examples",
-                   paste0("(in ", survey_year, ": ", sum(as.numeric(partnership_regions[[as.character(survey_year)]])), " of ",
-                          partnership_data[[as.character(survey_year)]][partnership_data$`Partnership Type` == "All country-led examples"], ")."),
-                   "Respondents can list more than one type of partner.",
-                   "Asia and Oceania are shown together.",
-                   paste0("The last block (new in GAIN ", survey_year, ") covers all examples reported in ", survey_year, " by example lead; the type of support given by each partner was first asked in ", survey_year,
-                          " (\u2013: not asked), and ", n_support28, " examples with partners answered it. A partner can give both technical and financial support, so an example can be counted under both."),
-                   note_leads,
-                   "* The method for 2024 has been revised; figures differ from those published in 2025."),
-    colwidths = ncol(final_table2)
+    note = notes("Partnerships in country-led examples, by type of partner and year of reporting in GAIN, and by region.",
+                 "The first two blocks cover all country-led examples; the regional block covers country-led examples using the Recommendations only, so it adds up to fewer examples",
+                 paste0("(in ", survey_year, ": ", sum(as.numeric(partnership_regions[[as.character(survey_year)]])), " of ",
+                        partnership_data[[as.character(survey_year)]][partnership_data$`Partnership Type` == "All country-led examples"], ")."),
+                 "Respondents can list more than one type of partner.",
+                 "Asia and Oceania are shown together.",
+                 paste0("The last block (new in GAIN ", survey_year, ") covers all examples reported in ", survey_year, " by example lead; the type of support given by each partner was first asked in ", survey_year,
+                        " (–: not asked), and ", n_support28, " examples with partners answered it. A partner can give both technical and financial support, so an example can be counted under both."),
+                 note_leads,
+                 "* The method for 2024 has been revised; figures differ from those published in 2025.")
   ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.8: Overview of country-led examples with implementation partnerships, ", span(2021), ", and type of support given by partners in ", survey_year),   # 1 Dec 2026: 2.14.a merged   # 2026 fix: period shown
-        props = fp_text(font.family = "Helvetica", font.size = 10)
-      )
-    )
-  ) %>%
-  fix_border_issues()
+  merge_at(i = 2, j = 1:2) %>%  merge_at(i = 3, j = 1:2) %>%     # first-block rows have no region
+  merge_at(i = 5, j = 1:2) %>%  merge_at(i = 6, j = 1:2) %>%  merge_at(i = 7, j = 1:2)
 
 ar.2.8
 

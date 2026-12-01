@@ -105,44 +105,15 @@ summary_rows <- institutional_implementation_table_level %>%
 institutional_implementation_table_level <- bind_rows(summary_rows, institutional_implementation_table_level)
 
 # Beautify and create FlexTable for Word
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.2.1 <- flextable(institutional_implementation_table_level) %>%
-  theme_booktabs() %>%
-  bold(part = "header") %>%
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   # Highlight the 2024 column
-  bg(bg = "#c9daf8", j = ~ Total) %>%   # Highlight the Total column
-  merge_v(j = ~ `Use of Recommendations`) %>%  # Merge vertical cells for Use_of_Recommendations
-  merge_v(j = ~ `Example Level`) %>%  # Merge vertical cells for Source
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  # border_inner_v(border = fp_border(color = "gray", width = 0.5), part = "body") %>%
-  border_inner_h(border = fp_border(color = "gray", width = 0.5), part = "all") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  # 2026 fix: Total rows found by label (row numbers shift when a block has an Undetermined row)
-  bg(i = ~ `Example Level` == "Total", bg = "#3B71B3") %>%
-  color(i = ~ `Example Level` == "Total", color = "white", part = "body") %>%
   set_header_labels(`Use of Recommendations` = "Use of the Recommendations", `Example Level` = "Level of implementation") %>%
-  fontsize(size = 10, part = "all") %>%  # Set font size
-  autofit() %>%
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.1: Institution-led examples by level of implementation, ", span(2021)),   # 2026 fix: period shown
     # 2026 fix: no 2025 Annual Report page reference
-    values = notes("Institution-led examples by level of implementation (global, regional or national), use of the Recommendations and year of reporting in GAIN.",
-                   "Undetermined: level not reported.", note_inst_incl_cso)
-    ,
-    colwidths = ncol(institutional_implementation_table_level)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.1: Institution-led examples by level of implementation, ", span(2021)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+    note = notes("Institution-led examples by level of implementation (global, regional or national), use of the Recommendations and year of reporting in GAIN.",
+                 "Undetermined: level not reported.", note_inst_incl_cso)
+  )
 
 ar.2.1             
 

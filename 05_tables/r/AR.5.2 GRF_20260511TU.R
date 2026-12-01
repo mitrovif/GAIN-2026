@@ -259,56 +259,28 @@ stopifnot(all(tbl_rows[[last_yr]][1:3] == tbl_rows[[last_yr]][4:6] + tbl_rows[[l
 
 
 # ---- Flextable styling (EGRISS palette) ----
-primary_color   <- "#4cc3c9"
 secondary_color <- "#3b71b3"
-accent_color    <- "#072d62"
 
-header_border <- fp_border(color = "black", width = 1)
-heavy_border  <- fp_border(color = "black", width = 2)
 # group_border  <- fp_border(color = secondary_color, width = 1.2)
 
-first_rows <- which(!duplicated(tbl_rows$`Example Category`))
 
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.5.2 <- flextable(tbl_rows) %>%
-  theme_vanilla() %>%
   set_header_labels(
     `Example Category` = "Example lead",   # 2026 fix: sentence case
-    `Relation of Example to GRF Pledges of the Organization` = "Relation of the example to the organization's GRF pledges",
-    Total = "Total"
+    `Relation of Example to GRF Pledges of the Organization` = "Relation of the example to the organization's GRF pledges"
   ) %>%
   # Use an alternative method to rename the dynamic year columns
   mk_par(j = prev_yr, part = "header", value = as_paragraph(paste0(prev_yr, "*"))) %>%
   mk_par(j = last_yr, part = "header", value = as_paragraph(paste0(last_yr, "*"))) %>%
   mk_par(j = cur_yr, part = "header", value = as_paragraph(cur_yr)) %>%
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
-  bold(part = "header") %>%
-  fontsize(size = 10, part = "all") %>%
-  bg(part = "header", bg = primary_color) %>%
-  color(part = "header", color = "black") %>%
-  merge_v(j = "Example Category") %>%
-  border_outer(border = heavy_border) %>%
-  bg(j = ~ Total, bg = "#c9daf8") %>%  # Highlight the total column
-  bg(j = which(names(tbl_rows) == cur_yr), bg = "#F4CCCC") %>%
-  autofit() %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 5.2: Linkages of GAIN examples with GRF pledges on statistical inclusion, ", span(as.numeric(prev_yr))),   # 1 Dec 2026: 2025 added
-        props = fp_text(font.size = 10)
-      )
-    )
-  ) %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: header and note now give the same year
-      notes("GAIN examples reported by organizations that hold GRF pledges on statistical inclusion, by whether the example is linked to one of those pledges and example lead.",
-            paste0("* ", prev_yr, " and ", last_yr, " figures as published in GAIN Tables 2025, entered by hand."),
-            "CSO-led or other examples are not included.")
-    ),
-    colwidths = ncol(tbl_rows)
-  ) %>%
-  fontsize(size = 7, part = "footer")  %>%
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 5.2: Linkages of GAIN examples with GRF pledges on statistical inclusion, ", span(as.numeric(prev_yr))),   # 1 Dec 2026: 2025 added
+    # 2026 fix: header and note now give the same year
+    note = notes("GAIN examples reported by organizations that hold GRF pledges on statistical inclusion, by whether the example is linked to one of those pledges and example lead.",
+                 paste0("* ", prev_yr, " and ", last_yr, " figures as published in GAIN Tables 2025, entered by hand."),
+                 "CSO-led or other examples are not included.")
+  )
 
 
 

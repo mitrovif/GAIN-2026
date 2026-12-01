@@ -7,8 +7,6 @@ library(dplyr)
 library(tidyr)
 
 # Custom Colors
-header_color <- "#4cc3c9"      # Light Blue Header
-gray_highlight <- "#D9D9D9"   # Gray for Key Rows
 border_style <- fp_border(color = "black", width = 1)
 
 # PRO19 Responses - Transposed and with Labels
@@ -180,46 +178,15 @@ highlight_rows <- which(combined_data$`Challenges in Example Implementation` %in
                           c("Examples facing challenges", "Types of challenge faced"))
 
 # Create the flextable
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows are found there)
 ar.2.6 <- flextable(combined_data) %>%
-  theme_vanilla() %>%
-  
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%   
-  bold(part = "header") %>%
-  bg(i = highlight_rows, bg = gray_highlight, part = "body") %>% 
-  merge_v(j = ~ `Example Lead`) %>%
-  bg(part = "header", bg = header_color) %>%  # Light Blue Header
-  bg(bg = "#c9daf8", j = ~ Total) %>%   # Highlight the Total column
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   # Highlight the 2025 column
-  bg(i = highlight_rows, bg = gray_highlight, part = "body") %>%  # Highlight Correct Rows
-  merge_h(i = highlight_rows) %>% bold(i = highlight_rows, part = "body") %>%   # 2026 fix: one heading cell
   set_header_labels(`Example Lead` = "Example lead", `Challenges in Example Implementation` = "Challenge in implementation") %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer Border for Entire Table
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
-  # merge_v(j = ~ `Example Lead`) %>% 
-  autofit() %>%
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.6: Overview of examples facing challenges with implementation, including types of challenges faced, ", span(2024)),   # 2026 fix: period shown
     # 2026 fix: no 2025 Annual Report figure/page reference, no "replicated above"
-    values = notes("Examples that did or did not face challenges in implementation, and the types of challenge faced, by example lead and year of reporting in GAIN.",
-                   "The question was first asked in 2023; the table shows 2024 onwards.", note_multi, note_inst_incl_cso)
-    ,
-    colwidths = ncol(combined_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  # Updated Caption
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.6: Overview of examples facing challenges with implementation, including types of challenges faced, ", span(2024)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%
-  fix_border_issues()
+    note = notes("Examples that did or did not face challenges in implementation, and the types of challenge faced, by example lead and year of reporting in GAIN.",
+                 "The question was first asked in 2023; the table shows 2024 onwards.", note_multi, note_inst_incl_cso)
+  )
 
 print(ar.2.6)
 

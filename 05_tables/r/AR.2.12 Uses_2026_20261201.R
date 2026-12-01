@@ -21,16 +21,23 @@ uses12b_updates <- read.xlsx(file.path(working_dir, "analysis_ready_updates_2026
 
 uses12b_codes  <- c("A", "B", "C", "D", "E", "X", "Y", "Z")
 uses12b_off    <- c("A", "B", "C", "D", "E", "X")   # official uses
+# 1 Dec 2026: short column headers (the long headers ran into each other); the wording of the question is in the footnote
 uses12b_labels <- c(
-  "National or sub-national strategy, plan or policy",
+  "Strategy, plan or policy",
   "Law or regulation",
-  "Decisions on budget or funding",
-  "Reporting to international bodies, for example SDG or Global Compact on Refugees reporting",
-  "Humanitarian or development response plan or programme",
-  "Other official purpose",
-  "Not used for any official purpose, as far as I know",
+  "Budget or funding",
+  "International reporting",
+  "Response plan or programme",
+  "Other official use",
+  "Not used for an official purpose",
   "Don't know"
 )
+note_uses12b <- paste("Uses, as asked: strategy, plan or policy: a national or sub-national strategy, plan or policy;",
+                      "budget or funding: decisions on budget or funding;",
+                      "international reporting: reporting to international bodies, for example SDG or Global Compact on Refugees reporting;",
+                      "response plan or programme: a humanitarian or development response plan or programme;",
+                      "other official use: another official purpose (see Table 2.12.c);",
+                      "not used for an official purpose: not used for any official purpose, as far as the respondent knows.")
 lab_n12b   <- "Examples or updates"
 lab_off12b <- "At least one official use"
 lab_pct12b <- "At least one official use (%)"
@@ -134,7 +141,6 @@ uses12b_table <- bind_rows(
 )
 
 head_rows12b  <- which(uses12b_table$`Example lead` %in% c(head_new12b, head_upd12b, head_all12b))
-total_rows12b <- which(uses12b_table$`Example lead` == lab_all12b | uses12b_table[[lab_sub12b]] == lab_all12b)
 nosplit_rows12b <- which(uses12b_table[[lab_sub12b]] == "" & !(seq_len(nrow(uses12b_table)) %in% head_rows12b))
 no_cso_upd12b <- sum(upd12b$lead12b == lab_cso) == 0
 
@@ -147,29 +153,11 @@ contr12b <- list(
   all_total    = block_all12b %>% filter(`Example lead` == lab_all12b)
 )
 
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows and Total rows are found there)
 ar.2.12 <- flextable(uses12b_table) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  autofit() %>%
-  width(j = 1, width = 1.3) %>%
-  width(j = 2, width = 1.4) %>%
-  width(j = 3:10, width = 0.8) %>%
-  width(j = 11:13, width = 0.8) %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  bg(bg = "#c9daf8", j = 11) %>%
-  merge_v(j = 1) %>%
-  merge_h(i = head_rows12b) %>%
-  bg(bg = "#D9D9D9", i = head_rows12b) %>%
-  bold(i = head_rows12b, part = "body") %>%
-  bold(i = total_rows12b, part = "body") %>%
-  (function(ft) { for (i in nosplit_rows12b) ft <- merge_at(ft, i = i, j = 1:2); ft }) %>%   # updates and all: lead over both label columns
-  add_footer_row(
-    values = notes(
+  gain_style(
+    caption = paste0("Table 2.12: Uses of the results of examples reported or updated in ", survey_year),
+    note = notes(
       "Table 2.12 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("The first block counts examples reported in ", survey_year, " that answered the question on the uses of their results (",
              nrow(new12b), " examples), by example lead and use of the Recommendations; the Total rows of each lead give the lead as a whole."),
@@ -179,26 +167,13 @@ ar.2.12 <- flextable(uses12b_table) %>%
              if (no_cso_upd12b) " No updates were given on CSO-led or other examples." else ""),
       "The third block adds the first two. The two sources cover different examples, so the sums are meaningful; an earlier example updated by several respondents is counted once per update.",
       "Several uses could be selected, so the uses add up to more than the number of examples or updates.",
+      note_uses12b,
       "At least one official use: any use other than 'not used for any official purpose' and 'don't know'; the percentage is of the examples or updates in the row.",
       "Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other).",
       "Use of the Recommendations is shown for the examples reported in", paste0(survey_year, " only."),
-      note_leads, note_recs, note_other),
-    colwidths = ncol(uses12b_table)
+      note_leads, note_recs, note_other)
   ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.12: Uses of the results of examples reported or updated in ", survey_year),
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%
-  fix_border_issues()
+  (function(ft) { for (i in nosplit_rows12b) ft <- merge_at(ft, i = i, j = 1:2); ft })   # updates and all: lead over both label columns
 
 # Display Table
 ar.2.12

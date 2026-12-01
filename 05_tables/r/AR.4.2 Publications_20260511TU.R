@@ -9,8 +9,6 @@ library(dplyr)
 library(tidyr)
 
 # Custom Colors
-header_color <- "#4cc3c9"
-gray_highlight <- "#D9D9D9"
 border_style <- fp_border(color = "black", width = 1)
 
 # Load dataset
@@ -90,45 +88,17 @@ impact_data <- impact_data %>% mutate(across(any_of(c("2025", "2026", "Total")),
 used_publications <- used_publications %>% mutate(across(everything(), as.character))
 impact_data <- impact_data %>% mutate(across(everything(), as.character))
 combined_data <- bind_rows(used_publications, heading_row(used_publications, "Type of impact reported"), impact_data)
-head_row42 <- nrow(used_publications) + 1
 
 # Step 5: Create FlexTable
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows are found there)
 ar.4.2 <- flextable(combined_data) %>%
-  theme_booktabs() %>%
-  bold(part = "header") %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  bg(bg = header_color, part = "header") %>%
-  color(color = "black", part = "header") %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "body", border = fp_border(color = "gray", width = 0.5)) %>%
-  bg(j = ~ Total, bg = "#c9daf8") %>%  # Highlight the total column
-  bg(j = as.character(survey_year), bg = "#F4CCCC") %>%
-  bg(bg = "#D9D9D9", i = head_row42) %>% merge_h(i = head_row42) %>% bold(i = head_row42, part = "body") %>%   # 2026 fix: heading row
-  autofit() %>%
-  # ← Detailed footnote
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no Annual Report claim, house wording
-      notes("GAIN respondents who saw or received EGRISS publications, by whether the publications had an impact on their organization and the type of impact, by year of the GAIN round.",
-            "A respondent can report more than one type of impact. The table shows 2025 and 2026.",
-            "Other or don't know: respondents who reported another type of impact or did not know the type; a respondent who gave both is counted once.")
-    ),
-    colwidths = ncol(combined_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 4.2: Impact of EGRISS-developed publications on example implementation, ", span(2025)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%  # Add caption 
-  fix_border_issues()
+  gain_style(
+    caption = paste0("Table 4.2: Impact of EGRISS-developed publications on example implementation, ", span(2025)),   # 2026 fix: period shown
+    # 2026 fix: no Annual Report claim, house wording
+    note = notes("GAIN respondents who saw or received EGRISS publications, by whether the publications had an impact on their organization and the type of impact, by year of the GAIN round.",
+                 "A respondent can report more than one type of impact. The table shows 2025 and 2026.",
+                 "Other or don't know: respondents who reported another type of impact or did not know the type; a respondent who gave both is counted once.")
+  )
 
 # Display Table in RStudio Viewer
 ar.4.2

@@ -44,9 +44,6 @@ library(rnaturalearthdata)
 library(patchwork)  # For arranging plots
 
 # EGRISS Color Scheme
-primary_color <- "#4cc3c9"
-secondary_color <- "#3b71b3"
-accent_color <- "#072d62"
 background_color <- "#f0f8ff"
 
 # Load dataset
@@ -316,7 +313,6 @@ merged_summary_flextable <- flextable(merged_data) %>%
 list(population_summary_flextable, region_summary_flextable, merged_summary_flextable)
 
 # Rename the merged flextable and apply beautification
-header_color <- "#4cc3c9"
 
 # Define the specific column order
 # 2026 fix: sources in the order of Table 6.1 (was alphabetical); labels set to sentence case below
@@ -335,45 +331,24 @@ merged_data <- merged_data %>%
   select(all_of(existing_columns))
 
 
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.6.2 <- flextable(merged_data) %>%
-  theme_vanilla() %>%
   set_header_labels(
     Category = "Future examples",   # 2026 fix: sentence case
     `Administrative Data` = "Administrative data", `Data Integration` = "Data integration", `Non-Traditional` = "Non-traditional",
     `Guidance/Toolkit` = "Guidance/toolkit", `Workshop/Training` = "Workshop/training",
     Label = ""
   ) %>%
-  bold(part = "header") %>%
-  bg(bg = header_color, part = "header") %>%
-  fontsize(size = 10, part = "header") %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(border = fp_border(color = "gray", width = 0.5), part = "all") %>%
-  bg(i = ~ Category %in% c("Subtotal", "Total"), bg = "gray") %>%
-  bg(j = ~ Total, bg = "#c9daf8") %>%
-  merge_v(j = 1) %>%
-  fontsize(size = 10, part = "body") %>%   # 2026 fix: 10pt like the other tables
-  set_table_properties(layout = "autofit") %>%
-  add_footer_row(
+  gain_style(
+    caption = "Table 6.2: Breakdown of future example implementation by population group, region, example lead and main data source",   # 2026 fix: no serial comma
     # 2026 fix: no Annual Report claim, house wording
-    values = notes("Future examples planned for 2026 and 2027, by main data source or tool, and by population group, region and example lead.",
-                   "Each future example is counted once in each block. More than one group: the example covers more than one of refugees, IDPs and stateless persons.",
-                   note_inst_incl_cso, "Asia and Oceania are shown together."),
-    colwidths = ncol(merged_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        "Table 6.2: Breakdown of future example implementation by population group, region, example lead and main data source",   # 2026 fix: no serial comma
-        props = fp_text(font.family = "Helvetica", font.size = 10)
-      )
-    )
-  ) %>%
-  fix_border_issues() %>%
-  autofit()
+    note = notes("Future examples planned for 2026 and 2027, by main data source or tool, and by population group, region and example lead.",
+                 "Each future example is counted once in each block. More than one group: the example covers more than one of refugees, IDPs and stateless persons.",
+                 note_inst_incl_cso, "Asia and Oceania are shown together.")
+  )
 
 
-ar.6.2 <- autofit(ar.6.2)
+
 
 ar.6.2
 

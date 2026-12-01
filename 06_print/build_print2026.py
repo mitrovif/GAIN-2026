@@ -1579,9 +1579,10 @@ def t_2_9(t):
     return key, [para(*s1), para(*s2)]
 
 
-USE_COLS = [(r"^national or sub-national", "a national or sub-national strategy, plan or policy"), (r"^law", "a law or regulation"),
-            (r"^decisions on budget", "decisions on budget or funding"), (r"^reporting to international", "reporting to international bodies"),
-            (r"^humanitarian", "a humanitarian or development response plan or programme"), (r"^other official", "another official purpose")]
+# 1 Dec 2026: the Table 2.12 headers were shortened in R ("Strategy, plan or policy" etc.); both wordings are matched
+USE_COLS = [(r"^(national or sub-national|strategy, plan)", "a national or sub-national strategy, plan or policy"), (r"^law", "a law or regulation"),
+            (r"^(decisions on budget|budget or funding)", "decisions on budget or funding"), (r"^(reporting to international|international reporting)", "reporting to international bodies"),
+            (r"^(humanitarian|response plan)", "a humanitarian or development response plan or programme"), (r"^other official", "another official purpose")]
 
 STATUS13 = [("Completed", "Completed", NAVY), ("Ongoing or recurring", "Ongoing or recurring", "#4cc3c9"),
             ("Implementation", "In implementation", "#3d6cc0"), ("Design or planning", "Design or planning", "#9ab8e6"),

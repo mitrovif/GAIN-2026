@@ -116,18 +116,9 @@ group_roster2 <- read.xlsx(group_roster_file2)
 # Helper function to create styled flextables
 # ======================================================
 
+# 1 Dec 2026: uses the house style (gain_style, defined below; called only after this file has been read)
 create_flextable <- function(data, title) {
-  flextable(data) %>%
-    theme_booktabs() %>%
-    fontsize(size = 10) %>%
-    bold(part = "header") %>%
-    color(color = primary_color, part = "header") %>%
-    bg(bg = background_color, part = "body") %>%
-    border_outer(border = fp_border(color = accent_color, width = 2)) %>%
-    border_inner_h(border = fp_border(color = secondary_color, width = 1)) %>%
-    autofit() %>%
-    add_footer_lines(values = paste0("Source: GAIN ", survey_year, " Data")) %>%
-    set_caption(caption = title)
+  gain_style(flextable(data), caption = title, note = paste0("Source: GAIN ", survey_year, " Data"))
 }
 
 # ======================================================
@@ -187,6 +178,268 @@ gain_hist_file <- function(yr, ...) {
 # Section heading row inside a table: the text fills every column so merge_h() makes one cell
 heading_row <- function(df, text) {
   as_tibble(setNames(as.list(rep(text, ncol(df))), names(df)))
+}
+
+# ======================================================
+# 1 Dec 2026: one house style for every exported table (html, Word and xlsx), as in the print layout
+#   ("GAIN Tables 2026" A4 mock-up and the GAIN Tables 2025 publication).
+#   Each table script builds its flextable with the structure only (columns, header labels, header rows,
+#   footnote, caption) and ends with gain_style(); no table styles itself any more.
+#   Rules (see also "Totals" below):
+#   - header: teal fill, navy bold text; two-level headers get white rules between the column groups
+#   - lead / group columns (the label columns before the last one) are merged cells with a rule between blocks
+#   - current-year column pale pink; "Main source, <year>" lighter pink; Total and Cumulative columns light blue
+#   - Total rows: blue band with white bold text
+#   - sub-heading rows (a label and no values): light grey, bold, one cell across the table
+#   - labels left, numbers centred, thin light grey row rules, no vertical lines; footnote small and grey
+#   Totals: the Total column comes last, after the year or category columns (a column that by design follows the
+#   years, such as "Main source, 2026" or "Cumulative ...", comes after it); a Total row closes each lead block
+#   where the table has totals, and the overall Total comes last. The label is always "Total".
+# ======================================================
+
+gain_pal <- list(
+  teal = "#62c9cf", navy = "#1d2c5b", blue = "#3b6fc0", blue_cur = "#5f86cf",
+  pink = "#f3cccc", pink2 = "#fbeeee", lblue = "#dde8f8", sub = "#e4e6ea",
+  text = "#1f2230", foot = "#5b6478", rule = "#d9dee7", block = "#8d96a8"
+)
+gain_font <- "Arial"
+
+# TRUE where a cell holds a number (or a count shown as "-", "–", "12*", "76%")
+gain_is_num <- function(x) {
+  x <- trimws(as.character(x))
+  !is.na(x) & grepl("^(-?[0-9]+([.,][0-9]+)?[*%]?|-|–)$", x)
+}
+
+# Caption text of a flextable (plain text)
+gain_caption_text <- function(ft) {
+  cap <- ft$caption$value
+  if (is.null(cap)) return(NULL)
+  if (is.character(cap)) return(paste(cap, collapse = ""))
+  if (is.data.frame(cap)) return(paste(cap$txt, collapse = ""))
+  paste(unlist(lapply(cap, function(p) p$txt)), collapse = "")
+}
+
+# Number of leading label columns (mostly non-numeric), as the print layout reads them
+gain_label_cols <- function(ft) {
+  d <- ft$body$dataset[, ft$col_keys, drop = FALSE]
+  n <- 0
+  for (k in ft$col_keys) {
+    v <- as.character(d[[k]]); v <- v[!is.na(v) & nzchar(trimws(v))]
+    if (is.numeric(d[[k]]) || (length(v) && mean(gain_is_num(v)) >= 0.5)) break
+    n <- n + 1
+  }
+  max(1, min(n, length(ft$col_keys) - 1))
+}
+
+gain_style <- function(ft, caption = NULL, note = NULL,
+                       current_col = as.character(survey_year),
+                       total_col = NULL, total_rows = NULL, group_cols = NULL,
+                       font_size = 9, width = 1) {
+  keys <- ft$col_keys
+  nc   <- length(keys)
+  d    <- ft$body$dataset[, keys, drop = FALSE]
+  nr   <- nrow(d)
+  cell <- function(k) { v <- as.character(d[[k]]); v[is.na(v)] <- ""; trimws(v) }
+  nlab <- gain_label_cols(ft)
+  if (is.null(group_cols)) group_cols <- if (nlab > 1) seq_len(nlab - 1) else integer(0)
+  hlab <- function(k) {                                   # last header row label of a column
+    h <- ft$header$dataset
+    trimws(as.character(h[nrow(h), k]))
+  }
+  heads <- vapply(keys, hlab, "")
+
+  # rows: sub-headings (a label and no values) and Total rows
+  vals  <- if (nlab < nc) as.matrix(as.data.frame(lapply(keys[(nlab + 1):nc], cell))) else matrix("", nr, 0)
+  labs  <- as.matrix(as.data.frame(lapply(keys[seq_len(nlab)], cell)))
+  same  <- apply(cbind(labs, vals), 1, function(r) length(unique(r)) == 1 && nzchar(r[1]))
+  sub_rows <- which(same | (apply(vals, 1, function(r) all(!nzchar(r))) & apply(labs, 1, function(r) any(nzchar(r)))))
+  if (is.null(total_rows)) {
+    # the row label (last non-empty label cell) is "Total", as the print layout reads it
+    total_rows <- which(apply(labs, 1, function(r) { r <- r[nzchar(r)]; length(r) > 0 && sub("[* ]+$", "", r[length(r)]) == "Total" }))
+  } else if (is.logical(total_rows)) total_rows <- which(total_rows)
+  total_rows <- setdiff(total_rows, sub_rows)
+
+  # columns
+  cur  <- which(heads %in% c(current_col, paste0(current_col, "*")) | keys %in% current_col)   # by header label or column key
+  cur2 <- which(tolower(heads) %in% tolower(paste0("main source, ", current_col)))
+  tot  <- if (is.null(total_col)) which(tolower(heads) %in% c("total", "all years") | grepl("^cumulative", tolower(heads)))
+          else which(keys %in% total_col | heads %in% total_col)
+  valj <- if (nlab < nc) (nlab + 1):nc else integer(0)
+
+  # caption and footnote
+  cap <- if (is.null(caption)) gain_caption_text(ft) else caption
+  if (!is.null(note)) ft <- add_footer_lines(ft, values = note)
+
+  # reset whatever styling the table had
+  ft <- ft %>%
+    border_remove() %>%
+    bg(bg = "transparent", part = "all") %>%
+    color(color = gain_pal$text, part = "all") %>%
+    bold(bold = FALSE, part = "all") %>%
+    italic(italic = FALSE, part = "all") %>%
+    font(fontname = gain_font, part = "all") %>%
+    fontsize(size = font_size, part = "all") %>%
+    padding(padding.top = 2.5, padding.bottom = 2.5, padding.left = 4, padding.right = 4, part = "all") %>%
+    line_spacing(space = 1, part = "all")
+
+  # merged lead / group cells (each level within the one before it)
+  for (g in group_cols) {
+    ft <- if (g == 1) merge_v(ft, j = keys[1], part = "body")
+          else merge_v(ft, j = keys[seq_len(g)], target = keys[g], combine = TRUE, part = "body")
+  }
+
+  # header
+  nh <- nrow(ft$header$dataset)
+  ft <- ft %>%
+    bg(bg = gain_pal$teal, part = "header") %>%
+    color(color = gain_pal$navy, part = "header") %>%
+    bold(bold = TRUE, part = "header") %>%
+    align(align = "left", part = "header") %>%
+    valign(valign = "bottom", part = "header")
+  if (length(valj)) ft <- align(ft, j = valj, align = "center", part = "header")
+  if (nh > 1) {
+    ft <- align(ft, i = seq_len(nh - 1), align = "center", part = "header")
+    white <- fp_border(color = "white", width = 1)
+    ft <- hline(ft, i = seq_len(nh - 1), border = white, part = "header")
+    # white rule at the left of each column group of the upper header rows
+    top <- as.character(unlist(ft$header$dataset[1, keys]))
+    starts <- which(c(TRUE, top[-1] != top[-nc]))
+    starts <- starts[starts > nlab]
+    if (length(starts)) ft <- vline(ft, j = starts - 1, border = white, part = "header")
+  }
+
+  # body: alignment, rules
+  ft <- ft %>%
+    align(j = seq_len(nlab), align = "left", part = "body") %>%
+    valign(valign = "center", part = "body")
+  if (length(valj)) ft <- align(ft, j = valj, align = "center", part = "body")
+  ft <- hline(ft, border = fp_border(color = gain_pal$rule, width = 0.5), part = "body")
+  if (nr > 0) {
+    # thicker rule where a lead block ends (next row has another lead) and at the bottom
+    g1 <- labs[, 1]
+    ends <- if (length(group_cols)) which(c(g1[-1] != g1[-nr], TRUE)) else nr   # one label column: no lead blocks
+    ends <- union(ends, sub_rows - 1)
+    ends <- ends[ends >= 1]
+    ft <- hline(ft, i = ends, border = fp_border(color = gain_pal$block, width = 0.75), part = "body")
+  }
+
+  # columns: current year, main source, Total
+  if (length(cur))  ft <- bg(ft, j = cur,  bg = gain_pal$pink,  part = "body")
+  if (length(cur2)) ft <- bg(ft, j = cur2, bg = gain_pal$pink2, part = "body")
+  if (length(tot))  ft <- bg(ft, j = tot,  bg = gain_pal$lblue, part = "body")
+
+  # sub-heading rows: one grey cell across the table
+  for (i in sub_rows) ft <- merge_at(ft, i = i, j = seq_len(nc), part = "body")
+  if (length(sub_rows)) ft <- ft %>%
+    bg(i = sub_rows, bg = gain_pal$sub, part = "body") %>%
+    bold(i = sub_rows, bold = TRUE, part = "body") %>%
+    align(i = sub_rows, align = "left", part = "body")
+
+  # Total rows: blue band, white bold (the merged lead cell keeps its own look unless it says Total)
+  if (length(total_rows)) {
+    band <- setdiff(seq_len(nc), group_cols)
+    ft <- ft %>%
+      bg(i = total_rows, j = band, bg = gain_pal$blue, part = "body") %>%
+      color(i = total_rows, j = band, color = "white", part = "body") %>%
+      bold(i = total_rows, j = band, bold = TRUE, part = "body")
+    if (length(cur)) ft <- bg(ft, i = total_rows, j = cur, bg = gain_pal$blue_cur, part = "body")
+    if (length(group_cols)) {
+      # a lead cell that says Total and is not merged with the rows above it
+      tg <- total_rows[labs[total_rows, 1] == "Total" & (total_rows == 1 | c("", labs[, 1])[total_rows] != "Total")]
+      if (length(tg)) ft <- ft %>%
+        bg(i = tg, j = group_cols, bg = gain_pal$blue, part = "body") %>%
+        color(i = tg, j = group_cols, color = "white", part = "body") %>%
+        bold(i = tg, j = group_cols, bold = TRUE, part = "body")
+    }
+  }
+
+  # footnote
+  ft <- ft %>%
+    fontsize(size = 7, part = "footer") %>%
+    color(color = gain_pal$foot, part = "footer") %>%
+    align(align = "left", part = "footer") %>%
+    padding(padding.top = 1, padding.bottom = 0, part = "footer")
+
+  # caption
+  if (!is.null(cap)) ft <- set_caption(ft, caption = as_paragraph(as_chunk(cap,
+    props = fp_text(font.family = gain_font, font.size = 10, bold = TRUE, color = gain_pal$navy))),
+    align_with_table = FALSE)
+
+  ft %>%
+    autofit() %>%
+    set_table_properties(width = width, layout = "autofit") %>%
+    fix_border_issues()
+}
+
+# All exported tables in one workbook, one sheet per table, in the same look (used by AR.0.2)
+gain_write_xlsx <- function(fts, file) {
+  wb <- createWorkbook()
+  st <- function(...) createStyle(fontName = gain_font, fontSize = 9, ...)
+  for (nm in names(fts)) {
+    ft <- fts[[nm]]
+    sh <- substr(sub("^ar\\.", "", nm), 1, 31)
+    addWorksheet(wb, sh, gridLines = FALSE)
+    keys <- ft$col_keys; nc <- length(keys)
+    cap <- gain_caption_text(ft)
+    writeData(wb, sh, cap, startRow = 1, startCol = 1)
+    addStyle(wb, sh, createStyle(fontName = gain_font, fontSize = 11, textDecoration = "bold", fontColour = gain_pal$navy), 1, 1)
+    r0 <- 3
+    hd <- ft$header$dataset[, keys, drop = FALSE]
+    for (h in seq_len(nrow(hd))) {
+      writeData(wb, sh, as.data.frame(t(as.character(unlist(hd[h, ])))), startRow = r0 + h - 1, colNames = FALSE)
+      top <- as.character(unlist(hd[h, ]))
+      if (h < nrow(hd)) {                                       # merge spanning upper header cells
+        k <- 1
+        while (k <= nc) { m <- k; while (m < nc && top[m + 1] == top[k]) m <- m + 1
+          if (m > k) { mergeCells(wb, sh, cols = k:m, rows = r0 + h - 1)
+                       writeData(wb, sh, top[k], startRow = r0 + h - 1, startCol = k) }
+          k <- m + 1 }
+      }
+    }
+    addStyle(wb, sh, st(fgFill = gain_pal$teal, fontColour = gain_pal$navy, textDecoration = "bold",
+                        wrapText = TRUE, valign = "bottom", halign = "center"),
+             rows = r0:(r0 + nrow(hd) - 1), cols = 1:nc, gridExpand = TRUE)
+    rb <- r0 + nrow(hd)
+    bd <- ft$body$dataset[, keys, drop = FALSE]
+    out <- as.data.frame(lapply(bd, function(v) {
+      s <- as.character(v); s[is.na(s)] <- ""
+      if (length(s) && all(gain_is_num(s[nzchar(s)]) & !grepl("[*%–]|^-$", s[nzchar(s)]))) suppressWarnings(as.numeric(ifelse(nzchar(s), s, NA))) else s
+    }), stringsAsFactors = FALSE, check.names = FALSE)
+    writeData(wb, sh, out, startRow = rb, colNames = FALSE, keepNA = FALSE)
+    # cell look taken from the flextable (fill, text colour, bold, alignment)
+    sty <- ft$body$styles
+    for (i in seq_len(nrow(bd))) for (j in seq_len(nc)) {
+      k <- keys[j]
+      fill <- sty$cells$background.color$data[i, k]; col <- sty$text$color$data[i, k]
+      b <- isTRUE(sty$text$bold$data[i, k]); al <- sty$pars$text.align$data[i, k]
+      addStyle(wb, sh, st(fgFill = if (is.na(fill) || fill == "transparent") NULL else fill,
+                          fontColour = col, textDecoration = if (b) "bold" else NULL,
+                          halign = al, valign = "center", wrapText = TRUE,
+                          border = "bottom", borderColour = gain_pal$rule),
+               rows = rb + i - 1, cols = j)
+    }
+    # merged cells (lead columns, sub-heading rows)
+    rs <- ft$body$spans$rows; cs <- ft$body$spans$columns
+    for (i in seq_len(nrow(bd))) for (j in seq_len(nc)) {
+      if (rs[i, j] > 1) mergeCells(wb, sh, cols = j:(j + rs[i, j] - 1), rows = rb + i - 1)
+      if (cs[i, j] > 1) mergeCells(wb, sh, cols = j, rows = (rb + i - 1):(rb + i + cs[i, j] - 2))
+    }
+    fr <- rb + nrow(bd) + 1
+    ftxt <- if (!is.null(ft$footer$dataset) && nrow(ft$footer$dataset)) unique(as.character(unlist(ft$footer$dataset))) else character(0)
+    ftxt <- ftxt[nzchar(ftxt)]
+    for (q in seq_along(ftxt)) {
+      writeData(wb, sh, ftxt[q], startRow = fr + q - 1, startCol = 1)
+      mergeCells(wb, sh, cols = 1:max(nc, 8), rows = fr + q - 1)
+      addStyle(wb, sh, createStyle(fontName = gain_font, fontSize = 8, fontColour = gain_pal$foot, wrapText = TRUE, valign = "top"),
+               rows = fr + q - 1, cols = 1)
+      setRowHeights(wb, sh, rows = fr + q - 1, heights = 12 * max(1, ceiling(nchar(ftxt[q]) / 140)))
+    }
+    nlab <- gain_label_cols(ft)
+    setColWidths(wb, sh, cols = 1:nc, widths = c(rep(30, nlab), rep(12, nc - nlab)))
+    freezePane(wb, sh, firstActiveRow = rb, firstActiveCol = nlab + 1)
+  }
+  saveWorkbook(wb, file, overwrite = TRUE)
+  invisible(file)
 }
 
 # ======================================================

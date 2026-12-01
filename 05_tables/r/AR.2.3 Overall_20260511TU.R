@@ -157,46 +157,18 @@ table23 <- bind_rows(
   heading_row(chr23(rec_block23), lab_rec_block23), chr23(rec_block23),
   heading_row(chr23(rec_block23), lab_src_block23), chr23(recuse_src23)
 )
-head_rows23 <- which(table23$Breakdown %in% c(lab_rec_block23, lab_src_block23) & table23$`Example lead` == table23$Total)
 
 # Create flextable with consistent styling and colors
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows are found there)
 ar.2.3 <- flextable(table23) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
   set_header_labels(Breakdown = "Recommendations used or main data source or tool") %>%
-  autofit() %>%
-  border_outer(border = fp_border(color = "black", width = 2)) %>%  # Added outer border
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  fontsize(size = 10, part = "header") %>%
-  fontsize(size = 10, part = "body") %>%
-  bg(bg = "#c9daf8", j = ~ Total) %>%
-  merge_v(j = ~ `Example lead`) %>%
-  merge_h(i = head_rows23) %>%
-  bg(bg = "#D9D9D9", i = head_rows23) %>%
-  bold(i = head_rows23, part = "body") %>%
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source, in ", survey_year),
     # 1 Dec 2026: merged with the former Table 2.4 (second block)
-    values = paste0(notes("Examples reported in", paste0(survey_year), "that used the Recommendations, by whether the respondent knows the data informed a policy, strategy or programme, by example lead, and by set of the Recommendations used (first block) or main data source or tool (second block).",
-                   "Both blocks cover the same examples, so each lead adds up to the same total in both.",
-                   "Mixed: more than one set of the Recommendations.", note_leads, note_recs), "\n", note_tools),
-    colwidths = ncol(table23)  # Ensure footer spans the full table width dynamically
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.3: Policy use awareness among IRRS, IRIS and IROSS implementation examples, by Recommendations used and by main data source, in ", survey_year),
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  )%>%  # Add caption 
-  fix_border_issues()
+    note = paste0(notes("Examples reported in", paste0(survey_year), "that used the Recommendations, by whether the respondent knows the data informed a policy, strategy or programme, by example lead, and by set of the Recommendations used (first block) or main data source or tool (second block).",
+                        "Both blocks cover the same examples, so each lead adds up to the same total in both.",
+                        "Mixed: more than one set of the Recommendations.", note_leads, note_recs), "\n", note_tools)
+  )
 
 # Display Merged Table
 ar.2.3

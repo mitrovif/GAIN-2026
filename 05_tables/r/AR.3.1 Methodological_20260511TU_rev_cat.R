@@ -78,6 +78,7 @@ final_tbl <- bind_rows(
   )
 
 # Build the flextable
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1
 ar.3.1 <- flextable(
   final_tbl,
   col_keys = c(
@@ -88,50 +89,18 @@ ar.3.1 <- flextable(
 ) %>%
   set_header_labels(
     Example_Lead   = "Example lead",              # 2026 fix: sentence case
-    Focal_Position = "GAIN respondent's position",
-    `2021`         = "2021",
-    `2022`         = "2022",
-    `2023`         = "2023",
-    `2024`         = "2024",
-    `2025`         = "2025",
-    `2026`         = "2026",
-    Total          = "Total"
+    Focal_Position = "GAIN respondent's position"
   ) %>%
-  theme_vanilla() %>%
-  fontsize(size = 10, part = "all") %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  bg(j = ~ Total, bg = "#c9daf8") %>%
-  bg(j = as.character(survey_year), bg = "#F4CCCC") %>%
-  merge_v(j = "Example_Lead") %>%
-  autofit() %>%
-  add_footer_row(
-    values = paste0(
-      # 2026 fix: no Annual Report claim
+  gain_style(
+    caption = paste0("Table 3.1: Analysis of GAIN respondents by position and coverage of migration statistics, ", span(2021)),   # 2026 fix: period shown
+    # 2026 fix: no Annual Report claim
+    note = paste0(
       "Table is disaggregated by example lead, position of the GAIN respondent in their ",
       "organization and by year. Position categories are based on the respondent's job title ",
       "as reported in the GAIN Survey. Whether migration and displacement are in scope is ",
       "inferred from the title where possible, and noted as not determinable where it is not. ",
-      note_inst_incl_cso, " The method for earlier rounds has been revised."
-    ),
-    colwidths = ncol(final_tbl)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 3.1: Analysis of GAIN respondents by position and coverage of migration statistics, ", span(2021)),   # 2026 fix: period shown
-        props = fp_text(
-          font.family = "Helvetica",
-          font.size   = 10,
-          italic      = FALSE
-        )
-      )
-    )
-  ) %>%
-  fix_border_issues()
+      note_inst_incl_cso, " The method for earlier rounds has been revised.")
+  )
 
 # Display the table
 ar.3.1

@@ -172,41 +172,18 @@ combined_data <- bind_rows(
   body_27 %>% filter(!`Implementation Challenge` %in% c("Challenges faced", "No challenges faced", "No response on challenges or don't know"))
 ) %>%
   rename(`Example lead` = `Example Lead`, `Challenge in applying the Recommendations` = `Implementation Challenge`)
-head_rows <- which(combined_data$`Example lead` %in% c("Examples facing challenges in applying the Recommendations", "Types of challenge faced"))
 
 # Create FlexTable for Word
+# 1 Dec 2026: structure only; the look comes from gain_style() in AR.0.1 (heading rows are found there)
 ar.2.7 <- flextable(combined_data) %>%
-  theme_vanilla() %>%
-  bold(part = "header") %>%
-  bg(part = "header", bg = "#4cc3c9") %>%
-  fontsize(size = 10, part = "all") %>%
-  border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
-  border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-  bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   # Highlight the survey-year column
-  bg(bg = "#c9daf8", j = ~ Total) %>%   # Highlight the Total column
-  bg(i = head_rows, bg = "#D9D9D9") %>%
-  merge_v(j = ~ `Example lead`) %>%
-  merge_h(i = head_rows) %>%
-  bold(i = head_rows, bold = TRUE, part = "body") %>%
-  autofit() %>%
-  add_footer_row(
+  gain_style(
+    caption = paste0("Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),   # 2026 fix: period shown
     # 2026 fix: the question was first asked in 2023 (not 2024); counts block is country-led only; house wording
-    values = notes("Examples using the Recommendations that faced challenges in applying them, and the types of challenge, by example lead and year of reporting in GAIN.",
-                   "The first block counts country-led examples using the Recommendations; the types of challenge cover all examples using the Recommendations.",
-                   "The question was first asked in 2023; the table shows 2024 onwards. Free-text answers were grouped into the listed types.",
-                   note_multi, note_inst_incl_cso, note_recs),
-    colwidths = ncol(combined_data)
-  ) %>%
-  fontsize(size = 7, part = "footer") %>%
-  set_caption(
-    caption = as_paragraph(
-      as_chunk(
-        paste0("Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),   # 2026 fix: period shown
-        props = fp_text(font.family = "Helvetica", font.size = 10)
-      )
-    )
-  ) %>%
-  fix_border_issues()
+    note = notes("Examples using the Recommendations that faced challenges in applying them, and the types of challenge, by example lead and year of reporting in GAIN.",
+                 "The first block counts country-led examples using the Recommendations; the types of challenge cover all examples using the Recommendations.",
+                 "The question was first asked in 2023; the table shows 2024 onwards. Free-text answers were grouped into the listed types.",
+                 note_multi, note_inst_incl_cso, note_recs)
+  )
 
 # Display the table
 ar.2.7
