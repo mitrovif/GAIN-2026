@@ -2281,49 +2281,383 @@ def _src_name(r):
     return SRC_NAME.get((r.get("PRO08") or "").strip().upper(), "Not reported")
 
 
+def _trim(t, k=118):
+    t = re.sub(r"\s+", " ", t)
+    return t if len(t) <= k else t[:k - 1].rsplit(" ", 1)[0] + "…"
+
+
+# ---- 1 Dec 2026 (v2): profile pages with two regional maps and a grid of mini-charts --------------------------------------
+# Map geography. GEO_ALIAS: regional_bodies.csv / GAIN names that the base map spells differently (ALIAS covers the rest).
+GEO_ALIAS = {"netherlands (kingdom of the)": "Netherlands", "democratic people's republic of korea": "North Korea",
+             "republic of the congo": "Congo", "sahrawi arab democratic republic": "W. Sahara", "laos": "Laos",
+             "united kingdom": "United Kingdom"}
+# Base-map polygons drawn with the country they belong to under United Nations practice.
+PART_OF = {"Somaliland": "Somalia", "N. Cyprus": "Cyprus", "Taiwan": "China"}
+# Longitude below which a ring is moved east by 360 degrees, so that a region spanning the 180th meridian stays in one piece.
+GEO_CUT = {"ESCAP": -30, "ECE": -150}
+# Members left out when fitting the frame: shaded where the frame shows them, but the frame is not stretched to include them
+# (ESCAP: members outside the region; ECE: North America, so that Europe stays legible). FRAME_LON keeps only the parts of
+# the members' outlines within a longitude band when fitting the frame (ECE: the Russian Federation west of 90 degrees East).
+FRAME_OUT = {"ESCAP": {"France", "Netherlands (Kingdom of the)", "United Kingdom", "United States of America"},
+             "ECE": {"Canada", "United States of America"}}
+FRAME_LON = {"ECE": (-30, 90)}
+MAP_BINS = [(0, 0, "No example", "#f4f7fc"), (1, 2, "1–2", "#c8d9f1"), (3, 5, "3–5", "#8fb3e3"), (6, 10, "6–10", "#4f82cc"),
+            (11, 10 ** 6, "11 or more", "#1d3f86")]
+MAP_MEMBER, MAP_OTHER, MAP_LINE, PIN = "#a9c6ec", "#e4e7ec", "#ffffff", "#e15b62"
+_WORLD = []
+
+
+def _world():
+    if not _WORLD:
+        _WORLD.append(load_world())
+    return _WORLD[0]
+
+
+def _area(pts):
+    return sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1])) / 2
+
+
+def _prep(rg, cut):
+    if max(abs(rg[i][0] - rg[i - 1][0]) for i in range(1, len(rg))) > 180:   # ring crossing the 180th meridian
+        rg = [(x + 360 if x < 0 else x, y) for x, y in rg]
+    if sum(x for x, _ in rg) / len(rg) < cut:
+        rg = [(x + 360, y) for x, y in rg]
+    return rg
+
+
+def region_geo(code, members):
+    world = _world()
+    names = {k.lower(): k for k in world}
+    cut = GEO_CUT.get(code, -180)
+    mk = {}
+    for c in members:
+        k = c.replace("*", "").strip().lower()
+        mk[c] = GEO_ALIAS.get(k) or ALIAS.get(k) or names.get(k)
+    pts = {c: POINTS[c.lower()] for c in members if mk[c] not in world and c.lower() in POINTS}
+    xs, ys, nomap = [], [], []
+    for c in members:
+        if mk[c] in world:
+            big = max((_prep(pl[0], cut) for pl in world[mk[c]]), key=lambda r: abs(_area(r)))
+            lo, hi = FRAME_LON.get(code, (-999, 999))
+            if c not in FRAME_OUT.get(code, ()):
+                xs += [x for x, _ in big if lo <= x <= hi]; ys += [y for x, y in big if lo <= x <= hi]
+        elif c in pts:
+            x, y = pts[c]
+            if c not in FRAME_OUT.get(code, ()):
+                xs.append(x + 360 if x < cut else x); ys.append(y)
+        else:
+            nomap.append(c)
+    if nomap:
+        qa("profiles", f"{code}: no map shape or point for {', '.join(nomap)}")
+    return dict(world=world, cut=cut, mk=mk, pts=pts, lon=(min(xs), max(xs)), lat=(min(ys), max(ys)))
+
+
+def map_frame(geo, W, hw):
+    """Fit the projection to the members' bounds; pad, then widen or heighten to keep the height/width ratio within hw."""
+    X0, X1 = math.radians(geo["lon"][0]), math.radians(geo["lon"][1])
+    Y0, Y1 = proj(0, geo["lat"][0])[1], proj(0, geo["lat"][1])[1]
+    px, py = 0.04 * (X1 - X0) + 0.01 * (Y1 - Y0), 0.04 * (Y1 - Y0) + 0.01 * (X1 - X0)
+    X0, X1, Y0, Y1 = X0 - px, X1 + px, Y0 - py, Y1 + py
+    r = (Y1 - Y0) / (X1 - X0)
+    if r > hw[1]:
+        d = ((Y1 - Y0) / hw[1] - (X1 - X0)) / 2; X0, X1 = X0 - d, X1 + d
+    elif r < hw[0]:
+        d = ((X1 - X0) * hw[0] - (Y1 - Y0)) / 2; Y0, Y1 = Y0 - d, Y1 + d
+    s = W / (X1 - X0)
+    return dict(W=W, H=(Y1 - Y0) * s, P=lambda lon, lat: ((math.radians(lon) - X0) * s, (Y1 - proj(0, lat)[1]) * s))
+
+
+def svg_region_map(geo, fr, fills, uid, rings=(), labels=None):
+    """fills: {member: colour} (members not in fills are drawn in MAP_MEMBER); non-members pale grey.
+    rings: members marked with a ring; labels: {member: count} drawn as numbered circles, pushed apart where they overlap."""
+    world, cut, P, W, H = geo["world"], geo["cut"], fr["P"], fr["W"], fr["H"]
+    w2m = {k: c for c, k in geo["mk"].items() if k in world}
+    for part, parent in PART_OF.items():
+        if parent in w2m:
+            w2m[part] = w2m[parent]
+    o = [f'<svg viewBox="0 0 {W:.1f} {H:.1f}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>',
+         f'<defs><clipPath id="rc{uid}"><rect width="{W:.1f}" height="{H:.1f}"/></clipPath></defs>',
+         f'<rect width="{W:.1f}" height="{H:.1f}" fill="#fbfcfe"/><g clip-path="url(#rc{uid})">']
+    cen, tiny = {}, []
+    for nm, polys in world.items():
+        if nm in ("Antarctica", "Fr. S. Antarctic Lands"):
+            continue
+        mem = w2m.get(nm)
+        d, best, tot = [], (0, None), 0
+        for poly in polys:
+            for ri, rg in enumerate(poly):
+                pts = [P(lon, lat) for lon, lat in _prep(rg, cut)]
+                xs_, ys_ = [p[0] for p in pts], [p[1] for p in pts]
+                if not (max(xs_) < -2 or min(xs_) > W + 2 or max(ys_) < -2 or min(ys_) > H + 2):
+                    d.append("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + "Z")
+                if ri == 0 and mem:
+                    a = _area(pts); tot += abs(a)
+                    if abs(a) > best[0] and a:
+                        cx = sum((x1 + x2) * (x1 * y2 - x2 * y1) for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1])) / (6 * a)
+                        cy = sum((y1 + y2) * (x1 * y2 - x2 * y1) for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1])) / (6 * a)
+                        best = (abs(a), (cx, cy))
+        if mem and best[1] and nm not in PART_OF:
+            cen[mem] = best[1]
+        if not d:
+            continue
+        col = fills.get(mem, MAP_MEMBER) if mem else MAP_OTHER
+        o.append(f'<path d="{"".join(d)}" fill="{col}" stroke="{MAP_LINE}" stroke-width="0.14" stroke-linejoin="round"/>')
+        if mem and best[1] and nm not in PART_OF:
+            if tot < 1.6:   # too small to see at this scale: add a dot
+                tiny.append(mem)
+    for c, (lon, lat) in geo["pts"].items():
+        cen[c] = P(lon + 360 if lon < cut else lon, lat)
+        tiny.append(c)
+    for c in tiny:
+        x, y = cen[c]
+        if not (0 <= x <= W and 0 <= y <= H):
+            continue
+        o.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="0.75" fill="{fills.get(c, MAP_MEMBER)}" stroke="#53627f" stroke-width="0.16"/>')
+    inside = lambda c: c in cen and 0 <= cen[c][0] <= W and 0 <= cen[c][1] <= H
+    OFFMAP.clear(); OFFMAP.extend(c for c in w2m.values() if c in cen and not inside(c))
+    for c in [c for c in rings if inside(c)]:
+        if c in cen:
+            x, y = cen[c]
+            o.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2.05" fill="none" stroke="{I_DARK}" stroke-width="0.5"/>')
+    if labels:
+        R = 1.45
+        pos = {c: list(cen[c]) for c in labels if inside(c)}
+        for _ in range(120):   # push overlapping circles apart
+            moved = False
+            ks = list(pos)
+            for i in range(len(ks)):
+                for j in range(i + 1, len(ks)):
+                    a, b = pos[ks[i]], pos[ks[j]]
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    dd = math.hypot(dx, dy)
+                    if dd < 2 * R + 0.25:
+                        if dd < 1e-6:
+                            dx, dy, dd = 1.0, 0.3, 1.04
+                        push = (2 * R + 0.25 - dd) / 2 + 0.02
+                        a[0] -= dx / dd * push; a[1] -= dy / dd * push; b[0] += dx / dd * push; b[1] += dy / dd * push
+                        moved = True
+            for p in pos.values():
+                p[0] = min(max(p[0], R + 0.3), W - R - 0.3); p[1] = min(max(p[1], R + 0.3), H - R - 0.3)
+            if not moved:
+                break
+        for c, (x, y) in pos.items():
+            x0, y0 = cen[c]
+            if math.hypot(x - x0, y - y0) > 0.9:
+                o.append(f'<line x1="{x0:.2f}" y1="{y0:.2f}" x2="{x:.2f}" y2="{y:.2f}" stroke="{PIN}" stroke-width="0.22"/>'
+                         f'<circle cx="{x0:.2f}" cy="{y0:.2f}" r="0.35" fill="{PIN}"/>')
+        for c, (x, y) in pos.items():
+            o.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{R}" fill="{PIN}" stroke="#fff" stroke-width="0.25"/>'
+                     f'<text x="{x:.2f}" y="{y + 0.72:.2f}" font-size="2.05" font-weight="700" fill="#fff" text-anchor="middle">{labels[c]}</text>')
+        miss = [c for c in labels if c not in cen]
+        if miss:
+            qa("profiles", f"2026 count not placed on the map for {', '.join(miss)}")
+    o.append(f'</g><rect x="0.1" y="0.1" width="{W - 0.2:.1f}" height="{H - 0.2:.1f}" fill="none" stroke="#d9dee7" stroke-width="0.2"/></svg>')
+    return "".join(o)
+
+
+OFFMAP = []
+
+
+def _bin(v):
+    return next(b for b in MAP_BINS if b[0] <= v <= b[1])
+
+
+# ---- figures --------------------------------------------------------------------------------------------------------------
+PHASES = [("1", "Design or planning"), ("2", "Implementation"), ("3", "Completed"), ("4", "Ongoing or recurring")]
+POPS = [("A", "Refugees"), ("B", "IDPs"), ("C", "Stateless persons"), ("H", "Host communities"), ("X", "Other")]
+POP_TXT = {"A": "refugees", "B": "IDPs", "C": "stateless persons", "H": "host communities", "X": "other groups"}
+USE_LAB = {"A": "Strategy, plan or policy", "B": "Law or regulation", "C": "Budget or funding decisions",
+           "D": "International reporting", "E": "Response plan or programme", "X": "Other official purpose"}
+FIN_LAB = {"A": "Government budget", "B": "Organization's own budget", "C": "International donor",
+           "D": "Private, NGO or foundation", "E": "In-kind contributions", "X": "Other"}
+CHAL = [("A", "Non-response bias"), ("B", "Sampling errors"), ("C", "Identification of populations"), ("D", "Data confidentiality and privacy"),
+        ("E", "Resource constraints"), ("F", "Political issues"), ("G", "Safety concerns"), ("H", "Timeliness and data quality"),
+        ("I", "Limited technical capacity"), ("J", "Lack of accessible guidance"), ("K", "No suitable sampling frame"), ("X", "Other")]
+SRC_TXT = {"Survey": "surveys", "Census": "censuses", "Administrative data": "administrative data", "Data integration": "data integration",
+           "Non-traditional": "non-traditional sources", "Tools and Other": "tools and other sources", "Not reported": "no reported source"}
+# Short English names for the examples cited in the text (keyed by the start of PRO02A, lower case). An example the
+# selection picks that is not listed here is cited by its own title, trimmed, and flagged in the QA log.
+EN_TITLES = {
+    "durable solutions progress survey": "phase 2 of the Durable Solutions Progress Survey",
+    "enquête nationale trimestrielle sur l'emploi": "the quarterly National Employment Survey",
+    "general population and housing census 2026": "the 2026 General Population and Housing Census",
+    "living conditions survey among persons with an immigrant background": "the Living Conditions Survey among Persons with an Immigrant Background",
+    "press release for world refugee day": "a World Refugee Day press release on refugees and displaced persons",
+    "analysis of data collected in the 2025 survey on the health of refugees": "an analysis of the 2025 Survey on the Health of Refugees from Ukraine",
+    "disaster related statistics": "disaster-related statistics",
+    "2024 population census of georgia": "the 2024 Population Census",
+    "laos pdr 2025 census": "the 2025 Population Census",
+    "integrated socioeconomic survey of refugees in ethiopia": "the Integrated Socioeconomic Survey of Refugees",
+    "planned forced displacement survey": "a planned forced displacement survey",
+    "incorporación de preguntas para la identificación de personas refugiadas": "questions identifying refugees and other forcibly displaced persons in the Continuous Household Survey",
+    "the resuslts for the 2025 intercensus": "the 2025 Intercensal Survey, with a first direct question on internal displacement",
+    "estimación de personas extranjeras": "estimates of the foreign population",
+}
+
+
+def _ans(r, cols):
+    return any(str(r.get(c, "")).strip() not in ("", "NA") for c in cols)
+
+
+def _ex_name(r):
+    t = re.sub(r"\s+", " ", (r.get("PRO02A") or "").strip())
+    for k, v in EN_TITLES.items():
+        if t.lower().startswith(k):
+            return v
+    qa("profiles", f"no short English title for the example cited for {_cty(r)}: {t[:80]}")
+    return "“" + _trim(t, 60) + "”"
+
+
 def profile_figures(members, rows_all, F, L):
+    from collections import Counter
     ms = set(members)
     rs = [r for r in rows_all if _cty(r) in ms]
     yr = lambda r: str(r.get("year", "")).strip()
     r26 = [r for r in rs if yr(r) == str(L)]
-    from collections import Counter
-    f = dict(n=len(r26), cl=sum(1 for r in r26 if _lead(r) == "country"), use=sum(1 for r in r26 if _is1(r, "PRO09")),
+    n = len(r26)
+    f = dict(n=n, cl=sum(1 for r in r26 if _lead(r) == "country"), use=sum(1 for r in r26 if _is1(r, "PRO09")),
              n_prev=sum(1 for r in rs if yr(r) == str(L - 1)),
              any_c=sorted({_cty(r) for r in rs}), rec_c=sorted({_cty(r) for r in rs if _lead(r) == "country" and _is1(r, "PRO09")}),
              c26=sorted({_cty(r) for r in r26}),
              trend=[(y, sum(1 for r in rs if yr(r) == str(y)), sum(1 for r in rs if yr(r) == str(y) and _lead(r) == "country")) for y in range(F, L + 1)])
+    f["cnt_all"] = Counter(_cty(r) for r in rs)
+    f["cnt26"] = Counter(_cty(r) for r in r26)
+    # charts: (title, base, [(label, count)], note)
+    ch = {}
+    ch["lead"] = (n, [("Country-led", f["cl"]), ("Institution-led", sum(1 for r in r26 if _lead(r) == "institution")),
+                      ("CSO-led or other", sum(1 for r in r26 if _lead(r) == "cso"))])
+    p9 = [r for r in r26 if str(r.get("PRO09", "")).strip() not in ("", "NA")]
+    ch["use"] = (len(p9), [("Yes", f["use"]), ("No", sum(1 for r in p9 if str(r["PRO09"]).strip() in ("2", "2.0"))),
+                           ("Don't know", sum(1 for r in p9 if str(r["PRO09"]).strip() in ("8", "8.0")))])
     rc = Counter(_rec_cat(r) for r in r26 if _is1(r, "PRO09"))
     f["recs"] = [(k, rc.get(k, 0)) for k, _ in REC_CATS]
-    f["rec_undet"] = rc.get("Undetermined", 0)
+    ch["which"] = (f["use"], [(lab_, rc.get(k, 0)) for k, lab_ in REC_CATS] + ([("Set not identified", rc["Undetermined"])] if rc.get("Undetermined") else []))
     sc = Counter(_src_name(r) for r in r26)
-    f["srcs"] = sorted(sc.items(), key=lambda x: (-x[1], SRC_ORDER.index(x[0])))[:3]
-    pc_ = Counter(p for r in r26 for p in _partners(r))
-    f["partners"] = sorted(pc_.items(), key=lambda x: (-x[1], x[0]))[:3]
-    f["n_partner_ex"] = sum(1 for r in r26 if _partners(r))
-    ex = sorted([r for r in r26 if _lead(r) == "country"], key=lambda r: (_cty(r), (r.get("PRO02A") or "").strip().lower()))
-    f["examples"] = [(_cty(r), (r.get("PRO02A") or "").strip(), _src_name(r)) for r in ex]
+    ch["src"] = (n, [(k, sc.get(k, 0)) for k in SRC_ORDER if k != "Not reported" or sc.get(k)])
+    pr = [r for r in r26 if _ans(r, [f"PRO07.{k}" for k, _ in POPS])]
+    ch["pop"] = (len(pr), [(lab_, sum(1 for r in pr if _is1(r, f"PRO07.{k}"))) for k, lab_ in POPS])
+    ph = [r for r in r26 if str(r.get("PRO06", "")).strip() not in ("", "NA")]
+    oth = sum(1 for r in ph if str(r["PRO06"]).strip().split(".")[0] not in [k for k, _ in PHASES])
+    ch["phase"] = (len(ph), [(lab_, sum(1 for r in ph if str(r["PRO06"]).strip().split(".")[0] == k)) for k, lab_ in PHASES]
+                   + ([("Other or don't know", oth)] if oth else []))
+    ur = [r for r in r26 if _ans(r, [f"PRO14B_use.{k}" for k in "ABCDEXYZ"])]
+    uc = sorted([(USE_LAB[k], sum(1 for r in ur if _is1(r, f"PRO14B_use.{k}"))) for k, _ in USES], key=lambda x: -x[1])
+    ch["uses"] = (len(ur), [("At least one official use", sum(1 for r in ur if _used(r, "PRO14B_use")))] + [x for x in uc if x[1]][:4])
+    p17 = [r for r in r26 if str(r.get("PRO17", "")).strip() not in ("", "NA")]
+    sup = [r for r in r26 if _ans(r, ["PRO18_any_tech", "PRO18_any_fin"])]
+    ch["part"] = (len(p17), [("Partners involved", sum(1 for r in p17 if _is1(r, "PRO17")))])
+    ch["support"] = (len(sup), [("Technical support", sum(1 for r in sup if _is1(r, "PRO18_any_tech"))),
+                                ("Financial support", sum(1 for r in sup if _is1(r, "PRO18_any_fin")))])
+    fr_ = [r for r in r26 if _ans(r, [f"PRO16A.{k}" for k in "ABCDEXZ"])]
+    ch["fin"] = (len(fr_), sorted([(FIN_LAB[k], sum(1 for r in fr_ if _is1(r, f"PRO16A.{k}"))) for k, _ in FIN], key=lambda x: -x[1]))
+    p19 = [r for r in r26 if str(r.get("PRO19", "")).strip().split(".")[0] in ("1", "2", "8")]
+    ch["chal_any"] = (len(p19), [("Yes", sum(1 for r in p19 if str(r["PRO19"]).strip().split(".")[0] == "1")),
+                                 ("No", sum(1 for r in p19 if str(r["PRO19"]).strip().split(".")[0] == "2")),
+                                 ("Don't know", sum(1 for r in p19 if str(r["PRO19"]).strip().split(".")[0] == "8"))])
+    c20 = [r for r in r26 if _is1(r, "PRO19") and _ans(r, [f"PRO20.{k}" for k, _ in CHAL])]
+    cc = sorted([(lab_, sum(1 for r in c20 if _is1(r, f"PRO20.{k}"))) for k, lab_ in CHAL], key=lambda x: -x[1])
+    ch["chal"] = (len(c20), [x for x in cc if x[1]][:3])
+    f["ch"] = ch
+    # examples cited in the text: country-led examples using the Recommendations first, one per country, surveys and censuses first
+    pool = sorted(r26, key=lambda r: (_lead(r) != "country", not _is1(r, "PRO09"), SRC_ORDER.index(_src_name(r)), -f["cnt26"][_cty(r)], _cty(r)))
+    cite, seen = [], set()
+    for r in pool:
+        if _cty(r) in seen or not (r.get("PRO02A") or "").strip():
+            continue
+        cite.append(r); seen.add(_cty(r))
+        if len(cite) == 3:
+            break
+    f["cite"] = cite
     return f
 
 
 def profile_text(f, short, nm, F, L):
-    """Two or three drafted sentences, 2025 style, number rules applied by fin()."""
-    s = []
-    if f["n"]:
-        s.append(f"In {L}, {N(f['n'])} examples were reported for the {N(nm)} member countries of {short}, {N(f['cl'])} of them country-led"
-                 + (f", compared with {N(f['n_prev'])} examples in {L - 1}" if f["n_prev"] != f["n"] else f", the same number as in {L - 1}"))
-        top = max(f["recs"], key=lambda x: x[1])
-        s.append(f"Of these examples, {N(f['use'])} ({pc(f['use'], f['n'])}) used {REC1}"
-                 + (f", most often {REC_TXT[top[0]]} ({N(top[1])})" if f["use"] and top[1] else ""))
-    else:
+    """Four or five drafted sentences, 2025 style, number rules applied by fin()."""
+    ch, s = f["ch"], []
+    if not f["n"]:
         s.append(f"No examples were reported in {L} for the {N(nm)} member countries of {short}")
-    s.append(f"From {F} to {L}, {N(len(f['any_c']))} member countries reported at least one GAIN example, and {N(len(f['rec_c']))} "
-             f"used the Recommendations in at least one country-led example")
+        s.append(f"From {F} to {L}, {N(len(f['any_c']))} member countries reported at least one GAIN example, and {N(len(f['rec_c']))} "
+                 f"used the Recommendations in at least one country-led example")
+        return [fin(x) for x in s]
+    s.append(f"In {L}, {N(f['n'])} examples were reported for the {N(nm)} member countries of {short}, {N(f['cl'])} of them country-led"
+             + (f", compared with {N(f['n_prev'])} examples in {L - 1}" if f["n_prev"] != f["n"] else f", the same number as in {L - 1}"))
+    top = max(f["recs"], key=lambda x: x[1])
+    s.append(f"Of these examples, {N(f['use'])} ({pc(f['use'], f['n'])}) used {REC1}"
+             + (f", most often {REC_TXT[top[0]]} ({N(top[1])})" if f["use"] and top[1] else ""))
+    src = [(SRC_TXT[a], b) for a, b in ch["src"][1] if a not in ("Not reported",)]
+    pb, pops = ch["pop"]
+    real = [(l, v) for l, v in pops if l != "Other"]
+    tv = max((v for _, v in real), default=0)
+    tops = [POP_TXT[[k for k, l2 in POPS if l2 == l][0]] for l, v in real if v == tv and tv]
+    try:
+        x = lead(src, "the most common main data source", "the most common main data sources", k=2)
+    except ValueError:
+        x = "No main data source was reported"
+    if tops and pb:
+        x += (f", and {tops[0]} were the population group covered most often" if len(tops) == 1 else
+              f", and {join(tops)} were the population groups covered most often") \
+            + f", in {N(tv)} of {N(pb)} examples ({pc(tv, pb)}){' each' if len(tops) > 1 else ''}"
+    s.append(x)
+    pbase, ((_, wp),) = ch["part"]
+    ub, uses = ch["uses"]
+    y = f"Partners were involved in {of(wp, pbase, 'examples')}" if pbase else ""
+    if ub:
+        y += (", and the results of " if y else "The results of ") + f"{of(uses[0][1], ub, 'examples' + (' with an answer' if ub != f['n'] else ''))} " \
+             "were used, or are planned to be used, for at least one official purpose"
+    if y:
+        s.append(y)
+    if f["cite"]:
+        kind = "Country-led examples" if all(_lead(r) == "country" for r in f["cite"]) else "Examples"
+        s.append(f"{kind} reported in {L} include " + join([f"{_ex_name(r)} ({_cty(r)})" for r in f["cite"]]))
     return [fin(x) for x in s]
 
 
-def _trim(t, k=118):
-    t = re.sub(r"\s+", " ", t)
-    return t if len(t) <= k else t[:k - 1].rsplit(" ", 1)[0] + "…"
+def svg_minibars(items, base, W=56.0, lw=25.5):
+    """Horizontal bars as a share of base (0-100 per cent), each labelled 'count (per cent)'; sizes in mm."""
+    fs, lh = 1.95, 2.2
+    rows_, y = [], 0.4
+    for lab_, v in items:
+        ls = wrapw(lab_, 25)[:2]
+        h = max(3.1, len(ls) * lh + 0.9)
+        rows_.append((ls, v, y, h)); y += h
+    H = y + 0.3
+    x0, x1 = lw + 1.0, W - 10.5
+    o = [f'<svg viewBox="0 0 {W} {H:.2f}" width="100%" xmlns="http://www.w3.org/2000/svg" {FONT}>']
+    for ls, v, y, h in rows_:
+        yc = y + h / 2
+        for li, line in enumerate(ls):
+            o.append(f'<text x="{lw}" y="{yc + 0.75 + (li - (len(ls) - 1) / 2) * lh:.2f}" font-size="{fs}" fill="#4b5468" text-anchor="end">{esc(line)}</text>')
+        xv = x0 + (x1 - x0) * (v / base if base else 0)
+        o.append(f'<rect x="{x0}" y="{yc - 0.75:.2f}" width="{x1 - x0:.2f}" height="1.5" rx="0.75" fill="#eef1f6"/>')
+        if v:
+            o.append(f'<rect x="{x0}" y="{yc - 0.75:.2f}" width="{max(xv - x0, 0.3):.2f}" height="1.5" rx="0.75" fill="{C_LIGHT}"/>'
+                     f'<circle cx="{xv:.2f}" cy="{yc:.2f}" r="1.05" fill="{C_DARK}" fill-opacity="0.35"/><circle cx="{xv:.2f}" cy="{yc:.2f}" r="0.45" fill="{C_DARK}"/>')
+        pct = f"{int(100 * v / base + 0.5)}%" if base else "–"
+        o.append(f'<text x="{xv + 1.6:.2f}" y="{yc + 0.75:.2f}" font-size="{fs}" fill="{C_DARK}"><tspan font-weight="700">{v}</tspan> ({pct})</text>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def _mini_in(title, base, items, basenote, L, multi=False, sub=""):
+    head = (f'<h3>{esc(title)}</h3>' if title else '<div class="pfsub"></div>') + \
+        f'<div class="pfn">{"<b>" + esc(sub) + ":</b> " if sub else ""}n = {base}{" · " + esc(basenote) if basenote else ""}{" · several answers possible" if multi else ""}</div>'
+    if base < 3:
+        DROPPED.append(sub or title)
+        return f'{head}<div class="pfnone">Too few examples to show</div>'
+    if not items:
+        return f'{head}<div class="pfnone">None reported</div>'
+    return head + svg_minibars(items, base)
+
+
+def _mini(*a, **k):
+    return f'<div class="pfc">{_mini_in(*a, **k)}</div>'
+
+
+def _cell(*blocks):
+    return '<div class="pfc">' + "".join(_mini_in(*b[:5], **b[5]) if len(b) > 5 else _mini_in(*b) for b in blocks) + "</div>"
+
+
+DROPPED = []
 
 
 def profile_page(code, name, short, grp, members, f, F, L, page, first):
@@ -2332,42 +2666,61 @@ def profile_page(code, name, short, grp, members, f, F, L, page, first):
     pct = f"{int(100 * f['use'] / f['n'] + 0.5)}%" if f["n"] else "–"
     tiles = [(N_fig(f["n"]), f"examples reported in {L}, of which {f['cl']} country-led"),
              (pct, f"of the {L} examples using the Recommendations ({f['use']} of {f['n']})"),
-             (N_fig(len(f["any_c"])), f"member countries with any GAIN example, {F}–{L}"),
-             (N_fig(len(f["rec_c"])), f"member countries using the Recommendations in a country-led example, {F}–{L} (cumulative)")]
+             (N_fig(len(f["any_c"])), f"member countries with any GAIN example, {F}–{L} (cumulative)"),
+             (N_fig(len(f["rec_c"])), f"member countries using the Recommendations in a country-led example (cumulative)")]
     th = "".join(f'<div class="tile"><div class="big">{esc(a)}</div><div class="lbl">{esc(b)}</div></div>' for a, b in tiles)
+    # maps: side by side, or stacked at full width when the region is very wide (ECE)
+    geo = region_geo(code, members)
+    nat = map_frame(geo, 100, (0, 99))
+    wide = nat["H"] / nat["W"] < 0.42
+    fr = map_frame(geo, 178.0, (0.2, 0.3)) if wide else map_frame(geo, 86.0, (0.55, 0.62))
+    m1 = svg_region_map(geo, fr, {}, f"{code}1")
+    fills = {c: _bin(f["cnt_all"].get(c, 0))[3] for c in members}
+    m2 = svg_region_map(geo, fr, fills, f"{code}2", rings=f["rec_c"], labels=dict(f["cnt26"]))
+    off = [c for c in OFFMAP if f["cnt_all"].get(c)]
+    sw = lambda col, extra="": f'<i style="background:{col}{extra}"></i>'
+    lg1 = (f'<div class="pflg">{sw(MAP_MEMBER)}Member country{sw(MAP_OTHER)}Not a member'
+           f'<span class="dot"></span>Member too small to show</div>')
+    lg2 = ('<div class="pflg"><b>Examples, ' + f'{F}–{L}:</b>' + "".join(sw(c, ";border:.15mm solid #c9d2e0" if a == 0 else "") + esc(l) for a, b, l, c in MAP_BINS)
+           + f'<br><span class="pin">2</span>Examples reported in {L}<span class="ring"></span>Used the Recommendations, country-led</div>')
+    maps = (f'<div class="pfmaps{" wide" if wide else ""}"><div><h3>Member countries</h3>{m1}{lg1}</div>'
+            f'<div><h3>GAIN examples by member country, {F}–{L}</h3>{m2}{lg2}</div></div>')
+    ch = f["ch"]
     trend, _ = svg_pills([(str(y), [(a, c, C_LIGHT, C_DARK)]) for y, a, c in f["trend"]],
-                         [("All examples", C_DARK, "ring"), ("Country-led examples", C_DARK, "dot")], W=300, H=150)
-    if f["use"]:
-        recs, _ = svg_hlolli([(lab_, [v]) for (k, lab_), (_, v) in zip(REC_CATS, f["recs"])], [(C_LIGHT, C_DARK)], W=300)
-        if f["rec_undet"]:
-            recs += f'<div class="pfnote">Set not identified: {f["rec_undet"]}</div>'
-    else:
-        recs = '<div class="pfnone">No example using the Recommendations in ' + str(L) + '</div>'
-    lst = lambda xs: ("<ol>" + "".join(f"<li><span>{esc(a)}</span><b>{b}</b></li>" for a, b in xs) + "</ol>") if xs else '<div class="pfnone">None reported</div>'
-    exs = f["examples"]
-    if exs:
-        rows_ = "".join(f"<tr><td>{esc(c)}</td><td>{esc(_trim(ti) or '[title not given]')}</td><td>{esc(sr)}</td></tr>" for c, ti, sr in exs[:8])
-        more = f'<p class="pfmore">and {len(exs) - 8} more</p>' if len(exs) > 8 else ""
-        ext = (f'<table class="gt pfex" style="font-size:7.4pt;--pad:1.1mm"><colgroup><col style="width:34mm"><col><col style="width:30mm"></colgroup>'
-               f'<thead><tr><th>Country</th><th>Title of the example</th><th>Main data source or tool</th></tr></thead><tbody>{rows_}</tbody></table>{more}')
-    else:
-        ext = f'<div class="pfnone">No country-led example reported in {L}</div>'
-    sec = '<div class="sech cond">Regional<br>profiles</div>' if first else ""
+                         [("All examples", C_DARK, "ring"), ("Country-led", C_DARK, "dot")], W=170, H=100)
+    wa = lambda k: "examples with an answer" if ch[k][0] != f["n"] else ""
+    cells = ['<div class="pfc">' + f'<h3>Examples per year, {F}–{L}</h3><div class="pfn">all examples and country-led examples</div>{trend}</div>',
+             _cell((f"Use of the Recommendations, {L}", *ch["use"], wa("use"), L),
+                   ("", *ch["which"], "examples using them", L, dict(sub="Which Recommendations"))),
+             _cell((f"Lead of the example, {L}", *ch["lead"], "", L),
+                   ("", *ch["src"], "one per example", L, dict(sub="Main data source or tool"))),
+             _mini("Populations covered", *ch["pop"], wa("pop"), L, multi=True),
+             _mini("Phase of the example", *ch["phase"], wa("phase"), L),
+             _mini("Uses of the results (top uses)", *ch["uses"], wa("uses"), L, multi=True),
+             _cell(("Partnerships", *ch["part"], wa("part"), L),
+                   ("", *ch["support"], "examples answering on support", L, dict(sub="Support from partners", multi=True))),
+             _mini("Sources of financing", *ch["fin"], wa("fin"), L, multi=True),
+             _cell(("Challenges faced", *ch["chal_any"], wa("chal_any"), L),
+                   ("", *ch["chal"], "examples naming them", L, dict(sub="Main challenges (top 3)", multi=True)))]
+    sec = '<div class="sech cond pfsech">Regional profiles</div>' if first else ""
     sub = f"{nm} member countries" + (f" ({grp})" if grp else "") + f" · GAIN {F}–{L}"
-    foot = [f"Members: {PROF_SRC.get(code, '')} Examples are counted for the country they were reported for; examples without a country (global or regional examples) are not included. "
-            "Country-led examples are led by a national statistical office or another part of the national statistical system. "
-            "Using the Recommendations: the example reports using the IRRS, IRIS or IROSS; mixed: more than one of them. "
-            "Main data source or tool: a single answer per example; Tools and Other: strategy, guidance/toolkit, workshop/training and other. "
-            "Partners: names harmonised as in Tables 2.14.b and 2.14.c; an example counts once per partner, whatever the type of support. "
+    out_ = FRAME_OUT.get(code)
+    foot = [f"Members: {PROF_SRC.get(code, '')} Examples are counted for the country they were reported for; global and regional examples are not included. "
+            "Country-led: led by the national statistical system. Mixed: more than one of the IRRS, IRIS and IROSS. "
+            f"Charts: examples reported in {L} (n); shares are of the base on each chart, all {L} examples unless stated. "
+            "Tools and Other: strategy, guidance/toolkit, workshop/training and other. Support from partners: examples answering on the type of support. "
+            "Top challenges: examples that faced challenges and named them. Charts with a base under three are not shown.",
+            f"Maps: members shaded by GAIN examples {F}–{L} (all leads); circles: examples in {L}; dots: members too small to show."
+            + (" Members with examples outside the frame: " + "; ".join(f"{c}, " + (f"{f['cnt_all'][c]} example{'s' if f['cnt_all'][c] != 1 else ''} {F}–{L}" if f['cnt_all'].get(c) else "no example")
+                                                  + (f" ({f['cnt26'][c]} in {L})" if f['cnt26'].get(c) else "")
+                                                  + (", using the Recommendations in a country-led example" if c in f['rec_c'] else "")
+                                                  for c in sorted(off)) + "." if off else "")
+            + " The boundaries and names shown and the designations used on these maps do not imply official endorsement or acceptance by the United Nations. "
             f"Source: GAIN Survey, {F}–{L}."]
     inner = (f'<div class="bandwrap pfband">{waves()}{sec}<div class="pfkick">Regional profile</div><h2 class="ttl pfname">{esc(name)}</h2>'
              f'<div class="ref">{esc(sub)}</div><div class="pftext gen"><p class="key">{rich(" ".join(sents))}</p></div></div>'
-             f'<div class="tiles">{th}</div>'
-             f'<div class="pfgrid"><div class="pfbox"><h3>Examples per year, {F}–{L}</h3>{trend}</div>'
-             f'<div class="pfbox"><h3>Recommendations used in {L}</h3>{recs}</div>'
-             f'<div class="pfbox"><h3>Main data sources or tools in {L} (top 3)</h3>{lst(f["srcs"])}</div>'
-             f'<div class="pfbox"><h3>Most-mentioned partners in {L} (top 3)</h3>{lst(f["partners"])}</div></div>'
-             f'<div class="pfbox wide"><h3>Country-led examples reported in {L}</h3>{ext}</div>'
+             f'<div class="tiles">{th}</div>{maps}'
+             f'<div class="pfgrid3">{"".join(cells)}</div>'
              f'<div class="foot">' + "".join(f"<p>{esc(x)}</p>" for x in foot) + "</div>")
     return sheet(inner, page=page, cls="prof", draft="Draft text: check before publication")
 
@@ -2393,13 +2746,16 @@ def build_profiles(F, L, first_page):
     for k, (code, name, short, grp) in enumerate([b for b in BODIES if b[0] in mem]):
         members = mem[code]
         f = profile_figures(members, rows_all, F, L)
+        DROPPED.clear()
         out.append((code, profile_page(code, name, short, grp, members, f, F, L, page, k == 0)))
+        dropped = list(DROPPED)
         page += 1
         um = sorted(set(members) - data_c)
         rep_.append(f"  {code}: {len(members)} members, {len(set(members) & data_c)} matched to GAIN examples (any year); "
                     f"{len(um)} with no GAIN example or a name not in the data: {', '.join(um)}")
         rep_.append(f"     headline: {f['n']} examples in {L} ({f['cl']} country-led), {f['use']} using the Recommendations; "
                     f"{len(f['any_c'])} member countries with any example {F}-{L}; {len(f['rec_c'])} using the Recommendations country-led")
+        rep_.append(f"     charts not shown (base under 3): {', '.join(dropped) if dropped else 'none'}")
     extra = sorted(c for c in data_c if not any(c in m for m in mem.values()))
     rep_.append(f"  GAIN countries in no regional body: {', '.join(extra) if extra else 'none'}")
     for c in [c for c in mem if c not in [b[0] for b in BODIES]]:
@@ -2411,28 +2767,38 @@ def build_profiles(F, L, first_page):
 # 9. CSS
 # ============================================================================
 PCSS = r"""
-/* regional profiles (1 Dec 2026) */
-.pfband { padding-bottom: 4mm; }
-.pfkick { color: var(--teal); font-weight: 800; letter-spacing: .08em; font-size: 8pt; text-transform: uppercase; position: relative; }
+/* regional profiles (1 Dec 2026, v2: maps and mini-charts) */
+.prof { padding-top: 13mm; }
+.pfband { padding-bottom: 2.4mm; padding-top: 9mm; }
+.pfkick { color: var(--teal); font-weight: 800; letter-spacing: .08em; font-size: 7.6pt; text-transform: uppercase; position: relative; }
 .pfname { position: relative; }
-.pfband .ref { margin-bottom: 3mm; position: relative; }
-.pftext .key { font-weight: 600; font-size: 9.2pt; margin: 0; }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 4mm; margin: 4mm 0 3mm; }
-.tile { border-top: .9mm solid var(--teal); padding: 1.6mm 0 0; }
-.tile .big { font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-size: 24pt; color: var(--navy); line-height: 1; }
-.tile .lbl { font-size: 7.2pt; line-height: 1.3; color: #2c3550; margin-top: 1mm; }
-.pfgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; row-gap: 2mm; }
-.pfbox h3 { font-size: 8.4pt; color: var(--navy); margin: 0 0 1.2mm; font-weight: 800; }
-.pfbox.wide { margin-top: 2mm; }
-.pfbox ol { margin: 0; padding: 0; list-style: none; counter-reset: k; font-size: 8pt; }
-.pfbox ol li { display: flex; justify-content: space-between; gap: 3mm; padding: 1mm 0; border-bottom: .2mm solid #d9dee7; counter-increment: k; }
-.pfbox ol li span::before { content: counter(k) ". "; color: var(--blue); font-weight: 700; }
-.pfbox ol li b { color: var(--blue); }
-.pfnone { font-size: 8pt; color: #6b7385; font-style: italic; padding: 1mm 0; }
-.pfnote { font-size: 6.8pt; color: #6b7385; }
-.pfmore { font-size: 7.4pt; color: #2c3550; margin: 1mm 0 0; font-style: italic; }
-table.pfex th { font-size: 7.4pt; }
-table.pfex td { vertical-align: top; }
+.pfband .ref { margin-bottom: 1.4mm; position: relative; font-size: 9.6pt; }
+.pftext .key { font-weight: 500; font-size: 8.3pt; line-height: 1.37; margin: 0; position: relative; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 4mm; margin: 2mm 0 1.8mm; }
+.tile { border-top: .8mm solid var(--teal); padding: 1.2mm 0 0; }
+.tile .big { font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-size: 17pt; color: var(--navy); line-height: 1; }
+.tile .lbl { font-size: 6.7pt; line-height: 1.25; color: #2c3550; margin-top: .6mm; }
+.pfmaps { display: grid; grid-template-columns: 86mm 86mm; column-gap: 6mm; }
+.pfmaps.wide { grid-template-columns: 1fr; row-gap: 1.6mm; }
+.pfmaps h3, .pfc h3 { font-size: 7.6pt; color: var(--navy); margin: 0 0 .6mm; font-weight: 800; line-height: 1.2; }
+.pfmaps svg { display: block; }
+.pflg { font-size: 6.2pt; color: #3c4358; line-height: 1.5; margin-top: .6mm; }
+.pflg i { display: inline-block; width: 2.8mm; height: 2.2mm; border-radius: .4mm; margin: 0 .8mm 0 2mm; vertical-align: -.4mm; }
+.pflg i:first-of-type { margin-left: 0; }
+.pflg b { font-weight: 700; color: var(--navy); }
+.pflg .dot { display: inline-block; width: 1.5mm; height: 1.5mm; border-radius: 50%; background: #a9c6ec; border: .16mm solid #53627f; margin: 0 .8mm 0 2.4mm; vertical-align: -.2mm; }
+.pflg .pin { display: inline-block; width: 2.9mm; height: 2.9mm; line-height: 2.9mm; border-radius: 50%; background: #e15b62; color: #fff; font-size: 5.6pt; font-weight: 700; text-align: center; margin-right: .8mm; vertical-align: -.5mm; }
+.pflg .ring { display: inline-block; width: 3.4mm; height: 3.4mm; border-radius: 50%; border: .5mm solid #4cc3c9; margin: 0 .8mm 0 2.4mm; vertical-align: -.8mm; box-sizing: border-box; }
+.pfgrid3 { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 5mm; row-gap: 1.6mm; margin-top: 1.8mm; }
+.pfc { border-top: .25mm solid #c9d2e0; padding-top: 1mm; }
+.pfc svg { display: block; }
+.pfn { font-size: 6pt; color: #6b7385; margin: 0 0 .5mm; }
+.pfsub { height: 1.6mm; }
+.pfsech { font-size: 15pt; margin: 0 0 2mm; }
+.pfn b { color: var(--navy); font-weight: 800; font-size: 6.6pt; }
+.pfnone { font-size: 7pt; color: #6b7385; font-style: italic; padding: .8mm 0; }
+.prof .foot { font-size: 5.9pt; line-height: 1.3; margin-top: 2mm; }
+.prof .foot p { margin: 0 0 .4mm; }
 """
 CSS = r"""
 @page { size: A4; margin: 0; }
