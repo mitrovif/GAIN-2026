@@ -3174,16 +3174,8 @@ def _fig_1_6g(t, mx):   # strip on the Table 1.6 page: a globe per region and on
         n26 = sum(1 for v in ys if v == L)
         o.append(SF.T(x0 + wcap + 1.5, cy + 1.2, str(n), 3.6, 700, SF.NAVY) + SF.T(x0 + wcap + 1.5 + len(str(n)) * 2.3 + 1, cy + 1, f"{n26} in {L}", 2.1, 400, SF.CR))
         y += hh + 2.0
-    # key figures down the right edge
-    cnt, first = {}, {}
-    for c, yy, _ in rows_:
-        first[c] = min(first.get(c, 9999), yy)
-        if yy == L:
-            cnt[c] = cnt.get(c, 0) + 1
-    x = 152; ky = 10
-    for v, lab_, col in ((sum(cnt.values()), f"examples in {L}", SF.NAVY), (len(cnt), "countries", "#3b71b9"), (sum(1 for c in cnt if first[c] == L), "new countries", SF.CR), (len(first), "countries since 2021", SF.MUT)):
-        o.append(SF.T(x, ky + 6, str(v), 6, 700, col) + SF.T(x, ky + 8.8, lab_, 2.0, 400, SF.INK)); ky += 12.5
-    return "".join(o), max(y, ky) + 1, W
+    # 2 Dec 2026 (Filip): no key figures down the right
+    return "".join(o), y + 1, W
 
 
 STORY = {"2.2": ("col", _fig_2_2), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
