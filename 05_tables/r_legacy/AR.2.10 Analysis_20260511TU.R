@@ -196,9 +196,9 @@ ar.2.10 <- flextable(aggregated_data) %>%
   
   # new detailed footnote
   add_footer_row(
-    # 2026 fix: no Annual Report claim; says the table covers all GAIN rounds (its totals match Table 1.4.a)
+    # 2026 fix: no Annual Report claim; says the table covers all GAIN rounds (its totals match Table 1.4)
     values = paste0(notes("Expected time from the start to the end of the example, by example lead, use of the Recommendations and data source, for all examples reported from 2021 to", paste0(survey_year, "."),
-                          "Examples report all data sources and tools they use, so an example can be counted in more than one row; the totals match Table 1.4.a.",
+                          "Examples report all data sources and tools they use, so an example can be counted in more than one row; the totals match Table 1.4.",
                           "Undetermined: start or end year not reported.", note_inst_incl_cso), "\n", note_other, "\n", note_tools),
     colwidths = ncol(aggregated_data)
   ) %>%

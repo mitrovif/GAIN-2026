@@ -157,9 +157,9 @@ list_items <- c(
   glue("    Table 2.8: Overview of country-led examples with implementation partnerships in {survey_year} (AR: {ar_refs['2.8']})"),
   glue("    Table 2.9: Partner organizations named in examples with partnerships, 2021\u2013{survey_year}, and partners giving financial or technical support in {survey_year} (AR: {ar_refs['2.9']})"),
   glue("    Table 2.10: Expected length of time for implementation of examples reported in {survey_year} (Not in AR)"),
-  glue("    Table 2.12: How the results were used: other official purposes described, {survey_year} (Not in AR)"),
-  glue("    Table 2.13: Status and progress of examples reported in earlier rounds, {survey_year} (Not in AR)"),
-  glue("    Table 2.15: Sources of financing of examples in {survey_year} (Not in AR)"),
+  glue("    Table 2.11: How the results were used: other official purposes described, {survey_year} (Not in AR)"),
+  glue("    Table 2.12: Status and progress of examples reported in earlier rounds, {survey_year} (Not in AR)"),
+  glue("    Table 2.13: Sources of financing of examples in {survey_year} (Not in AR)"),
   "",
   "Section 3: Methodological developments:",
   glue("    Table 3.1: Analysis of GAIN respondents by position and coverage of migration statistics in {survey_year} (Not in AR)"),
@@ -323,14 +323,14 @@ word_doc <- body_add_flextable(word_doc, ar.2.10)
 word_doc <- body_add_break(word_doc)
 
 
-word_doc <- add_table_header(word_doc, "2.12",
+word_doc <- add_table_header(word_doc, "2.11",
                              glue("How the results were used: other official purposes described, {survey_year}"))
 word_doc <- body_add_flextable(word_doc, ar.2.12.c)
 word_doc <- body_add_break(word_doc)
 
 # 2 Dec 2026 (Filip): Table 2.12.d cut from the latest version
 
-word_doc <- add_table_header(word_doc, "2.13",
+word_doc <- add_table_header(word_doc, "2.12",
                              glue("Status and progress of examples reported in earlier rounds, {survey_year}"))
 word_doc <- body_add_flextable(word_doc, ar.2.13)
 word_doc <- body_add_break(word_doc)
@@ -341,7 +341,7 @@ word_doc <- body_add_break(word_doc)
 # Version 2 review V7 (1 Dec 2026): Table 2.14.c merged into Table 2.14.b
 word_doc <- body_add_break(word_doc)
 
-word_doc <- add_table_header(word_doc, "2.15",
+word_doc <- add_table_header(word_doc, "2.13",
                              glue("Sources of financing of examples in {survey_year}"))
 word_doc <- body_add_flextable(word_doc, ar.2.15)
 word_doc <- body_add_break(word_doc)

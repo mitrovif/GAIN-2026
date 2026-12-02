@@ -2018,7 +2018,10 @@ if LEGACY:
     LEG_IDS = {k for k in LEG_IDS if k in LB.TEXT}
     TEXT.update({k: LB.TEXT[k] for k in LEG_IDS})
     TEXT.update({"2.3": t_2_3_w, "2.7": t_2_7_w, "6.1": t_6_1_w, "2.14.b": t_2_14_b_w, "2.9": t_2_9_w, "2.12": t_2_12_w})
-    TEXT.update({"2.4": t_2_12_w, "2.12": LB.TEXT["2.12.c"]})   # 2 Dec 2026: uses table renumbered 2.4 (after 2.3); 2.12.c renumbered 2.12   # version 2 review: leads as columns / merged (R)
+    _t215 = TEXT.get("2.15")
+    TEXT.update({"2.4": t_2_12_w, "2.11": LB.TEXT["2.12.c"], "2.12": LB.TEXT["2.13"]})   # 2 Dec 2026: uses table 2.4 (after 2.3); 2.12.c -> 2.11; 2.13 -> 2.12
+    if _t215: TEXT["2.13"] = _t215                                                       # 2.15 -> 2.13   # version 2 review: leads as columns / merged (R)
+    NEW_TABLES = NEW_TABLES | {"2.4", "2.11", "2.12", "2.13"}   # 2 Dec 2026: new in GAIN 2026 under their new numbers
     CHARTED = ((CHARTED - LEG_IDS) | (LB.CHARTED & LEG_IDS)) - {"6.1", "2.3", "2.7", "2.14.b", "2.9", "2.4"}
     SHORT = (SHORT - LEG_IDS) | (LB.SHORT & LEG_IDS)
     NOT_REPLICA = set()

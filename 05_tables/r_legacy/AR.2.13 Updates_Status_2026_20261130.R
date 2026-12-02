@@ -102,7 +102,7 @@ ar.2.13 <- flextable(upd13_table) %>%
   bg(bg = "#c9daf8", j = 3, part = "body") %>%
   add_footer_row(
     values = notes(
-      "Table 2.13 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
+      "Table 2.12 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.13 until 2 Dec 2026).",
       paste0("Each row counts updates given in ", survey_year, " on examples first reported in an earlier GAIN round (",
              nrow(upd13), " updates)."),
       paste0("More than one respondent can update the same example, so the ", nrow(upd13), " updates cover ",
@@ -119,7 +119,7 @@ ar.2.13 <- flextable(upd13_table) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.13: Status and progress of examples reported in earlier rounds, ", survey_year),
+        paste0("Table 2.12: Status and progress of examples reported in earlier rounds, ", survey_year),
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,
@@ -134,5 +134,5 @@ ar.2.13 <- flextable(upd13_table) %>%
 ar.2.13
 
 if (bExport == 1){
-  save_as_html(ar.2.13, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.13.html")
+  save_as_html(ar.2.13, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.12.html")   # 2 Dec 2026: renumbered 2.12
 }

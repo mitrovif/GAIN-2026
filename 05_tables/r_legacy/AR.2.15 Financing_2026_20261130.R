@@ -81,7 +81,7 @@ ar.2.15 <- flextable(fin_table15) %>%
   bg(bg = "#c9daf8", j = ~ Examples) %>%
   add_footer_row(
     values = paste0(notes(
-      "Table 2.15 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
+      "Table 2.13 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.15 until 2 Dec 2026).",
       paste0("Examples reported in ", survey_year, " that answered the question on how the example was financed (",
              nrow(fin_base15), " examples)."),
       "Several sources could be selected, so the sources add up to more than the number of examples.",
@@ -94,7 +94,7 @@ ar.2.15 <- flextable(fin_table15) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.15: Sources of financing of examples in ", survey_year),
+        paste0("Table 2.13: Sources of financing of examples in ", survey_year),
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,
@@ -109,5 +109,5 @@ ar.2.15 <- flextable(fin_table15) %>%
 ar.2.15
 
 if (bExport == 1){
-  save_as_html(ar.2.15, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.15.html")
+  save_as_html(ar.2.15, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.13.html")   # 2 Dec 2026: renumbered 2.13
 }

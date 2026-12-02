@@ -204,7 +204,7 @@ ar.2.9 <- flextable(t9) %>%
     "Number of examples with partnerships in which the partner was named, by year of reporting in GAIN, and in ", survey_year, " the number naming the partner as giving financial or technical support. ",
     "Partner names were entered as free text and are harmonised across languages and acronyms with the same list in every year (for example, Banque Mondiale and Banco Mundial are counted as World Bank, and ACNUR as UNHCR), except that the five partners of GAIN Tables 2025 (UNHCR, IOM, JDC, UNFPA and World Bank) keep the published counts for the years before 2026. ",
     "Partners named in at least five examples over the years or among the top ten for either type of support are listed. Other partners: examples naming only partners outside this list, each example counted once. ",
-    "An example can name several partners, so the rows add up to more than the number of examples. Former Tables 2.9, 2.14.b and 2.14.c."), colwidths = ncol(t9)) %>%
+    "An example can name several partners, so the rows add up to more than the number of examples. Replaces Legacy Tables 2.9, 2.14.b and 2.14.c."), colwidths = ncol(t9)) %>%
   fontsize(size = 7, part = "footer") %>%
   set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.9: Partner organizations named in examples with partnerships, ", span(2021), ", and partners giving financial or technical support in ", survey_year),
                                               props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%

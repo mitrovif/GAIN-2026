@@ -128,7 +128,7 @@ ar.2.12.c <- flextable(oth12c_table) %>%
   bold(i = total_row12c, part = "body") %>%
   add_footer_row(
     values = notes(
-      "Table 2.12 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.12.c until 2 Dec 2026).",
+      "Table 2.11 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.12.c until 2 Dec 2026).",
       paste0("When the results were used for an 'other official purpose' (see Table 2.4, country-led examples), respondents were asked to specify it. ",
              "The answers were coded into themes by the EGRISS Secretariat: ", nrow(new12c), " answers on examples reported in ",
              survey_year, " and ", nrow(upd12c), " on updates given on examples first reported in GAIN from ", first_round12c,
@@ -145,7 +145,7 @@ ar.2.12.c <- flextable(oth12c_table) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.12: How the results were used: other official purposes described, ", survey_year),
+        paste0("Table 2.11: How the results were used: other official purposes described, ", survey_year),
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,
@@ -160,5 +160,5 @@ ar.2.12.c <- flextable(oth12c_table) %>%
 ar.2.12.c
 
 if (bExport == 1){
-  save_as_html(ar.2.12.c, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.12.html")   # 2 Dec 2026: published as Table 2.12
+  save_as_html(ar.2.12.c, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.11.html")   # 2 Dec 2026: published as Table 2.11 (renumbered)
 }

@@ -1326,7 +1326,7 @@ def t_2_12_c(t):
                  f"for {a0[2]} examples ({N(a0[3])} of {N(a0[4])} answers{' each' if a0[1] else ''})")
         s2.append(first + "".join(f", and {b[0]} for {b[2]} examples ({N(b[3])} of {N(b[4])}{' each' if b[1] else ''})" for b in bl[1:]))
     s2.append(f"{N(nn)} answers on new examples and {N(nu)} on updates described no use yet or gave no information")
-    s2.append("Each answer was coded into one theme by the EGRISS Secretariat, and the answers are listed in Table 2.12.d")
+    s2.append("Each answer was coded into one theme by the EGRISS Secretariat")   # 2 Dec 2026: the listing (2.12.d) is cut
     return key, [para(*s1), para(*s2)]
 
 
