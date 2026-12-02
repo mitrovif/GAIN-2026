@@ -3115,7 +3115,78 @@ def _fig_4_2b(t, mx):   # strip: flow from seeing EGRISS publications to an impa
     return "".join(o), max(top + Hs + 10, yy) + 1, W
 
 
-STORY = {"2.2": ("col", _fig_2_2), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
+# ---- region globes with one dot per example (2 Dec 2026, Filip: "like the GAIN story" region rows) ----------------
+REGION_VIEW = {"Middle East": (45, 28), "Asia and Oceania": (112, 12), "Americas": (-75, 8), "Europe": (15, 50), "Africa": (18, 3)}
+
+
+def _globe(cx, cy, R, lon0, lat0, hi, uid):
+    """Small orthographic globe at (cx, cy), radius R mm; countries in `hi` (world names) filled."""
+    world = load_world(); la0 = math.radians(lat0)
+    def P(lon, lat):
+        la, dl = math.radians(lat), math.radians(lon - lon0)
+        cosc = math.sin(la0) * math.sin(la) + math.cos(la0) * math.cos(la) * math.cos(dl)
+        return cx + R * math.cos(la) * math.sin(dl), cy - R * (math.cos(la0) * math.sin(la) - math.sin(la0) * math.cos(la) * math.cos(dl)), cosc > 0
+    o = [f'<defs><clipPath id="g{uid}"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath><radialGradient id="rg{uid}" cx=".35" cy=".3" r=".8">'
+         f'<stop offset="0" stop-color="#2d4a8c"/><stop offset="1" stop-color="#14234c"/></radialGradient></defs>',
+         f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#rg{uid})"/><g clip-path="url(#g{uid})">']
+    for nm, polys in world.items():
+        if nm == "Antarctica":
+            continue
+        d = []
+        for poly in polys:
+            for rg in poly:
+                pts = [P(lon, lat) for lon, lat in rg]
+                vis = [(x, y) for x, y, v in pts if v]
+                if len(vis) > 2:
+                    d.append("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in vis) + "Z")
+        if d:
+            o.append(f'<path d="{"".join(d)}" fill="{"#b9dcff" if nm in hi else "#5d78b0"}" stroke="#1d3366" stroke-width=".05"/>')
+    o.append(f'</g><circle cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="#9db3d9" stroke-width=".2"/>')
+    return "".join(o)
+
+
+def _fig_1_6g(t, mx):   # strip on the Table 1.6 page: a globe per region and one dot per country-led example using the Recommendations
+    L = int(G["L"]); W = 178; o = []
+    reg = lambda r: {"Asia": "Asia and Oceania", "Oceania": "Asia and Oceania", "North America": "Americas", "South America": "Americas"}.get(r, r)
+    rows_ = _cl_use_rows(); key = _world_key()
+    byreg, ctry = {}, {}
+    for c, y, r in rows_:
+        g = reg(r); byreg.setdefault(g, []).append(y)
+        k = key(c)
+        if k:
+            ctry.setdefault(g, set()).add(k)
+    order = sorted([g for g in REGION_VIEW if g in byreg], key=lambda g: len(byreg[g]))
+    o.append(SF.kicker(0, 3.5, f"Country-led examples using the Recommendations, 2021–{L}: one dot per example"))
+    lg, y = SF.legend(0, 8, [(f"Reported in {L}", "dot", SF.CR), ("Reported 2021 to " + str(L - 1), "dot", "#6f9ddc")], 110, 2.0)
+    o.append(lg); y += 1
+    d, r_, per = 2.05, .8, 44
+    for i, g in enumerate(order):
+        ys = sorted(byreg[g], key=lambda v: (v != L, v))   # this year first
+        n = len(ys); rows_n = (n + per - 1) // per; hh = max(rows_n * d, 9.3)
+        cy = y + hh / 2
+        o.append(_globe(4.9, cy, 4.8, *REGION_VIEW[g], ctry.get(g, set()), i))
+        o.append(SF.T(12.4, cy + .9, g, 2.4, 700, SF.NAVY))
+        x0 = 36; wcap = min(n, per) * d + 2.6
+        o.append(f'<rect x="{x0 - 1.3}" y="{cy - rows_n * d / 2 - 1.1:.2f}" width="{wcap:.2f}" height="{rows_n * d + 2.2:.2f}" rx="{(rows_n * d + 2.2) / 2:.2f}" fill="#e8eef8"/>')
+        for k, yr in enumerate(ys):
+            px = x0 + (k % per) * d + r_; py = cy - rows_n * d / 2 + (k // per) * d + r_
+            o.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="{r_}" fill="{SF.CR if yr == L else "#6f9ddc"}"/>')
+        n26 = sum(1 for v in ys if v == L)
+        o.append(SF.T(x0 + wcap + 1.5, cy + 1.2, str(n), 3.6, 700, SF.NAVY) + SF.T(x0 + wcap + 1.5 + len(str(n)) * 2.3 + 1, cy + 1, f"{n26} in {L}", 2.1, 400, SF.CR))
+        y += hh + 2.0
+    # key figures down the right edge
+    cnt, first = {}, {}
+    for c, yy, _ in rows_:
+        first[c] = min(first.get(c, 9999), yy)
+        if yy == L:
+            cnt[c] = cnt.get(c, 0) + 1
+    x = 152; ky = 10
+    for v, lab_, col in ((sum(cnt.values()), f"examples in {L}", SF.NAVY), (len(cnt), "countries", "#3b71b9"), (sum(1 for c in cnt if first[c] == L), "new countries", SF.CR), (len(first), "countries since 2021", SF.MUT)):
+        o.append(SF.T(x, ky + 6, str(v), 6, 700, col) + SF.T(x, ky + 8.8, lab_, 2.0, 400, SF.INK)); ky += 12.5
+    return "".join(o), max(y, ky) + 1, W
+
+
+STORY = {"2.2": ("col", _fig_2_2), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
          "5.2": ("strip", _fig_5_2), "1.5": ("col", _fig_1_5), "2.8": ("col", _fig_2_8)}
 # room left on each page today (mm, measured on the 2 Dec 2026 print): a strip may use this minus a margin
 STORY_ROOM = {"1.6": 81, "2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
