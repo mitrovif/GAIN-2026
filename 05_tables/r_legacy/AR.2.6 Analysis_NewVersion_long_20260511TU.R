@@ -240,6 +240,21 @@ ar.2.6 <- flextable(combined_data) %>%
   )%>%
   fix_border_issues()
 
+# Version 2 review V4 (Filip, 2 Dec 2026: "use proposed version, lay out as other challenges table 2.7"):
+# leads as columns, years and Total under each lead, as in Table 2.7
+v4_long <- bind_rows(
+  pro19_summary %>% mutate(across(everything(), as.character), block = "Examples facing challenges"),
+  bind_rows(challenges_data_overall, challenges_data) %>% mutate(across(everything(), as.character), block = "Types of challenge faced")
+) %>%
+  mutate(across(c(`2024`, `2025`, `2026`, Total), as.numeric),
+         `Challenges in Example Implementation` = as.character(`Challenges in Example Implementation`)) %>%
+  rename(`Example lead` = `Example Lead`, `Challenge in implementation` = `Challenges in Example Implementation`)
+ar.2.6 <- lead_wide_ft(v4_long, "Challenge in implementation", c("2024", "2025", "2026", "Total"),
+  paste0("Table 2.6: Overview of examples facing challenges with implementation, including types of challenges faced, ", span(2024)),
+  paste0("Examples that did or did not face challenges in implementation, and the types of challenge faced, by example lead and year of reporting in GAIN. ",
+         "The question was first asked in 2023; the table shows 2024 onwards. Multiple-choice question for the types: an example can be counted in more than one row. ",
+         "Institution-led examples include CSO-led or other examples. All examples: all examples."))
+
 print(ar.2.6)
 
 

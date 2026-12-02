@@ -52,8 +52,8 @@ impact_labels <- c(
   "ACT06.C" = "Supported training or capacity-building initiatives",
   "ACT06.D" = "Aided in effective dissemination of information",
   "ACT06.E" = "Facilitated data integration across systems",
-  "ACT06.X" = "Other",
-  "ACT06.Z" = "Don't know"   # 2026 fix: straight apostrophe so the row order below matches
+  "ACT06.X" = "Other or don't know",   # 2 Dec 2026 (Filip): Other and Don't know shown as one row
+  "ACT06.Z" = "Other or don't know"   # 2026 fix: straight apostrophe so the row order below matches
 )
 # 2026 fix: the aligned 2026 cleaning uses the 2024-2025 letters (A-E, X, Z), so one mapping serves every year;
 # the earlier cleaning had shifted the letters, which is why 'Increased general knowledge' showed 0 in 2026.
@@ -79,8 +79,7 @@ impact_data <- impact_data %>%
                                       'Supported training or capacity-building initiatives',
                                       'Facilitated data integration across systems',
                                       'Aided in effective dissemination of information',
-                                      'Other',
-                                      "Don't know")))
+                                      "Other or don't know")))
 
 # Step 4: Combine Both Tables
 # 2026 fix: a heading row instead of the blank spacer row, as in Table 4.1; both 2025 and 2026 columns kept even if empty

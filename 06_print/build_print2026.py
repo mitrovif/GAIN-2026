@@ -1945,6 +1945,25 @@ def t_2_7_w(t):
     return key, [p]
 
 
+def t_2_6_w(t):
+    # 2 Dec 2026 (Filip, V4): Table 2.6 with leads as columns, like Table 2.7
+    L, A = str(G["L"]), "All examples"; P = str(int(L) - 1)
+    fr = find(t, ["challenges faced"], None); nr = find(t, ["no challenges"], None)
+    f, n_, fp = _wv(t, fr, L, A), _wv(t, nr, L, A), _wv(t, fr, P, A)
+    cf, inf = _wv(t, fr, L, "Country-led"), _wv(t, fr, L, "Institution-led")
+    blk = [r for r in rows(t) if r not in (fr, nr) and not re.search(r"no response|^other$|^don't know", lab(r).lower())]
+    types = [x for x in ((tx(lab(r)), _wv(t, r, L, A)) for r in blk) if x[1] > 0]
+    ct = [x for x in ((tx(lab(r)), _wv(t, r, L, "Country-led")) for r in blk) if x[1] > 0]
+    it = [x for x in ((tx(lab(r)), _wv(t, r, L, "Institution-led")) for r in blk) if x[1] > 0]
+    key = (f"In {L}, {N(f)} examples faced challenges in implementation ({N(cf)} country-led and {N(inf)} institution-led), while {N(n_)} reported none. "
+           f"The number facing challenges {'rose' if f > fp else 'fell' if f < fp else 'was unchanged'} from {N(fp)} in {P}.")
+    p = para(f"The challenges most often named were {ranked(types, 3)}" if types else "",
+             f"For country-led examples the most common were {ranked(ct, 2)}" if ct else "",
+             f"For institution-led examples they were {ranked(it, 2)}" if it else "",
+             "An example can report more than one challenge")
+    return key, [p]
+
+
 def t_6_1_w(t):
     L = G["L"]
     tot = find(t, "^total$")
@@ -2016,7 +2035,7 @@ if LEGACY:
     LB = _ilu.module_from_spec(_sp); _sp.loader.exec_module(LB)
     LEG_IDS = {k for k in LEG_IDS if k in LB.TEXT}
     TEXT.update({k: LB.TEXT[k] for k in LEG_IDS})
-    TEXT.update({"2.3": t_2_3_w, "2.7": t_2_7_w, "6.1": t_6_1_w, "2.14.b": t_2_14_b_w, "2.9": t_2_9_w, "2.12": t_2_12_w})
+    TEXT.update({"2.3": t_2_3_w, "2.6": t_2_6_w, "2.7": t_2_7_w, "6.1": t_6_1_w, "2.14.b": t_2_14_b_w, "2.9": t_2_9_w, "2.12": t_2_12_w})
     _t215 = TEXT.get("2.15")
     TEXT.update({"2.4": t_2_12_w, "2.11": LB.TEXT["2.12.c"], "2.12": LB.TEXT["2.13"]})   # 2 Dec 2026: uses table 2.4 (after 2.3); 2.12.c -> 2.11; 2.13 -> 2.12
     if _t215: TEXT["2.13"] = _t215                                                       # 2.15 -> 2.13   # version 2 review: leads as columns / merged (R)
@@ -2264,6 +2283,9 @@ def chart_for(t):
             return svg_hlolli(items, [(C_LIGHT, C_DARK)], legend_items=[(f"Country-led examples using the Recommendations, {L}", C_DARK, "dot")])
         if t.id == "2.6":
             ov = [(B.disp(lab(r)), V(t, r, L)) for r in rows(t, ["overall"]) if not re.search(CH_SKIP, lab(r).lower())]
+            if not ov:   # 2 Dec 2026: leads as columns
+                ov = [(B.disp(lab(r)), _wv(t, r, str(L), "All examples")) for r in rows(t)
+                      if not re.search(CH_SKIP, lab(r).lower()) and not re.search(r"^(challenges faced|no challenges)", lab(r).lower())]
             items = [(a, [b]) for a, b in sorted(ov, key=lambda x: x[1])]
             return svg_hlolli(items, [(C_LIGHT, C_DARK)], legend_items=[(f"Challenges reported, all examples, {L}", C_DARK, "dot")])
         if t.id == "6.1":

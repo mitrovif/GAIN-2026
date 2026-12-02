@@ -319,9 +319,9 @@ for no, title, legs, prop, kind, what, issue, rec in P:
         avail[vid].append(k)
 # print pages per item: Legacy as on 30 Nov (first Legacy print), version 2 (actual once applied, else estimate)
 # print pages per item: Legacy (first Legacy print, 30 Nov), latest version (current print, actual), proposed change (actual when applied, else estimate)
-PAGES = {"v1": [3, 2, 2, False], "v2": [2, 1, 1, False], "v3": [2, 1, 1, False], "v4": [2, 2, 1, True], "v5": [2, 1, 1, False], "v6": [2, 1, 2, False],
+PAGES = {"v1": [3, 2, 2, False], "v2": [2, 1, 1, False], "v3": [2, 1, 1, False], "v4": [2, 1, 1, False], "v5": [2, 1, 1, False], "v6": [2, 1, 2, False],
          "v7": [2, 0, 0, False], "v8": [1, 1, 1, False], "v9": [6, 1, 1, False], "v10": [1, 1, 1, False], "vu": [0, 0, 0, True]}   # v7: 2.14.b/c now inside 2.9 (V8)
 json.dump({"versions": VERS, "avail": avail, "pages": {k: {"leg0": a, "now": n, "v2": b, "estimate": e} for k, (a, n, b, e) in PAGES.items()},
-           "pages_total": {"leg0": 58, "now": 44, "if_all_v2": 43, "note": "Legacy print as on 30 Nov: 58 pages; GAIN Tables 2025: 38 pages"}},
+           "pages_total": {"leg0": 58, "now": 43, "if_all_v2": 43, "note": "Legacy print as on 30 Nov: 58 pages; GAIN Tables 2025: 38 pages"}},
           open(os.path.join(rdir, "versions.json"), "w"), indent=1)
 print("version pages:", sum(len(v) for v in avail.values()))
