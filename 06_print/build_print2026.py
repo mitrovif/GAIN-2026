@@ -2932,6 +2932,7 @@ def _fig_1_5(t, mx):   # col: a pale globe per region with its countries coloure
     o = [SF.kicker(0, 3, "Countries since 2021")]
     lg, y = SF.legend(0, 7.5, [(f"New in {L}", "dot", SF.CR), (f"Reporting in {L}", "dot", SF.NAVY), ("Earlier years only", "dot", "#9db3d9")], W, 1.9)
     o.append(lg); y += 1
+    nmax = max(sum(1 for c in rg if rg[c] == g) for g in set(rg.values()))
     for i, g in enumerate(("Africa", "Europe", "Americas", "Asia and Oceania", "Middle East")):
         cs = [c for c in rg if rg[c] == g]
         if not cs:
@@ -2944,10 +2945,17 @@ def _fig_1_5(t, mx):   # col: a pale globe per region with its countries coloure
         R = 6.6; cy = y + R
         o.append(_globe_light(R + .4, cy, R, *REGION_VIEW[g], fills, f"l{i}", {"Europe": 2.6, "Middle East": 2.6, "Africa": 1.45, "Americas": 1.25, "Asia and Oceania": 1.35}[g]))
         n26 = sum(1 for c in cs if last[c] == L); nnew = sum(1 for c in cs if first[c] == L)
-        x = 2 * R + 3.2
-        o.append(SF.T(x, cy - 2.6, g, 2.3, 700, SF.NAVY))
-        o.append(SF.T(x, cy + 1.6, str(len(cs)), 4.6, 700, SF.NAVY) + SF.T(x + len(str(len(cs))) * 2.8 + 1, cy + 1.4, "countries", 1.9, 400, SF.INK))
-        o.append(SF.T(x, cy + 4.6, f"{n26} in {L}" + (f" · {nnew} new" if nnew else ""), 1.95, 700 if nnew else 400, SF.CR if nnew else SF.MUT))
+        x = 2 * R + 3.2; bw = W - x - 5.2; u = bw / nmax; bh = 2.9; by = cy - 1.7
+        o.append(SF.T(x, cy - 2.9, g, 2.3, 700, SF.NAVY))
+        bx = x   # stacked bar: new in L, reporting in L, earlier years only, on one scale for all regions
+        for v, col in ((nnew, SF.CR), (n26 - nnew, SF.NAVY), (len(cs) - n26, "#9db3d9")):
+            if v:
+                o.append(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{v * u - .25:.2f}" height="{bh}" rx=".4" fill="{col}"/>')
+                if v * u >= 2.6:
+                    o.append(SF.T(bx + v * u / 2 - .12, by + bh - .75, str(v), 1.75, 700, "#fff", "middle"))
+                bx += v * u
+        o.append(SF.T(bx + .9, by + bh - .55, str(len(cs)), 2.6, 700, SF.NAVY))
+        o.append(SF.T(x, cy + 4.6, f"{n26} reporting in {L}" + (f" · {nnew} new" if nnew else ""), 1.85, 700 if nnew else 400, SF.CR if nnew else SF.MUT))
         y += 2 * R + 2.6
     return "".join(o), y, W
 
