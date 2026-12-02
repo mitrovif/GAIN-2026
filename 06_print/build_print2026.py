@@ -2926,10 +2926,199 @@ def _fig_2_8(t, mx):   # col (shown as 2.9): country-led examples by region, wit
     return "".join(o) + lg + f'<g transform="translate(0,{y + 1})">' + "".join(rr) + "</g>", y + 1 + h, W
 
 
-STORY = {"2.2": ("col", _fig_2_2), "2.3": ("strip", _fig_2_3), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2),
+# ---- richer figures (2 Dec 2026, Filip: "more elaborate, as in the 2025 animated posts") -------------------------
+def _cl_use_rows():
+    """Country-led examples using the Recommendations, all years, with country and year."""
+    out = []
+    for r in G["all"]:
+        if str(r.get("g_conled", "")).split(".")[0] == "1" and str(r.get("PRO09", "")).split(".")[0] == "1":
+            c = (r.get("mcountry") or "").strip()
+            if c and c != "NA":
+                out.append((c, int(r.get("ryear") or r["year"]), r.get("egriss_region", "")))
+    return out
+
+
+def _map_paths(fills, strokes, X, Y, Wm):
+    """World map in mm: fills {world name: colour}, strokes {world name: colour}; returns (svg, height, centroids)."""
+    world = load_world()
+    X0, Y1 = proj(LON0, LAT1); X1, Y0 = proj(LON1, LAT0)
+    s = Wm / (X1 - X0); Hm = (Y1 - Y0) * s
+    P = lambda lon, lat: (X + (proj(lon, lat)[0] - X0) * s, Y + (Y1 - proj(lon, lat)[1]) * s)
+    o, cent, top = [], {}, []
+    for nm, polys in world.items():
+        if nm in ("Antarctica", "Fr. S. Antarctic Lands"):
+            continue
+        d, best = [], (0, None)
+        for poly in polys:
+            for ri, rg in enumerate(poly):
+                if max(abs(rg[i][0] - rg[i - 1][0]) for i in range(1, len(rg))) > 180:
+                    continue
+                pts = [P(lon, lat) for lon, lat in rg]
+                d.append("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + "Z")
+                if ri == 0:
+                    a = cx = cy = 0
+                    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+                        cr = x1 * y2 - x2 * y1; a += cr; cx += (x1 + x2) * cr; cy += (y1 + y2) * cr
+                    if a and abs(a) > best[0]:
+                        best = (abs(a), (cx / (3 * a), cy / (3 * a)))
+        el = f'<path d="{"".join(d)}" fill="{fills.get(nm, "#e7ebf1")}" stroke="#fff" stroke-width=".12"/>'
+        if nm in strokes:
+            top.append(f'<path d="{"".join(d)}" fill="none" stroke="{strokes[nm]}" stroke-width=".42"/>')
+        o.append(el)
+        if best[1]:
+            cent[nm] = best[1]
+    clip = f'<defs><clipPath id="mapclip"><rect x="{X}" y="{Y}" width="{Wm}" height="{Hm:.2f}"/></clipPath></defs>'
+    return clip + '<g clip-path="url(#mapclip)">' + "".join(o + top) + "</g>", Hm, cent
+
+
+def _world_key():
+    names = {k.lower(): k for k in load_world()}
+    def k(c):
+        c = COUNTRY_ALIAS.get(c, c).replace("*", "").strip().lower()
+        return ALIAS.get(c) or names.get(c)
+    return k
+
+
+def _fig_1_6(t, mx):   # strip on the Table 1.6 page: map of 2026 with new countries, key figures, countries by region and year
+    L = int(G["L"]); W = 178; o = []
+    rows_ = _cl_use_rows(); key = _world_key()
+    first = {}
+    for c, y, _ in rows_:
+        first[c] = min(first.get(c, 9999), y)
+    cnt = {}
+    for c, y, _ in rows_:
+        if y == L:
+            cnt[c] = cnt.get(c, 0) + 1
+    fills, strokes = {}, {}
+    shade = lambda v: "#cfe0f4" if v == 1 else "#8db8e3" if v <= 3 else "#3b71b9"
+    for c, v in cnt.items():
+        k = key(c)
+        if k:
+            fills[k] = shade(v)
+            if first[c] == L:
+                strokes[k] = SF.CR
+    o.append(SF.kicker(0, 3.5, f"Country-led examples using the Recommendations, {L}"))
+    mp, Hm, cent = _map_paths(fills, strokes, 0, 7, 112)
+    o.append(mp)
+    placed = []   # label boxes (x0, y0, x1, y1)
+    for c, v in sorted(cnt.items(), key=lambda x: -x[1])[:5]:
+        k = key(c)
+        if k not in cent:
+            continue
+        x, y = cent[k]; txt = f"{c} {v}"; w = len(txt) * 1.25
+        for dx, dy in ((5, -3.5), (5, 3.5), (-5, -3.5), (-5, 3.5), (7, 0), (-7, 0)):
+            bx0 = x + dx if dx > 0 else x + dx - w
+            box = (bx0, y + dy - 2, bx0 + w, y + dy + .6)
+            if not any(not (box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3]) for b in placed) and box[0] > 0 and box[2] < 112:
+                break
+        placed.append(box)
+        o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r=".55" fill="{SF.NAVY}"/><line x1="{x:.1f}" y1="{y:.1f}" x2="{x + dx * .8:.1f}" y2="{y + dy * .8 - .6:.1f}" stroke="{SF.NAVY}" stroke-width=".18"/>'
+                 + SF.T(x + dx, y + dy, txt, 2.1, 700, SF.NAVY, "start" if dx > 0 else "end"))
+    ly = 7 + Hm + 3.2
+    lg = [("1 example", "#cfe0f4"), ("2 to 3", "#8db8e3"), ("4 or more", "#3b71b9")]
+    lx = 0
+    for lab_, col in lg:
+        o.append(f'<rect x="{lx}" y="{ly - 2}" width="3.4" height="2.4" fill="{col}"/>' + SF.T(lx + 4.2, ly, lab_, 2.1)); lx += 17
+    o.append(f'<rect x="{lx}" y="{ly - 2}" width="3.4" height="2.4" fill="#fff" stroke="{SF.CR}" stroke-width=".42"/>' + SF.T(lx + 4.2, ly, f"Reporting for the first time in {L}", 2.1))
+    # key figures
+    n_ex = sum(cnt.values()); n_c = len(cnt); n_new = sum(1 for c in cnt if first[c] == L); n_all = len(first)
+    x0 = 120; y = 9
+    for k, (v, lab_, col) in enumerate(((n_ex, "examples", SF.NAVY), (n_c, "countries", "#3b71b9"), (n_new, "new countries", SF.CR))):
+        xx = x0 + k * 20
+        o.append(SF.T(xx, y + 6, str(v), 7, 700, col) + SF.T(xx, y + 9.2, lab_, 2.1, 400, SF.INK))
+    o.append(SF.T(x0, y + 13.6, f"{n_all} countries have reported such an example since 2021", 2.1, 400, SF.MUT))
+    # countries by region and year, small multiples
+    reg = lambda r: {"Asia": "Asia and Oceania", "Oceania": "Asia and Oceania", "North America": "Americas", "South America": "Americas"}.get(r, r)
+    yrs = list(range(2021, L + 1)); per = {}
+    seen = {}
+    for c, y, r in rows_:
+        seen.setdefault((reg(r), y), set()).add(c)
+    y = 28; o.append(SF.kicker(x0, y, "Countries reporting, by region and year"))
+    mxc = max([len(v) for v in seen.values()] + [1])
+    y += 3
+    for g in ("Africa", "Europe", "Americas", "Asia and Oceania", "Middle East"):
+        o.append(SF.T(x0, y + 4.2, g, 2.1, 700, SF.NAVY))
+        for i, yr in enumerate(yrs):
+            v = len(seen.get((g, yr), ())); h = 5.2 * v / mxc
+            col = SF.CR if yr == L else "#9db3d9"
+            o.append(f'<rect x="{x0 + 22 + i * 4.6:.1f}" y="{y + 5.4 - h:.1f}" width="3.3" height="{max(h, .3):.1f}" fill="{col}"/>')
+        o.append(SF.T(x0 + 22 + len(yrs) * 4.6 + 1, y + 4.6, str(len(seen.get((g, L), ()))), 2.3, 700, SF.CR))
+        y += 7.4
+    o.append(SF.T(x0 + 22, y + 1, "2021", 1.8, 400, SF.MUT) + SF.T(x0 + 22 + (len(yrs) - 1) * 4.6 + 3.3, y + 1, str(L), 1.8, 700, SF.CR, "end"))
+    H = max(ly + 3, y + 3)
+    return "".join(o), H, W
+
+
+def _fig_2_3b(t, mx):   # strip: cards by lead (left) and known use against all examples by main source (right)
+    A = "All examples"; W = 178; o = []
+    recs = [r for r in rows(t) if lab(r) in ("IRRS", "IRIS", "IROSS", "Mixed")]
+    o.append(SF.kicker(0, 3.5, f"Known use in a policy, strategy or programme, {G['L']}"))
+    y = 6
+    for k, (top_, nm, col) in enumerate((("Country-led", "Country-led examples", SF.CR), ("Institution-led", "Institution-led examples", SF.IT))):
+        yes = [int(_wv(t, r, "Yes", top_)) for r in recs]; tot = sum(int(_wv(t, r, c, top_)) for r in recs for c in ("Yes", "No", "Don't know or no response"))
+        yy = y + k * 27
+        o.append(f'<rect x="0" y="{yy:.1f}" width="94" height="24.5" rx="1.6" fill="#f3f6fb"/>')
+        o.append(SF.T(3, yy + 4.2, nm.upper(), 2.0, 700, col, ls=.18))
+        o.append(SF.T(3, yy + 14.5, str(sum(yes)), 9, 700, col) + SF.T(20, yy + 10.6, f"of {tot} using the Recommendations", 2.2, 400, SF.INK)
+                 + SF.T(20, yy + 13.6, f"knew of a policy use ({round(100 * sum(yes) / tot) if tot else 0}%)", 2.2, 400, SF.INK))
+        f = sum(yes) / tot if tot else 0
+        o.append(f'<rect x="3" y="{yy + 17:.1f}" width="34" height="1.4" rx=".7" fill="#dfe5ee"/><rect x="3" y="{yy + 17:.1f}" width="{34 * f:.1f}" height="1.4" rx=".7" fill="{col}"/>')
+        bx = 44
+        for nmr, v in zip(("IRRS", "IRIS", "IROSS", "Mixed"), yes):
+            o.append(f'<rect x="{bx:.1f}" y="{yy + 15:.1f}" width="11.5" height="7.6" rx="1" fill="#fff" stroke="{col}" stroke-width=".3"/>'
+                     + SF.T(bx + 5.75, yy + 19.6, str(v), 3.0, 700, col, "middle") + SF.T(bx + 5.75, yy + 21.9, nmr, 1.6, 700, SF.MUT, "middle"))
+            bx += 12.5
+    # capsules by main source
+    x0 = 100; o.append(SF.kicker(x0, 3.5, "By main data source or tool"))
+    lg, _ = SF.legend(x0, 8, [("All examples", "ring", SF.GR), ("Known policy use: country-led", "dot", SF.CR), ("institution-led", "dot", SF.IT)], 76, 1.9)
+    o.append(lg)
+    src = [r for r in rows(t) if lab(r) not in ("IRRS", "IRIS", "IROSS", "Mixed", "Undetermined") and not is_total(r)]
+    mxv = max([int(_wv(t, r, "Total", A)) for r in src] + [1]); base = 52; hmax = 36; cw = 9; gap = (76 - cw * len(src)) / max(len(src) - 1, 1)
+    for i, r in enumerate(src):
+        tot = int(_wv(t, r, "Total", A)); cy_ = int(_wv(t, r, "Yes", "Country-led")); iy_ = int(_wv(t, r, "Yes", "Institution-led"))
+        x = x0 + i * (cw + gap); h = hmax * tot / mxv
+        o.append(f'<rect x="{x:.1f}" y="{base - h:.1f}" width="{cw}" height="{h:.1f}" rx="{cw / 2}" fill="#f3f6fb" stroke="{SF.GR}" stroke-width=".25"/>')
+        hc, hi = hmax * cy_ / mxv, hmax * iy_ / mxv
+        o.append(f'<rect x="{x + 1.4:.1f}" y="{base - hc:.1f}" width="{cw - 2.8:.1f}" height="{hc:.1f}" fill="{SF.CR}"/>'
+                 f'<rect x="{x + 1.4:.1f}" y="{base - hc - hi:.1f}" width="{cw - 2.8:.1f}" height="{hi:.1f}" fill="{SF.IT}"/>')
+        o.append(SF.T(x + cw / 2, base - h - 1.4, f"{cy_ + iy_}/{tot}", 2.1, 700, SF.NAVY, "middle"))
+        nm = lab(r).replace("**", "").replace("*", "").replace("Administrative data", "Admin. data").replace("Data integration", "Integration").replace("Tools and Other", "Tools")
+        o.append(SF.T(x + cw / 2, base + 3.2, nm, 1.9, 400, SF.INK, "middle"))
+    return "".join(o), max(base + 5, 60), W
+
+
+def _fig_4_2b(t, mx):   # strip: flow from seeing EGRISS publications to an impact, then what the impact was
+    L = str(G["L"]); W = 178; o = []
+    rr = [_r(t, rx) for rx in (r"had an impact", r"did not have", r"^no response")]
+    yv, nv, dv = (int(V(t, r, L)) for r in rr); seen = yv + nv + dv
+    o.append(SF.kicker(0, 3.5, f"From seeing EGRISS publications to an impact, {L}"))
+    top, Hs = 8, 36
+    o.append(SF.T(20, top + 5, str(seen), 5, 700, SF.NAVY, "end") + SF.T(20, top + 8.4, "saw or", 2.0, 400, SF.INK, "end") + SF.T(20, top + 10.8, "received", 2.0, 400, SF.INK, "end")
+             + SF.T(20, top + 13.2, "EGRISS", 2.0, 400, SF.INK, "end") + SF.T(20, top + 15.6, "publications", 2.0, 400, SF.INK, "end"))
+    o.append(f'<rect x="22" y="{top}" width="5" height="{Hs}" rx="1" fill="#9db3d9"/>')
+    y0, yt = top, top
+    for v, nm, col in ((yv, "reported an impact", SF.NAVY), (nv, "no impact", SF.GR), (dv, "no response or don't know", "#c9d1dd")):
+        h = Hs * v / seen; ty = yt
+        o.append(f'<path d="M27,{y0:.2f} C46,{y0:.2f} 50,{ty:.2f} 66,{ty:.2f} L66,{ty + h:.2f} C50,{ty + h:.2f} 46,{y0 + h:.2f} 27,{y0 + h:.2f} Z" fill="{col}" opacity=".35"/>'
+                 f'<rect x="66" y="{ty:.2f}" width="4" height="{h:.2f}" fill="{col}"/>'
+                 + SF.T(72, ty + min(h, 6) / 2 + 1.2, f"{v} {nm}" + (f" ({round(100 * v / seen)}%)" if v == yv else ""), 2.1 if v != yv else 2.4, 700 if v == yv else 400, SF.NAVY if v == yv else SF.INK))
+        y0 += h; yt += h + 3
+    it = sorted([(lab(r), int(V(t, r, L))) for r in rows(t) if r not in rr and "don't know" not in lab(r).lower()], key=lambda x: -x[1])
+    x0 = 110; o.append(SF.kicker(x0, 3.5, f"Of the {yv} reporting an impact, share citing"))
+    yy = 9
+    for nm, v in it:
+        nm = nm.replace("Increased general knowledge of statistics on refugees, IDPs and stateless persons", "Increased general knowledge of the statistics")
+        p = v / yv
+        o.append(SF.T(x0, yy + 2, nm, 2.1, 400, SF.INK) + SF.T(W, yy + 2, f"{round(100 * p)}%", 2.3, 700, SF.NAVY, "end"))
+        o.append(f'<rect x="{x0}" y="{yy + 3}" width="68" height="1.8" rx=".9" fill="#eef1f6"/><rect x="{x0}" y="{yy + 3}" width="{68 * p:.1f}" height="1.8" rx=".9" fill="{SF.IT}"/>')
+        yy += 7
+    return "".join(o), max(top + Hs + 10, yy) + 1, W
+
+
+STORY = {"2.2": ("col", _fig_2_2), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
          "5.2": ("strip", _fig_5_2), "1.5": ("col", _fig_1_5), "2.8": ("col", _fig_2_8)}
 # room left on each page today (mm, measured on the 2 Dec 2026 print): a strip may use this minus a margin
-STORY_ROOM = {"2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
+STORY_ROOM = {"1.6": 81, "2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
 
 STORY_ON = os.environ.get("GAIN_STORY", "0") == "1"   # story-style figures (mock-up)
 MINI_ON = os.environ.get("GAIN_MINI", "0") == "1"   # off in the print until Filip decides; GAIN_MINI=1 builds the mock-up
@@ -4201,6 +4390,16 @@ def main():
             m_, left, right = split_text(t._key, t._paras, 96, 76, ch)
             t._left, t._right = left, right
             band = m_
+            t._strip = ("", 0)
+            if STORY_ON and t.id in STORY and STORY[t.id][0] == "strip":
+                try:
+                    body, h, w = STORY[t.id][1](t, band)
+                    if h + 4 <= STORY_ROOM.get(t.id, 0) - 4:
+                        t._strip = (SF.svg(w, h, body), h); band += h + 4
+                    else:
+                        qa(t.id, f"story figure left out: {h:.0f} mm does not fit")
+                except Exception as e:
+                    qa(t.id, f"story figure left out ({type(e).__name__}: {e})")
         else:
             band = text_h([plain(p) for p in t._paras], 126, plain(t._key))
             t._mini = ("", 0); t._strip = ("", 0)
