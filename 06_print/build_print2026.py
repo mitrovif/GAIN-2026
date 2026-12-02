@@ -2957,6 +2957,81 @@ def _fig_1_5(t, mx):   # col: a pale globe per region with its countries coloure
         y += 2 * R + 2.6
     return "".join(o), y, W
 
+def _globe_wire(cx, cy, R, lon0, lat0, uid, zoom=1.0):
+    """Line-art globe: white sphere, land as navy outlines, a fuller graticule; a third take next to the dark dot globes
+    (Table 1.6) and the pale status globes (Table 1.5)."""
+    world = load_world(); la0 = math.radians(lat0); Z = R * zoom
+    def P(lon, lat):
+        la, dl = math.radians(lat), math.radians(lon - lon0)
+        cosc = math.sin(la0) * math.sin(la) + math.cos(la0) * math.cos(la) * math.cos(dl)
+        return cx + Z * math.cos(la) * math.sin(dl), cy - Z * (math.cos(la0) * math.sin(la) - math.sin(la0) * math.cos(la) * math.cos(dl)), cosc > 0
+    o = [f'<defs><clipPath id="wg{uid}"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath></defs>',
+         f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="#ffffff"/><g clip-path="url(#wg{uid})">']
+    for lat in range(-60, 90, 30):   # graticule, projected
+        pts = [P(lon, lat) for lon in range(-180, 181, 6)]
+        seg = [f"{x:.2f},{y:.2f}" for x, y, v in pts if v]
+        if len(seg) > 1:
+            o.append(f'<polyline points="{" ".join(seg)}" fill="none" stroke="#dbe3ee" stroke-width=".1"/>')
+    for lon in range(-180, 180, 30):
+        pts = [P(lon, lat) for lat in range(-90, 91, 6)]
+        seg = [f"{x:.2f},{y:.2f}" for x, y, v in pts if v]
+        if len(seg) > 1:
+            o.append(f'<polyline points="{" ".join(seg)}" fill="none" stroke="#dbe3ee" stroke-width=".1"/>')
+    for nm, polys in world.items():
+        if nm == "Antarctica":
+            continue
+        d = []
+        for poly in polys:
+            for rg in poly:
+                vis = [(x, y) for x, y, v in (P(lon, lat) for lon, lat in rg) if v]
+                if len(vis) > 2:
+                    d.append("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in vis) + "Z")
+        if d:
+            o.append(f'<path d="{"".join(d)}" fill="#eef2f8" stroke="#1d2c5b" stroke-width=".09" stroke-linejoin="round"/>')
+    o.append("</g>")
+    return "".join(o)
+
+
+def _ring(cx, cy, r, parts, w=1.3, gap=.5):
+    """Donut ring around a globe: parts [(value, colour)], clockwise from the top, a small gap between parts."""
+    tot = sum(v for v, _ in parts) or 1; C = 2 * math.pi * r; o = [f'<circle cx="{cx}" cy="{cy}" r="{r:.2f}" fill="none" stroke="#eef1f6" stroke-width="{w}"/>']
+    off = 0
+    for v, col in parts:
+        if not v:
+            continue
+        L_ = C * v / tot; d = max(L_ - (gap if len([p for p in parts if p[0]]) > 1 else 0), .2)
+        o.append(f'<circle cx="{cx}" cy="{cy}" r="{r:.2f}" fill="none" stroke="{col}" stroke-width="{w}" stroke-dasharray="{d:.2f} {C:.2f}"'
+                 f' stroke-dashoffset="{-off:.2f}" transform="rotate(-90 {cx} {cy})"/>')
+        off += L_
+    return "".join(o)
+
+
+def _fig_2_8g(t, mx):   # col (shown as 2.9): line-art globe per region, ringed by the share with partnerships
+    L = str(G["L"]); W = 46; regs = {}; order = []
+    for r in rows(t):
+        g = (r.group or "").lower()
+        if not g.startswith(("with", "without", "don")):
+            continue
+        k = 0 if g.startswith("with partnerships") else 1 if g.startswith("without") else 2
+        regs.setdefault(lab(r), [0, 0, 0])[k] += int(V(t, r, L))
+        if lab(r) not in order:
+            order.append(lab(r))
+    o = [SF.kicker(0, 3, f"Country-led, {L}")]
+    lg, y = SF.legend(0, 7.5, [("With partnerships", "dot", SF.CR), ("Without", "dot", SF.NAVY), ("Don't know", "dot", SF.GR)], W, 2.0)
+    o.append(lg); y += 1.5
+    R = 5.2; cell = W / 3; zoom = {"Europe": 2.4, "Middle East": 2.4, "Africa": 1.4, "Americas": 1.2, "Asia and Oceania": 1.3}
+    for i, g in enumerate(order):   # three to a row, globe ringed by with / without / don't know, name and count under it
+        v = regs[g]; c3 = i % 3; cx = c3 * cell + cell / 2; cy = y + R + 1.8
+        if g in REGION_VIEW:
+            o.append(_globe_wire(cx, cy, R, *REGION_VIEW[g], f"w{i}", zoom.get(g, 1)))
+        o.append(_ring(cx, cy, R + 1.2, [(v[0], SF.CR), (v[1], SF.NAVY), (v[2], SF.GR)], 1.15, .45))
+        o.append(SF.T(cx, cy + R + 4.6, g, 1.7, 700, SF.NAVY, "middle"))
+        o.append(SF.T(cx, cy + R + 7.6, f"{v[0]} of {sum(v)}", 2.3, 700, SF.CR, "middle"))
+        if c3 == 2 or i == len(order) - 1:
+            y += 2 * R + 11
+    return "".join(o), y, W
+
+
 def _fig_2_8(t, mx):   # col (shown as 2.9): country-led examples by region, with or without partnerships
     L = str(G["L"]); W = 46; regs = {}
     order = []
@@ -3303,7 +3378,7 @@ def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institu
 
 
 STORY = {"2.2": ("col", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
-         "5.2": ("strip", _fig_5_2), "1.5": ("col", _fig_1_5), "2.8": ("col", _fig_2_8)}
+         "5.2": ("strip", _fig_5_2), "1.5": ("col", _fig_1_5), "2.8": ("col", _fig_2_8g)}
 # room left on each page today (mm, measured on the 2 Dec 2026 print): a strip may use this minus a margin
 STORY_ROOM = {"1.6": 81, "2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
 
