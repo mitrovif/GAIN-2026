@@ -3572,6 +3572,7 @@ table.gt td { padding: var(--pad) 1.2mm; border-bottom: 0.2mm solid #d9dee7; ver
 table.gt td.lab { color: #1f2230; }
 table.gt td.grp { border-right: 0; border-bottom: 0.3mm solid #8d96a8; }
 table.gt tr.gend td { border-bottom: 0.3mm solid #8d96a8; }
+table.gt tbody tr:last-child td { border-bottom: 0.3mm solid #8d96a8; }   /* 2 Dec 2026 (Filip): every table closes with the same rule, across all columns */
 table.gt td.num { text-align: center; font-variant-numeric: tabular-nums; }
 table.gt td.cur { background: var(--pink); }
 table.gt td.tot { background: var(--lblue); }

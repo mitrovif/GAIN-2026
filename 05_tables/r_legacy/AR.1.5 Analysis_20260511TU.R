@@ -15,7 +15,7 @@
 
 yrs15 <- 2021:survey_year
 yr_cols15 <- as.character(yrs15)
-cum_col15 <- paste0("Cumulative ", span(2021), " (distinct countries)")
+cum_col15 <- paste0("Cumulative ", span(2021))   # 2 Dec 2026 (Filip): the examples row has its total here too
 
 base15 <- group_roster %>%
   mutate(across(c(year, ryear, g_conled, PRO09), ~ suppressWarnings(as.numeric(.x))),
@@ -51,7 +51,7 @@ cum15 <- tibble(Region = lab_cum15,
                 !!cum_col15 := as.integer(n_distinct(base15$mcountry)))
 ex15 <- tibble(Region = lab_ex15,
                !!!setNames(as.list(as.integer(sapply(yrs15, function(y) sum(base15$yr == y)))), yr_cols15),
-               !!cum_col15 := NA_integer_)   # examples are not countries: no entry in the distinct-countries column
+               !!cum_col15 := as.integer(nrow(base15)))   # 2 Dec 2026 (Filip): all examples 2021-2026 (not distinct countries)
 
 hd15 <- function(text) heading_row(block_year15 %>% mutate(across(everything(), as.character)), text)
 chr15 <- function(d) d %>% mutate(across(everything(), as.character))
@@ -95,8 +95,8 @@ ar.1.5 <- flextable(final_unique_country_table) %>%
       "Country-led examples are led by a national statistical office or another part of the national statistical system.",
       "A country is counted once a year, however many examples it reported, so country counts differ from the example counts in Table 1.6.",
       paste0("New countries in the year: countries reporting such an example for the first time since 2021. ",
-             "The last column counts each country once over ", span(2021), ", so it equals the sum of the new countries; ",
-             "the cumulative row counts the distinct countries from 2021 to each year."),
+             "For countries, the last column counts each country once over ", span(2021), ", so it equals the sum of the new countries; ",
+             "the cumulative row counts the distinct countries from 2021 to each year. For examples, the last column is the total for ", span(2021), "."),
       "Asia and Oceania are shown together."),
     colwidths = ncol(final_unique_country_table)
   ) %>%
