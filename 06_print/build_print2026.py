@@ -2814,28 +2814,28 @@ def _fig_2_3(t, mx):   # strip: known policy use, by lead and by Recommendations
     return "".join(o), y + 1, W
 
 
-def _fig_2_7(t, mx):   # strip (shown as 2.8): ranked challenges with the top two highlighted, and the change from last year
+def _fig_2_7(t, mx):   # strip (shown as 2.8): one chart, 2026 bars ranked with last year's value marked on each bar and the change
     L, A = str(G["L"]), "All examples"; P = str(int(L) - 1); W = 178; o = []; y = 4
     it = sorted([(lab(r), int(_wv(t, r, L, A)), int(_wv(t, r, P, A))) for r in rows(t) if lab(r).lower().startswith(("lack", "organiz"))], key=lambda x: -x[1])
     short = lambda s: s.replace(" (on how to implement)", "").replace(" (not sufficient methodological information)", "").replace(" and capacity building opportunities", " and capacity building").replace(" opportunities", "")
-    o.append(SF.kicker(0, y, f"Which challenges examples face, {L}") + SF.kicker(98, y, f"Change from {P} to {L}"))
-    y += 4; mxv = max(v for _, v, _ in it) or 1; mxa = max(max(v, p) for _, v, p in it) or 1
-    o.append(SF.dot(100, y + 1, .9, fill=SF.GR) + SF.T(102, y + 1.8, P, 2.1) + SF.dot(112, y + 1, .9, fill=SF.CR) + SF.T(114, y + 1.8, L, 2.1))
-    y += 4
+    o.append(SF.kicker(0, y, f"Which challenges examples face, {L}, and the change from {P}"))
+    y += 3.5
+    o.append(f'<rect x="56" y="{y - 1.6}" width="5" height="2.2" rx="1.1" fill="{SF.NAVY}"/>' + SF.T(62.5, y + .4, str(L), 2.1)
+             + f'<line x1="76" y1="{y - 2}" x2="76" y2="{y + .9}" stroke="{SF.INK}" stroke-width=".45"/>' + SF.T(77.5, y + .4, f"{P} level", 2.1)
+             + SF.T(W, y + .4, f"change from {P}", 2.1, 700, SF.CR, "end"))
+    y += 3.5; mxa = max(max(v, p) for _, v, p in it) or 1; bw = 92
     for k, (nm, v, p) in enumerate(it):
         col = SF.CR if k == 0 else SF.NAVY if k == 1 else "#9db3d9"
-        o.append(SF.T(40, y + 2.2, short(nm), 2.35, 700 if k < 2 else 400, SF.INK, "end"))
-        o.append(f'<rect x="42" y="{y}" width="46" height="3" rx="1.5" fill="#eef1f6"/><rect x="42" y="{y}" width="{46 * v / mxv:.1f}" height="3" rx="1.5" fill="{col}"/>'
-                 + SF.T(90.5, y + 2.4, str(v), 2.4, 700, SF.NAVY))
-        x1, x2 = 100 + 58 * p / mxa, 100 + 58 * v / mxa
-        o.append(f'<line x1="100" y1="{y + 1.5}" x2="158" y2="{y + 1.5}" stroke="#eef1f6" stroke-width=".3"/>'
-                 f'<line x1="{x1:.1f}" y1="{y + 1.5}" x2="{x2:.1f}" y2="{y + 1.5}" stroke="{SF.CR if v > p else SF.GR}" stroke-width=".7"/>'
-                 + SF.dot(x1, y + 1.5, .9, fill=SF.GR) + SF.dot(x2, y + 1.5, .9, fill=SF.CR)
-                 + SF.T(162, y + 2.4, (f"+{v - p}" if v > p else str(v - p) if v < p else "0"), 2.4, 700, SF.CR if v > p else SF.MUT))
-        y += 5.2
-    o.append(SF.T(0, y + 2.5, "Examples using the Recommendations; an example can report more than one challenge.", 2.1, 400, SF.MUT))
+        o.append(SF.T(54, y + 2.6, short(nm), 2.35, 700 if k < 2 else 400, SF.INK, "end"))
+        o.append(f'<rect x="56" y="{y}" width="{bw}" height="3.6" rx="1.8" fill="#eef1f6"/><rect x="56" y="{y}" width="{bw * v / mxa:.1f}" height="3.6" rx="1.8" fill="{col}"/>')
+        xp = 56 + bw * p / mxa
+        o.append(f'<line x1="{xp:.1f}" y1="{y - .9}" x2="{xp:.1f}" y2="{y + 4.5}" stroke="{SF.INK}" stroke-width=".45"/>')
+        o.append(SF.T(56 + bw * v / mxa + 1.6 if v >= p else xp + 1.6, y + 2.8, str(v), 2.5, 700, SF.NAVY))
+        dv = v - p
+        o.append(SF.T(W, y + 2.8, (f"+{dv}" if dv > 0 else str(dv) if dv < 0 else "0"), 2.6, 700, SF.CR if dv > 0 else SF.MUT, "end"))
+        y += 5.6
+    o.append(SF.T(0, y + 2.4, "Examples using the Recommendations; an example can report more than one challenge.", 2.1, 400, SF.MUT))
     return "".join(o), y + 4, W
-
 
 def _fig_4_2(t, mx):   # strip: from seeing EGRISS publications to an impact
     L = str(G["L"]); W = 178; o = []; y = 4
