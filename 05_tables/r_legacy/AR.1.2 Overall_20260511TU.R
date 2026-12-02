@@ -113,7 +113,7 @@ ar.1.2 <- flextable(recuse_table) %>%
       # 2026 fix: no 2025 Annual Report reference, house wording
       notes("Examples using the Recommendations, by set of Recommendations used, example lead and year of reporting in GAIN.",
             "Mixed: the example used more than one set of the Recommendations (see Table 1.3). Undetermined: the set used could not be identified.",
-            "- : not applicable (the IROSS were adopted in 2023).", note_leads, note_recs)
+            "- : not applicable (the IROSS were adopted in 2023).", note_leads, note_recs, note_review)
     ),
     colwidths = ncol(recuse_table)  # Ensure footer spans the full table width dynamically
   ) %>%

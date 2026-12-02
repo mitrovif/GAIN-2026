@@ -153,7 +153,7 @@ ar.1.1 <- flextable(merged_df) %>%
     values = paste0(
       # 2026 fix: no 2025 Annual Report figure/page reference, no "replicated above", house wording
       notes("Examples by example lead (country-led or institution-led), the respondent's use of the Recommendations and year of reporting in GAIN.",
-            note_inst_incl_cso, note_recs, note_year)
+            note_inst_incl_cso, note_recs, note_year, note_review)
     ),
     colwidths = ncol(merged_df) - 2
   ) %>%

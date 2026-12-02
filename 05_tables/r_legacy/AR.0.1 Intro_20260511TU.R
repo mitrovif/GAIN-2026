@@ -181,6 +181,17 @@ note_tools <- "** Tools and Other: strategy, guidance/toolkit, workshop/training
 note_year  <- "Examples are counted in the year they were reported in GAIN."
 note_multi <- "Multiple-choice question: an example can be counted in more than one row."
 notes <- function(...) paste(c(...), collapse = " ")
+# Alignment review (2 Dec 2026, Filip): examples counted as using the Recommendations after the respondent agreed with the
+# EGRISS Secretariat's review; the answer as given is kept in PRO09_reported. Empty when no change has been applied.
+note_review <- local({
+  rv <- if ("review_source" %in% names(group_roster)) group_roster[group_roster$ryear == survey_year & !is.na(group_roster$review_source) & group_roster$review_source != "", ] else group_roster[0, ]
+  n <- nrow(rv); nc <- sum(rv$g_conled %in% c(1, "1")); ni <- n - nc
+  num_w <- function(k) if (k <= 10) c("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")[k + 1] else as.character(k)
+  if (n == 0) character(0) else
+    paste0("In ", survey_year, ", ", num_w(n), " example", if (n > 1) "s" else "", " (", num_w(nc), " country-led and ", num_w(ni), " institution-led) reported as not using the Recommendations, ",
+           "or where the respondent did not know, ", if (n > 1) "are" else "is", " counted as using them: the EGRISS Secretariat found that ", if (n > 1) "they follow" else "it follows",
+           " the Recommendations in practice and the respondent agreed.")
+})
 
 # Section heading row inside a table: the text fills every column so merge_h() makes one cell
 heading_row <- function(df, text) {
