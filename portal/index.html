@@ -920,7 +920,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
   var GT_PIV = ['2.2', '2.3', '2.4', '2.6', '2.7', '5.2', '6.1'];
   var GT_OPT = { keep: ['Keep', 'var(--reply)', 'var(--reply-bg)'], pivot: ['Keep, lead as columns', 'var(--reply)', 'var(--reply-bg)'], annex: ['Move to annex', 'var(--wait)', 'var(--wait-bg)'], cut: ['Cut', 'var(--todo)', 'var(--todo-bg)'],
     use: ['Use it', 'var(--reply)', 'var(--reply-bg)'], bars: ['Keep the bars', 'var(--wait)', 'var(--wait-bg)'], main: ['Keep in main body', 'var(--reply)', 'var(--reply-bg)'],
-    v2: ['Version 2 stays', 'var(--reply)', 'var(--reply-bg)'], legacy: ['Legacy stays', 'var(--wait)', 'var(--wait-bg)'], both: ['Both: discuss', 'var(--draft)', 'var(--draft-bg)'] };
+    v2: ['Use proposed change', 'var(--reply)', 'var(--reply-bg)'], legacy: ['Keep Legacy', 'var(--wait)', 'var(--wait-bg)'], both: ['Discuss', 'var(--draft)', 'var(--draft-bg)'] };
   var GT_MOCK = [
     { id: 'P1', title: 'Profiles: ring chart for use of the Recommendations and lead (Annual Report Figure 3)', file: 'tables/mockups_v2.html', opts: ['use', 'bars'], why: 'Replaces three small bar charts (use, which Recommendations, lead) on each regional profile. In the mock-up: marked P1 on the AU page.' },
     { id: 'P2', title: 'Profiles: one dot per example for data sources and populations (GAIN tracker)', file: 'tables/mockups_v2.html', opts: ['use', 'bars'], why: 'Shows lead and use of the Recommendations for each example. In the mock-up: marked P2 on the AU page.' },
@@ -940,17 +940,17 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
     { id: 'V10', title: '6.1: future examples, lead as columns', ref: '6.1' },
     { id: 'VU', title: 'Undetermined, don\u2019t know and no-response rows: one wording', ref: '' }].map(function (v) {
       return Object.assign(v, { file: 'tables/review/' + v.id.toLowerCase() + '.html', opts: ['v2', 'legacy', 'both'], v2: true,
-        why: 'Left: Legacy as it was. Right: version 2 (the proposal). Choose which one stays and comment on the revised version.' }); });
+        why: 'Compare Legacy, the proposed change and the latest version (what the tables are now). Choose whether to use the proposed change and comment.' }); });
   var GT_VO = { id: 'VO', title: 'Review overview: every item, your choice and where it stands', file: '', vo: true, why: 'Click a row to open the item. Status is set by Claude when your choices are applied.' };
-  var VST = { applied: ['Applied in Legacy', 'var(--reply)', 'var(--reply-bg)'], legacy: ['Legacy kept', 'var(--wait)', 'var(--wait-bg)'], partial: ['Partly applied', 'var(--draft)', 'var(--draft-bg)'], waiting: ['Waiting for your choice', 'var(--todo)', 'var(--todo-bg)'] };
+  var VST = { applied: ['In latest version', 'var(--reply)', 'var(--reply-bg)'], legacy: ['Legacy kept in latest', 'var(--wait)', 'var(--wait-bg)'], partial: ['Partly applied', 'var(--draft)', 'var(--draft-bg)'], chosen: ['Chosen, not yet in latest', 'var(--draft)', 'var(--draft-bg)'], waiting: ['Waiting for your choice', 'var(--todo)', 'var(--todo-bg)'] };
   function gtVerPick(id) {
     var G = S.gt, V = G.vers || { versions: {}, avail: {} }, av = (V.avail[id.toLowerCase()] || []), st = ((G.rst || {})[id] || {}).state;
-    G.vsel = G.vsel || {}; var cur = G.vsel[id] || { l: av.indexOf('leg0') >= 0 ? 'leg0' : av[0], r: st === 'applied' && av.indexOf('now') >= 0 ? 'now' : (av.indexOf('v2') >= 0 ? 'v2' : av[1]) };
+    G.vsel = G.vsel || {}; var cur = G.vsel[id] || { l: av.indexOf('leg0') >= 0 ? 'leg0' : av[0], r: av.indexOf('now') >= 0 ? 'now' : (av.indexOf('v2') >= 0 ? 'v2' : av[1]) };
     G.vsel[id] = cur;
     var opt = function (side) { return '<select data-gtver="' + esc(id) + '|' + side + '" aria-label="' + (side === 'l' ? 'Left' : 'Right') + ' version">' + av.map(function (k) { return '<option value="' + esc(k) + '"' + (cur[side] === k ? ' selected' : '') + '>' + esc(V.versions[k] || k) + '</option>'; }).join('') + '</select>'; };
     if (!av.length) return '<iframe class="gtframe" id="gtframe" src="tables/review/' + esc(id.toLowerCase()) + '.html" title="Review ' + esc(id) + '"></iframe>';
     return '<div class="vcmp"><b>Compare</b> ' + opt('l') + ' <b>with</b> ' + opt('r') + ' <button class="btn" data-gtswap="' + esc(id) + '">Swap</button>' +
-      '<span class="c">Legacy as on 30 Nov · Legacy now (with your applied choices) · Version 2 proposal · Alternative A (merged, house style)</span></div>' +
+      (gtPg(id) ? '<span>Print pages, Legacy → latest version (→ proposed change): ' + gtPg(id) + '</span>' : '') + '</div>' +
       '<div class="vgrid">' + ['l', 'r'].map(function (sd) { return '<div class="vcol"><h4>' + esc(V.versions[cur[sd]] || cur[sd]) + '</h4><iframe class="gtframe vfr" src="tables/review/' + esc(id.toLowerCase()) + '_' + esc(cur[sd]) + '.html" title="' + esc(V.versions[cur[sd]] || '') + '"></iframe></div>'; }).join('') + '</div>';
   }
   function gtPagesLine(full) {
@@ -958,15 +958,21 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
     var a = P.y2026, b = P.y2025, d = P.diff, sg = function (x) { return (x > 0 ? '+' : '') + x; };
     var line = '<b>Print: ' + a.total + ' pages</b>, ' + (d.total >= 0 ? d.total + ' more' : (-d.total) + ' fewer') + ' than GAIN Tables 2025 (' + b.total + ' pages)';
     if (!full) return line;
+    var VT = S.gt.vers && S.gt.vers.pages_total; if (VT) line += ' · Legacy (30 Nov): ' + VT.leg0 + ' pages · latest version: ' + VT.now + ' pages · with the proposed changes for V4, V8 and V9 also in: about ' + VT.if_all_v2 + ' pages (' + (VT.if_all_v2 - b.total >= 0 ? '+' : '') + (VT.if_all_v2 - b.total) + ' vs 2025)';
     return '<div class="note">' + line + '. <span class="c">Tables ' + a.tables + ' pages (' + sg(d.tables) + '; ' + a.n_tables + ' tables against ' + b.n_tables + ' in 2025' +
       (a.two_page_tables.length ? '; over two pages: ' + a.two_page_tables.join(', ') : '') + ') · regional profiles ' + a.profiles + ' (' + sg(d.profiles) + ', new) · maps ' + a.maps + ' (' + sg(d.maps) + ') · annexes ' + a.annexes + ' (' + sg(d.annexes) + ')' +
       (a.new_tables.length ? ' · new tables: ' + a.new_tables.join(', ') : '') + (a.merged_away && a.merged_away.length ? ' · 2025 tables merged into others: ' + a.merged_away.join(', ') : '') + '</span></div>';
   }
+  function gtPg(id) {
+    var V = S.gt.vers, p = V && V.pages && V.pages[id.toLowerCase()]; if (!p) return '';
+    var d = p.now - p.leg0;
+    return '<b>' + p.leg0 + ' → ' + p.now + '</b>' + (d ? ' (' + (d > 0 ? '+' : '') + d + ')' : '') + (p.v2 !== p.now ? ' <span class="c">→ ' + p.v2 + ' with the proposed change (estimate)</span>' : '');
+  }
   function gtOverview() {
     var G = S.gt, sc = G.selc || {}, rs = G.rst || {};
-    return gtPagesLine(true) + '<div class="note">Open an item (click its name) to see two versions side by side: the <b>Compare … with …</b> drop-downs are at the top of each item.</div><table class="vov"><tr><th>Item</th><th>Tables</th><th>Your choice</th><th>Status</th><th>Comments</th><th>Note</th></tr>' + GT_V2.map(function (m) {
+    return gtPagesLine(true) + '<div class="note">Open an item (click its name) to see two versions side by side: the <b>Compare … with …</b> drop-downs are at the top of each item.</div><table class="vov"><tr><th>Item</th><th>Tables</th><th>Your choice</th><th>Status</th><th>Pages: Legacy → latest (→ proposed)</th><th>Comments</th><th>Note</th></tr>' + GT_V2.map(function (m) {
       var st = (rs[m.id] || {}).state || (sc[m.id] && sc[m.id].choice ? 'waiting' : 'waiting'), x = VST[st] || VST.waiting, n = ((G.cmt || {})[m.id] || []).length;
-      return '<tr><td><button class="linkbtn" data-gt="' + esc(m.id) + '"><b>' + esc(m.id) + '</b></button></td><td><button class="linkbtn" data-gt="' + esc(m.id) + '">' + esc(m.title) + '</button></td><td>' + (gtPill(m.id) || '<span class="c">not chosen</span>') + '</td><td><span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + esc(x[0]) + '</span></td><td>' + (n ? '💬 ' + n : '') + '</td><td class="c">' + esc((rs[m.id] || {}).note || '') + '</td></tr>'; }).join('') + '</table>';
+      return '<tr><td><button class="linkbtn" data-gt="' + esc(m.id) + '"><b>' + esc(m.id) + '</b></button></td><td><button class="linkbtn" data-gt="' + esc(m.id) + '">' + esc(m.title) + '</button></td><td>' + (gtPill(m.id) || '<span class="c">not chosen</span>') + '</td><td><span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + esc(x[0]) + '</span></td><td>' + gtPg(m.id) + '</td><td>' + (n ? '💬 ' + n : '') + '</td><td class="c">' + esc((rs[m.id] || {}).note || '') + '</td></tr>'; }).join('') + '</table>';
   }
   function gtOpts(id) { var m = GT_MOCK.concat(GT_V2).filter(function (x) { return x.id === id; })[0]; return m ? m.opts : (GT_PIV.indexOf(id) >= 0 ? ['keep', 'pivot', 'annex', 'cut'] : ['keep', 'annex', 'cut']); }
   function gtCnt(id) { var n = ((S.gt.cmt || {})[id] || []).filter(function (c) { return !c.done; }).length; return n ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">💬 ' + n + '</span>' : ''; }
@@ -974,7 +980,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
   function gtSelBar(id) {
     var cur = (S.gt.selc || {})[id] || {};
     if (!gtOpts(id).length) return '';
-    return '<div class="gtsel"><span class="gtq">' + (/^V(\d+|U)$/.test(id) ? 'Which one stays' : 'Your selection') + (GT_PIV.indexOf(id) >= 0 ? ' <span class="c">(can also show lead as columns: see the mock-ups)</span>' : '') + ':</span>' +
+    return '<div class="gtsel"><span class="gtq">' + (/^V(\d+|U)$/.test(id) ? 'Proposed change' : 'Your selection') + (GT_PIV.indexOf(id) >= 0 ? ' <span class="c">(can also show lead as columns: see the mock-ups)</span>' : '') + ':</span>' +
       gtOpts(id).map(function (k) { return '<button class="btn' + (cur.choice === k ? ' primary' : '') + '" data-gtsel="' + esc(id) + '|' + k + '" aria-pressed="' + (cur.choice === k) + '">' + esc(GT_OPT[k][0]) + '</button>'; }).join('') +
       (cur.choice ? '<button class="linkbtn" data-gtsel="' + esc(id) + '|">clear</button>' : '') +
       '<input id="gtnote" class="gtnote" placeholder="Note (optional): what to trim, merge or change" value="' + esc(cur.note || '') + '"><button class="btn" data-gtnote="' + esc(id) + '">Save note</button>' +
@@ -985,7 +991,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
     return '<div class="gtcmt"><div class="gtq">Comments' + (L.length ? ' (' + L.length + ')' : '') + '</div>' +
       L.map(function (c) { return '<div class="gtc' + (c.done ? ' done' : '') + '"><div class="gtct">' + esc(c.text).replace(/\n/g, '<br>') + '</div><div class="c">' + esc(ago2(c.at)) + (c.done ? ' · done' : '') +
         ' · <button class="linkbtn" data-gtcdone="' + esc(c.id) + '">' + (c.done ? 'reopen' : 'mark done') + '</button> · <button class="linkbtn" data-gtcdel="' + esc(c.id) + '">delete</button></div></div>'; }).join('') +
-      '<textarea id="gtctext" rows="3" placeholder="Comment on this ' + (/^V(\d+|U)$/.test(id) ? 'revised version (version 2)' : /^(P\d|MK)$/.test(id) ? 'mock-up' : 'table') + ': a row, a number, the text, the layout, what to trim… (Ctrl/Cmd+Enter to add)"></textarea>' +
+      '<textarea id="gtctext" rows="3" placeholder="Comment on this ' + (/^V(\d+|U)$/.test(id) ? 'proposed change or the latest version' : /^(P\d|MK)$/.test(id) ? 'mock-up' : 'table') + ': a row, a number, the text, the layout, what to trim… (Ctrl/Cmd+Enter to add)"></textarea>' +
       '<div><button class="btn primary" data-gtcadd="' + esc(id) + '">Add comment</button> <span class="c">Saved in the portal; Claude reads them when you say <code>Go through my table comments</code>.</span></div></div>';
   }
   function gtCmtAdd(id) {
@@ -1024,8 +1030,8 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
     var sc = G.selc || {}, ids = I.tables.map(function (t) { return t.id; }).concat(GT_V2.map(function (m) { return m.id; }), GT_MOCK.filter(function (m) { return m.opts.length; }).map(function (m) { return m.id; }));
     var nsel = ids.filter(function (k) { return sc[k] && sc[k].choice; }).length, cnt = {}; ids.forEach(function (k) { var c = sc[k] && sc[k].choice; if (c) cnt[c] = (cnt[c] || 0) + 1; });
     h += '<div class="note">Selection: <b>' + nsel + ' of ' + ids.length + '</b> marked' + Object.keys(cnt).map(function (k) { return ' · ' + cnt[k] + ' ' + esc(GT_OPT[k][0].toLowerCase()); }).join('') +
-      '. <b>Version 2 review</b> is at the top of the list: Legacy and version 2 side by side; choose which one stays and comment on the revised version, then tell Claude <code>Apply my version 2 review</code>. Tables and the three mock-up decisions follow.</div>';
-    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + '<div class="gtsec">Version 2 review: Legacy vs version 2</div>' + '<button class="gtitem" data-gt="VO" aria-current="' + (cur.id === 'VO') + '"><b>Overview</b> all items, choices and status</button>' + GT_V2.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
+      '. <b>Review</b> is at the top of the list: Legacy, the proposed change and the latest version side by side; choose and comment, then tell Claude <code>Apply my review</code>. Tables and the three mock-up decisions follow.</div>';
+    h += '<div class="gtgrid"><nav class="panel gtnav" aria-label="Tables">' + '<div class="gtsec">Review: Legacy, proposed change, latest version</div>' + '<button class="gtitem" data-gt="VO" aria-current="' + (cur.id === 'VO') + '"><b>Overview</b> all items, choices and status</button>' + GT_V2.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + secs.map(function (sec) { return '<div class="gtsec">' + esc(sec) + '</div>' + I.tables.filter(function (t) { return t.section === sec; }).map(function (t) {
         return '<button class="gtitem" data-gt="' + esc(t.id) + '" aria-current="' + (t.id === cur.id) + '"><b>' + esc(t.id) + '</b> ' + esc(t.title) + (t.new ? ' <span class="oc" style="--c:var(--draft);--cb:var(--draft-bg)">new</span>' : '') + gtPill(t.id) + gtCnt(t.id) + '</button>'; }).join(''); }).join('') +
       '<div class="gtsec">Mock-up decisions</div>' + GT_MOCK.map(function (m) { return '<button class="gtitem" data-gt="' + esc(m.id) + '" aria-current="' + (m.id === cur.id) + '"><b>' + esc(m.id) + '</b> ' + esc(m.title) + gtPill(m.id) + gtCnt(m.id) + '</button>'; }).join('') + '</nav>' +
       '<article class="panel gtview"><div class="gtvh"><b>' + (cur.vo ? '' : cur.v2 ? 'Review ' : cur.opts ? 'Decision ' : 'Table ') + esc(cur.id) + '</b> ' + esc(cur.title) + ' <button class="linkbtn" data-view="' + esc(cur.file) + '" data-vt="' + esc('Table ' + cur.id + ': ' + cur.title) + '">Open full screen</button></div>' + (cur.why ? '<div class="c" style="margin-bottom:6px">' + esc(cur.why) + '</div>' : '') + (cur.vo ? gtOverview() : cur.v2 ? gtVerPick(cur.id) + gtSelBar(cur.id) + gtCmtBlock(cur.id) : gtSelBar(cur.id) + gtCmtBlock(cur.id) +
