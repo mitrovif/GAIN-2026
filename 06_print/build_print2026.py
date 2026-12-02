@@ -3361,12 +3361,15 @@ def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institu
     L = str(G["L"]); W = 46; o = []
     # 2 Dec 2026 (Filip: "no text, just a graph that explains all"): no title, subtitle or footnote; the boards carry it
     S = 19.4; y = 0; k = 0
+    # 2 Dec 2026 (Filip): one colour per lead (coral country-led, teal institution-led), light tone apart, deep tone together
+    TONES = {"Country-led": (("#f2a3a0", "#d98583", "#e07a77"), ("#d9534f", "#b8403d", "#d9534f")),
+             "Institution-led": (("#9fd6d9", "#7fbcc0", "#4fb0b5"), ("#2f969c", "#237a7f", "#2f969c"))}
     for g, nm in ((["country"], "Country-led"), (["institution"], "Institution-led")):
         rr = [r for r in rows(t, g) if r.labs and r.labs[0].lower().startswith("using")]
         nat = int(sum(V(t, r, L) for r in rr if "national" in lab(r).lower())); only = int(sum(V(t, r, L) for r in rr if "only" in lab(r).lower()))
         o.append(SF.T(0, y + 2.4, nm.upper(), 2.0, 700, SF.NAVY, ls=.15)); y += 4.4
-        for c_i, (v, mode, col, rim, c2, lab1) in enumerate(((only, "apart", "#e86b6b", "#c95656", "#e15b62", "apart"),
-                                                             (nat, "together", "#3b71b9", "#2c5a99", "#3b71b9", "together"))):
+        (a1, a2, a3), (t1, t2, t3) = TONES[nm]
+        for c_i, (v, mode, col, rim, c2, lab1) in enumerate(((only, "apart", a1, a2, a3, "apart"), (nat, "together", t1, t2, t3, "together"))):
             x = c_i * (S + 4.6)
             o.append(_board_top(x + 1.2, y + 1.2, S, v, mode, col, rim, f"{k}"))
             o.append(SF.T(x + 1.2, y + S + 6.6, str(v), 4.6, 700, c2) + SF.T(x + 1.2 + len(str(v)) * 2.7 + 1, y + S + 6.2, lab1, 2.0, 400, SF.INK))
