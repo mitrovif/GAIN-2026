@@ -127,7 +127,7 @@ ar.2.12.c <- flextable(oth12c_table) %>%
   bold(i = total_row12c, part = "body") %>%
   add_footer_row(
     values = notes(
-      "Table 2.5 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.12.c, then 2.11, until 2 Dec 2026).",
+      "Table 2.5 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("When the results were used for an 'other official purpose' (see Table 2.4, country-led examples), respondents were asked to specify it. ",
              "The answers were coded into themes by the EGRISS Secretariat: ", nrow(new12c), " answers on examples reported in ",
              survey_year, " and ", nrow(upd12c), " on updates given on examples first reported in GAIN from ", first_round12c,

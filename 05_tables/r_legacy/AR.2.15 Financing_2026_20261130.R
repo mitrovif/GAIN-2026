@@ -81,7 +81,7 @@ ar.2.15 <- flextable(fin_table15) %>%
   bg(bg = "#c9daf8", j = ~ Examples) %>%
   add_footer_row(
     values = paste0(notes(
-      "Table 2.13 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.15 until 2 Dec 2026).",
+      "Table 2.13 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("Examples reported in ", survey_year, " that answered the question on how the example was financed (",
              nrow(fin_base15), " examples)."),
       "Several sources could be selected, so the sources add up to more than the number of examples.",

@@ -102,7 +102,7 @@ ar.2.13 <- flextable(upd13_table) %>%
   bg(bg = "#c9daf8", j = 3, part = "body") %>%
   add_footer_row(
     values = notes(
-      "Table 2.12 is new in GAIN 2026 and is not featured in the 2025 Annual Report (numbered 2.13 until 2 Dec 2026).",
+      "Table 2.12 is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("Each row counts updates given in ", survey_year, " on examples first reported in an earlier GAIN round (",
              nrow(upd13), " updates)."),
       paste0("More than one respondent can update the same example, so the ", nrow(upd13), " updates cover ",
