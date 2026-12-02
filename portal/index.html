@@ -953,9 +953,18 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
       '<span class="c">Legacy as on 30 Nov · Legacy now (with your applied choices) · Version 2 proposal · Alternative A (merged, house style)</span></div>' +
       '<div class="vgrid">' + ['l', 'r'].map(function (sd) { return '<div class="vcol"><h4>' + esc(V.versions[cur[sd]] || cur[sd]) + '</h4><iframe class="gtframe vfr" src="tables/review/' + esc(id.toLowerCase()) + '_' + esc(cur[sd]) + '.html" title="' + esc(V.versions[cur[sd]] || '') + '"></iframe></div>'; }).join('') + '</div>';
   }
+  function gtPagesLine(full) {
+    var P = S.gt.pages; if (!P) return '';
+    var a = P.y2026, b = P.y2025, d = P.diff, sg = function (x) { return (x > 0 ? '+' : '') + x; };
+    var line = '<b>Print: ' + a.total + ' pages</b>, ' + (d.total >= 0 ? d.total + ' more' : (-d.total) + ' fewer') + ' than GAIN Tables 2025 (' + b.total + ' pages)';
+    if (!full) return line;
+    return '<div class="note">' + line + '. <span class="c">Tables ' + a.tables + ' pages (' + sg(d.tables) + '; ' + a.n_tables + ' tables against ' + b.n_tables + ' in 2025' +
+      (a.two_page_tables.length ? '; over two pages: ' + a.two_page_tables.join(', ') : '') + ') · regional profiles ' + a.profiles + ' (' + sg(d.profiles) + ', new) · maps ' + a.maps + ' (' + sg(d.maps) + ') · annexes ' + a.annexes + ' (' + sg(d.annexes) + ')' +
+      (a.new_tables.length ? ' · new tables: ' + a.new_tables.join(', ') : '') + (a.merged_away && a.merged_away.length ? ' · 2025 tables merged into others: ' + a.merged_away.join(', ') : '') + '</span></div>';
+  }
   function gtOverview() {
     var G = S.gt, sc = G.selc || {}, rs = G.rst || {};
-    return '<div class="note">Open an item (click its name) to see two versions side by side: the <b>Compare … with …</b> drop-downs are at the top of each item.</div><table class="vov"><tr><th>Item</th><th>Tables</th><th>Your choice</th><th>Status</th><th>Comments</th><th>Note</th></tr>' + GT_V2.map(function (m) {
+    return gtPagesLine(true) + '<div class="note">Open an item (click its name) to see two versions side by side: the <b>Compare … with …</b> drop-downs are at the top of each item.</div><table class="vov"><tr><th>Item</th><th>Tables</th><th>Your choice</th><th>Status</th><th>Comments</th><th>Note</th></tr>' + GT_V2.map(function (m) {
       var st = (rs[m.id] || {}).state || (sc[m.id] && sc[m.id].choice ? 'waiting' : 'waiting'), x = VST[st] || VST.waiting, n = ((G.cmt || {})[m.id] || []).length;
       return '<tr><td><button class="linkbtn" data-gt="' + esc(m.id) + '"><b>' + esc(m.id) + '</b></button></td><td><button class="linkbtn" data-gt="' + esc(m.id) + '">' + esc(m.title) + '</button></td><td>' + (gtPill(m.id) || '<span class="c">not chosen</span>') + '</td><td><span class="oc" style="--c:' + x[1] + ';--cb:' + x[2] + '">' + esc(x[0]) + '</span></td><td>' + (n ? '💬 ' + n : '') + '</td><td class="c">' + esc((rs[m.id] || {}).note || '') + '</td></tr>'; }).join('') + '</table>';
   }
@@ -993,6 +1002,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
   }
   function renderGT() {
     var el = $('view-gt'), G = S.gt;
+    if (!G.pages && !G.pagesLoading) { G.pagesLoading = true; fetch('tables/pages.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { G.pages = j; renderGT(); if (S.tab === 'home') renderHome(); }).catch(function () {}); }
     if (!G.vers && !G.versLoading) { G.versLoading = true; fetch('tables/review/versions.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { G.vers = j; renderGT(); }).catch(function () {}); }
     if (!G.idx && !G.loading && !G.err) {
       G.loading = true;
@@ -1004,7 +1014,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
     var I = G.idx, ex = I.examples || {}, all = rvAll(), dn = all.filter(function (it) { return rvDec(it); }).length, job = G.job || {};
     var pending = job.status === 'requested' || job.status === 'running';
     var h = '<div class="gthead panel"><div><h2>GAIN tables 2026</h2><div class="c">Computed ' + esc(String(I.built_at || '').replace('T', ' ')) + ' · based on ' + esc(I.basis || '') + '</div>' +
-      '<div class="gtfig">' + [[ex.export, '2026 examples in Kobo'], [ex.kept, 'kept in the tables'], [ex.excluded, 'excluded'], [ex.threshold, 'below GAIN threshold'], [ex.dup, 'duplicates'], [ex.repeat, 'repeats'], [ex.merged, 'merged into another record']].map(function (x) { return x[0] == null ? '' : '<span><b>' + x[0] + '</b> ' + esc(x[1]) + '</span>'; }).join('') + '</div></div>' +
+      '<div class="gtfig">' + [[ex.export, '2026 examples in Kobo'], [ex.kept, 'kept in the tables'], [ex.excluded, 'excluded'], [ex.threshold, 'below GAIN threshold'], [ex.dup, 'duplicates'], [ex.repeat, 'repeats'], [ex.merged, 'merged into another record']].map(function (x) { return x[0] == null ? '' : '<span><b>' + x[0] + '</b> ' + esc(x[1]) + '</span>'; }).join('') + '</div>' + (G.pages ? '<div class="c">' + gtPagesLine(false) + '</div>' : '') + '</div>' +
       '<div class="gtact"><button class="btn primary" data-view="tables/print.html" data-vt="GAIN tables 2026: print layout">Print layout: page by page, with charts</button><button class="btn" data-view="' + esc(I.all || 'tables/all.html') + '" data-vt="GAIN tables 2026: all tables">All tables on one page</button><button class="btn" data-view="tables/profiles.html" data-vt="GAIN 2026: regional profiles">Regional profiles</button><button class="btn" data-view="tables/mockups_v2.html" data-vt="GAIN 2026: mock-ups for discussion">Mock-ups: profile visuals, tables by lead</button>' +
       '<button class="btn primary" id="gtRun"' + (pending ? ' disabled' : '') + '>' + (pending ? (job.status === 'running' ? 'Claude is recomputing…' : 'Recompute requested ✓') : 'Recompute with my decisions') + '</button>' +
       '<div class="c">' + dn + ' of ' + all.length + ' review items decided by you' + (job.finished_at ? ' · last recompute ' + esc(ago2(job.finished_at)) + (job.summary ? ': ' + esc(job.summary) : '') : '') + (job.note ? ' · ' + esc(job.note) : '') + '</div>' + (I.docx_path ? '<div class="c">Word version: ' + esc(I.docx_path) + '</div>' : '') + '</div></div>';
@@ -1220,6 +1230,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
   })();
   // ---------- home (starting page) ----------
   function homeLoad() {
+    if (!S.gt.pages && !S.gt.pagesLoading) { S.gt.pagesLoading = true; fetch('tables/pages.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { S.gt.pages = j; if (S.tab === 'home') renderHome(); }).catch(function () {}); }
     if (!S.gt.idx && !S.gt.loading && !S.gt.err) { S.gt.loading = true; fetch('tables/index.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { S.gt.idx = j; S.gt.loading = false; if (S.tab === 'home') renderHome(); else if (S.tab === 'gt') renderGT(); }).catch(function (e) { S.gt.loading = false; if (S.tab === 'gt') renderGT(); }); }
     if (!S.fq.d && !S.fq.loading && !S.fq.err) { S.fq.loading = true; fetch('freq/freq.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) { S.fq.d = j; S.fq.loading = false; if (S.tab === 'home') renderHome(); else if (S.tab === 'fq') renderFQ(); }).catch(function (e) { S.fq.loading = false; S.fq.err = String(e && e.message || e); if (S.tab === 'fq') renderFQ(); }); }
   }
@@ -1252,7 +1263,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
       card('out', '1 · Outreach', 'Conversations', open, 'open', ['<b>' + cnt('replied') + '</b> our move · <b>' + cnt('waiting') + '</b> waiting for them', '<b>' + cnt('drafted') + '</b> drafts ready · <b>' + cnt('todo') + '</b> not contacted'], 'Open outreach') +
       card('trk', '2 · Tracker', 'Submissions and replies', kEx, 'examples submitted', ['Replies, Kobo submissions, pre-identified examples', 'and the GAIN 2026 dashboard'], 'Open tracker') +
       card('rev', '3 · Data review', 'Duplicates and threshold', all.length ? dn : null, 'of ' + (all.length || '…') + ' decided', ['<b>' + ex + '</b> excluded by you', 'Anything you have not moved stays in GAIN'], 'Open data review') +
-      card('gt', '4 · GAIN tables', 'Tables 2026', I ? I.tables.length : null, 'tables', ['<b>' + num(ge.kept) + '</b> of ' + num(ge.export) + ' examples kept', 'Print layout, page by page, with charts'], 'Open tables') +
+      card('gt', '4 · GAIN tables', 'Tables 2026', I ? I.tables.length : null, 'tables', ['<b>' + num(ge.kept) + '</b> of ' + num(ge.export) + ' examples kept', (S.gt.pages ? '<b>' + S.gt.pages.y2026.total + '</b> print pages (' + (S.gt.pages.diff.total >= 0 ? '+' : '') + S.gt.pages.diff.total + ' vs GAIN Tables 2025)' : 'Print layout, page by page, with charts')], 'Open tables') +
       card('fq', '5 · Frequencies', '2026 vs earlier years', S.fq.d ? nAl : null, 'variables coded differently', ['Every variable, 2021–2026, by year', F ? 'Other checks: <b>' + F.fix + '</b> fix · <b>' + F.check + '</b> check' : ''], 'Open frequencies') +
       '</div>';
     h += '<div class="hfoot"><button class="linkbtn" data-view="tables/print.html" data-vt="GAIN tables 2026: print layout">Open the print layout</button> · <button class="linkbtn" data-tab="out" id="hSync">Sync with Outlook (Outreach tab)</button></div>';

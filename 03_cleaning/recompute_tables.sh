@@ -42,4 +42,5 @@ for sub in "10 Data/01 Analysis Ready Files" "08 Output/13 Export Tables"; do
   for f in "$Y/$sub"/*; do for t in 1 2 3 4; do cp "$f" "$B/$sub/" 2>/dev/null && break; sleep 3; done; done
 done
 grep -E "2026 examples|Dropped|Examples by year" "$WORK/clean.log"
-python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/add_back.py" "$DESK/tables"   # Close bar on every sub-page
+python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/add_back.py" "$DESK/tables"
+python3 "$B/09 Dissemination/GAIN 2026 Outreach Desk/pages_vs_2025.py" "$DESK/tables" || true   # 2 Dec 2026: print pages against GAIN Tables 2025 (portal)   # Close bar on every sub-page
