@@ -193,10 +193,10 @@ ar.2.12 <- flextable(t12) %>%
     "Several uses could be selected, so the uses add up to more than the number of examples or updates. At least one official use: any use other than 'not used for any official purpose' and 'don't know'. ",
     "Institution-led and CSO-led or other examples are not shown here. Former Tables 2.11, 2.12.a and 2.12.b. ", note_other), colwidths = ncol(t12)) %>%
   fontsize(size = 7, part = "footer") %>%
-  set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.12: Uses of the results of country-led examples reported or updated in ", survey_year),
+  set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.4: Uses of the results of country-led examples reported or updated in ", survey_year),
                                               props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
   autofit() %>% fix_border_issues()
 stopifnot(t12[[lab_n12b]][tr12[1]] == as.character(sum(new12b$lead12b == lab_country)))   # same country-led examples as 2.12.b
 if (bExport == 1){
-  save_as_html(ar.2.12, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.12.html")   # 2.12.b itself not exported (review V9)
+  save_as_html(ar.2.12, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.4.html")   # 2 Dec 2026 (Filip): placed after Table 2.3, numbered 2.4   # 2.12.b itself not exported (review V9)
 }

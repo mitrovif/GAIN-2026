@@ -48,8 +48,11 @@ group_roster <- group_roster %>%
 
 
 
+# 1 Dec 2026 (review note): 2025 is shown next to 2026, with a Total (PRO08C, the population covered, was first asked in GAIN 2025)
+years22 <- as.character(c(survey_year - 1, survey_year))
+
 aggregated_national <- group_roster %>%
-  filter(year == survey_year) %>% 
+  filter(year %in% as.numeric(years22)) %>% 
   filter(g_conled == 1) %>% 
   
   #Added line to remove unknown
@@ -81,7 +84,7 @@ aggregated_national <- group_roster %>%
 
 # Step 2: Prepare the data for Institutional Examples (g_conled == 2 or g_conled == 3)
 aggregated_institutional <- group_roster %>%
-  filter(year == survey_year) %>% 
+  filter(year %in% as.numeric(years22)) %>% 
   filter(g_conled %in% c(2, 3)) %>%
   
   #Added line to remove unknown
@@ -118,7 +121,9 @@ aggregated_data <- bind_rows(aggregated_national, aggregated_institutional) %>%
       levels = c("Using the Recommendations", "Not using the Recommendations and other*")
     )
   ) %>%
-  select(`Example Lead`, `Use of Recommendations`, `Population type`, all_of(as.character(survey_year))) %>%
+  mutate(across(any_of(years22), ~ replace_na(.x, 0))) %>%
+  select(`Example Lead`, `Use of Recommendations`, `Population type`, all_of(years22)) %>%
+  mutate(Total = rowSums(across(all_of(years22)))) %>%
   arrange(
     `Example Lead`,
     `Use of Recommendations`,
@@ -139,7 +144,7 @@ ar.2.2 <- flextable(aggregated_data) %>%
   merge_v(j = ~ `Use of Recommendations`) %>%  
   set_header_labels(`Example Lead` = "Example lead", `Use of Recommendations` = "Use of the Recommendations", `Population type` = "Population covered") %>%   # 2026 fix
   bg(bg = "#f4cccc", j = as.character(survey_year)) %>%   
-  # bg(bg = "#c9daf8", j = ~ Total) %>%   
+  bg(bg = "#c9daf8", j = ~ Total) %>%   # 1 Dec 2026: Total column (2025 and 2026)
   border_outer(border = fp_border(color = "black", width = 2)) %>%  # Outer border
   border_inner_h(border = fp_border(color = "gray", width = 0.5)) %>%  # Inner borders
   fontsize(size = 10, part = "header") %>%
@@ -173,15 +178,16 @@ ar.2.2 <- flextable(aggregated_data) %>%
   # Footer details
   add_footer_row(
     # 2026 fix: no capitals ("NOT"), no stray code text (`Population type`), no Annual Report claim
-    values = paste0(notes("Examples reported in", paste0(survey_year), "whose main data source is a census, a survey or administrative data, by whether the source covers only refugees, IDPs or stateless persons or also the national population.",
-                          "Censuses are counted as including the national population.", note_inst_incl_cso), "\n", note_other),
+    values = paste0(notes("Examples reported in", paste0(years22[1], " and ", years22[2]), "whose main data source is a census, a survey or administrative data, by whether the source covers only refugees, IDPs or stateless persons or also the national population.",
+                          "Censuses are counted as including the national population.", note_inst_incl_cso, note_year,
+                          paste0("The question on the population covered was first asked in GAIN ", years22[1], ".")) , "\n", note_other),
     colwidths = ncol(aggregated_data)
   ) %>%
   fontsize(size = 7, part = "footer") %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.2: Inclusion of national population in reported census, survey and administrative data examples in ", survey_year),
+        paste0("Table 2.2: Inclusion of national population in reported census, survey and administrative data examples, ", span(survey_year - 1)),   # 1 Dec 2026: 2025 added
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,

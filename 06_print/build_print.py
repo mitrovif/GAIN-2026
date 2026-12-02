@@ -245,7 +245,7 @@ def sentence_case(s):
 
 
 TABLE_EXACT = {"2.1": {"country": "National"},
-               "2.12": {"response plan or programme": "Response plan", "other official purpose": "Other official", "not used for an official purpose": "Not used officially",
+               "2.4": {"response plan or programme": "Response plan", "other official purpose": "Other official", "not used for an official purpose": "Not used officially",
                         "at least one official use (%)": "Share (%)", "examples or updates": "Examples / updates"}}   # 2 Dec 2026: short print headers
 CUR_TABLE = [None]
 

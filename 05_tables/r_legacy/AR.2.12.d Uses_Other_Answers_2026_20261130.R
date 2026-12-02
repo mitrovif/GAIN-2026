@@ -121,5 +121,7 @@ ar.2.12.d <- flextable(oth12d_table) %>%
 ar.2.12.d
 
 if (bExport == 1){
-  save_as_html(ar.2.12.d, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.12.d.html")
+  # review 2 Dec 2026 (Filip): Table 2.12.d cut from the latest version, not exported
+
+  # save_as_html(ar.2.12.d, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.12.d.html")
 }
