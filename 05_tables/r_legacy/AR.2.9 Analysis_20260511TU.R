@@ -118,7 +118,7 @@ ar.2.9 <- flextable(mention_counts) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.9: Mentions of partner organizations in examples with partnerships, ", span(2021)),   # 2026 fix: says what is counted and the period
+        paste0("Table 2.10: Mentions of partner organizations in examples with partnerships, ", span(2021)),   # 2026 fix: says what is counted and the period
         props = fp_text(font.family = "Helvetica", font.size = 10)
       )
     )
@@ -129,5 +129,5 @@ ar.2.9
 
 
 if (bExport == 1){
-  save_as_html(ar.2.9, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.9.html") 
+  save_as_html(ar.2.9, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.10.html") 
 }

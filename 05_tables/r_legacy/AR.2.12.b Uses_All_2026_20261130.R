@@ -123,7 +123,7 @@ ar.2.12.b <- flextable(uses12b_table) %>%
     values = notes(
       "Table 2.12.b is new in GAIN 2026 and is not featured in the 2025 Annual Report.",
       paste0("The first block counts examples reported in ", survey_year, " that answered the question on the uses of their results (",
-             nrow(new12b), " examples, as in Table 2.11)."),
+             nrow(new12b), " examples, as in Table 2.5)."),
       paste0("The second block counts updates given in ", survey_year, " on examples first reported in GAIN from ", first_round12b,
              " to ", last_round12b, " (", nrow(upd12b), " updates on ", n_distinct(uses12b_updates$proj_code),
              " distinct examples, as in Table 2.12.a); the lead of an update is that of the respondent's organization.",

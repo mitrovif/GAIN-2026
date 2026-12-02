@@ -199,7 +199,7 @@ ar.2.7 <- flextable(combined_data) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),   # 2026 fix: period shown
+        paste0("Table 2.8: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),   # 2026 fix: period shown
         props = fp_text(font.family = "Helvetica", font.size = 10)
       )
     )
@@ -217,10 +217,10 @@ v5_long <- body_27 %>%
   rename(`Example lead` = `Example Lead`, `Challenge in applying the Recommendations` = `Implementation Challenge`) %>%
   arrange(factor(block, levels = c("Examples facing challenges in applying the Recommendations", "Types of challenge faced")))
 ar.2.7 <- lead_wide_ft(v5_long, "Challenge in applying the Recommendations", c("2024", "2025", "2026", "Total"),
-  paste0("Table 2.7: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),
+  paste0("Table 2.8: Overview of examples facing challenges with IRRS, IRIS and IROSS application, including types of challenges faced, ", span(2024)),
   paste0("Examples using the Recommendations that faced challenges in applying them, and the types of challenge faced, by example lead and year of reporting in GAIN. ",
          "The question was first asked in 2023; the table shows 2024 onwards. Multiple-choice question for the types: an example can be counted in more than one row. ",
          "Institution-led examples include CSO-led or other examples. All examples: all examples using the Recommendations."))
 if (bExport == 1){
-  save_as_html(ar.2.7, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.7.html") 
+  save_as_html(ar.2.7, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.8.html") 
 }

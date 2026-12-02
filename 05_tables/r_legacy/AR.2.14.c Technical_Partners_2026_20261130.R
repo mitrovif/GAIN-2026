@@ -206,9 +206,9 @@ ar.2.9 <- flextable(t9) %>%
     "Partners named in at least five examples over the years or among the top ten for either type of support are listed. Other partners: examples naming only partners outside this list, each example counted once. ",
     "An example can name several partners, so the rows add up to more than the number of examples. Replaces Legacy Tables 2.9, 2.14.b and 2.14.c."), colwidths = ncol(t9)) %>%
   fontsize(size = 7, part = "footer") %>%
-  set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.9: Partner organizations named in examples with partnerships, ", span(2021), ", and partners giving financial or technical support in ", survey_year),
+  set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.10: Partner organizations named in examples with partnerships, ", span(2021), ", and partners giving financial or technical support in ", survey_year),
                                               props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
   autofit() %>% fix_border_issues()
 if (bExport == 1) {
-  save_as_html(ar.2.9, path = "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.9.html")   # review V8: replaces the 2.9 of AR.2.9; 2.14.b not exported
+  save_as_html(ar.2.9, path = "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.10.html")   # review V8: replaces the 2.9 of AR.2.9; 2.14.b not exported
 }

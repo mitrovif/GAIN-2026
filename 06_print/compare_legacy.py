@@ -180,7 +180,7 @@ P.append(("3", "2.3 + 2.4: policy use awareness by Recommendations and by main s
           "One table with two blocks (by Recommendations used, by main data source), leads as column groups. 34 rows become 11.",
           "13 number columns: fits a landscape page or the print at 7 pt. Alternative: only the All examples group in the print and the full table in the annex.",
           "Merge with leads as columns."))
-P.append(("4", "2.6: challenges in implementation, lead as columns", ["2.6"], pivot(load(sys.argv[4], "2.6") if len(sys.argv) > 4 else L["2.6"], ["2024", "2025", "2026", "Total"], "Proposal: Table 2.6 with lead as columns"), "lead as columns",
+P.append(("4", "2.6: challenges in implementation, lead as columns", ["2.6"], pivot(load(sys.argv[4], "2.7") if len(sys.argv) > 4 else L["2.6"], ["2024", "2025", "2026", "Total"], "Proposal: Table 2.6 with lead as columns"), "lead as columns",
           "Same numbers; the leads become column groups (Country-led, Institution-led, CSO-led or other, All examples), years under each. 44 rows become about 16; two pages become one.",
           "16 number columns at 7 pt. Option: show only 2026 and Total under each lead (8 columns) and keep years in the annex.",
           "Lead as columns."))
@@ -300,7 +300,7 @@ print("wrote", OUT, len(P), "proposals,", len(UND), "undetermined entries")
 
 # ---------------------------------------------------------------- one page per item and version (portal drop-downs)
 VERS = {"leg0": "Legacy (30 Nov)", "now": "Latest version", "v2": "Proposed change", "altA": "Alternative A (merged, house style)"}
-NOW_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8"], "7": ["2.9"], "8": ["2.9"], "9": ["2.4"], "10": ["6.1"]}
+NOW_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.7"], "5": ["2.8"], "6": ["2.9"], "7": ["2.10"], "8": ["2.10"], "9": ["2.4"], "10": ["6.1"]}   # 2 Dec 2026: 2.5-2.10 renumbered 2.6-2.11
 ALT_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8"], "7": ["2.9"], "8": ["2.9"], "9": ["2.12"], "10": ["6.1"]}
 def vpage(title, body):
     return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>{E(title)}</title><style>{CSS} body{{background:#fff}} .vh{{font:700 12px Arial;color:#555;margin:6px 8px}}</style></head>"

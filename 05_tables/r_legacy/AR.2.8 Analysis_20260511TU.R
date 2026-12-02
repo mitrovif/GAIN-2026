@@ -141,7 +141,7 @@ ar.2.8 <- flextable(final_table2) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.8: Overview of country-led examples with implementation partnerships, ", span(2021)),   # 2026 fix: period shown
+        paste0("Table 2.9: Overview of country-led examples with implementation partnerships, ", span(2021)),   # 2026 fix: period shown
         props = fp_text(font.family = "Helvetica", font.size = 10)
       )
     )
@@ -152,5 +152,5 @@ ar.2.8
 
 
 if (bExport == 1){
-  save_as_html(ar.2.8, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.8.html") 
+  save_as_html(ar.2.8, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.9.html") 
 }

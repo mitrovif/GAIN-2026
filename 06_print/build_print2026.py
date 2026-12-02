@@ -2026,6 +2026,9 @@ def t_2_12_w(t):
 # (build_print2026_legacy_text.py); no lead-as-columns, no 2.12.d/2.13/6.1/6.2 extras, 1.4.a keeps its name.
 # The regional profiles and everything else are the same in both versions.
 LEGACY = os.environ.get("GAIN_PRINT_VERSION", "").lower() == "legacy"
+# 2 Dec 2026 (Filip): other official purposes (2.11) moved after Table 2.4 as Table 2.5; 2.5-2.10 move down one.
+# Shown number -> key the draft texts, charts and settings below were written for.
+RENUM_IN = {"2.5": "2.11", "2.6": "2.5", "2.7": "2.6", "2.8": "2.7", "2.9": "2.8", "2.10": "2.9", "2.11": "2.10"} if LEGACY else {}
 LEG_IDS = {"2.2", "2.8", "2.12.c",
            "2.12.d", "2.13", "2.14.a", "4.2", "5.1", "5.2", "6.2"}
 LB = None
@@ -2060,9 +2063,9 @@ def footnote(t, has_chart):
     if ref:
         m = re.match(r"(Figure \d+), pg\. (\d+)", ref)
         what = (f"{m.group(1)} on page {m.group(2)}" if m else f"analysis on page {ref.replace('pg. ', '')}")
-        first = f"Table {t.id} supports {what} in the {L} Annual Report" + (" (replicated above)." if has_chart and m else ".")
+        first = f"Table {getattr(t, 'num', t.id)} supports {what} in the {L} Annual Report" + (" (replicated above)." if has_chart and m else ".")
     else:
-        first = f"Table {t.id} is not featured in the {L} Annual Report."
+        first = f"Table {getattr(t, 'num', t.id)} is not featured in the {L} Annual Report."
     f = re.sub(r"\s+", " ", t.footnote or "").strip()
     f = re.sub(r"\s*Source: GAIN[^.]*\.", "", f)
     f = re.sub(r"`([^`]*)`", r"\1", f)
@@ -3724,9 +3727,12 @@ def main():
     tables = []
     for meta in idx["tables"]:
         path = os.path.join(tdir, os.path.basename(meta.get("file") or f"ar.{meta['id']}.html"))
+        num = meta["id"]   # 2 Dec 2026: the number shown; the text, charts and settings stay keyed by the earlier number
+        meta = dict(meta, id=RENUM_IN.get(num, num))
         B.CUR_TABLE[0] = meta["id"]
         try:
             t = B.Table(meta, path)
+            t.num = num
             keep_last(t)
             if meta["id"] in LISTING:
                 as_listing(t, path)
@@ -3748,7 +3754,7 @@ def main():
         except Exception as e:
             FAILED.append((t.id, f"{type(e).__name__}: {e}"))
             qa(t.id, f"DRAFT TEXT NOT GENERATED ({type(e).__name__}: {e})")
-            key, paras, t._gen = f"[Key message for Table {t.id} to draft: the generator could not read this table]", ["[Body text to draft from the table figures.]"], False
+            key, paras, t._gen = f"[Key message for Table {getattr(t, 'num', t.id)} to draft: the generator could not read this table]", ["[Body text to draft from the table figures.]"], False
         t._key, t._paras = key, paras
         t._words = word_count(key, paras)
         lo, hi = (60, 100) if t.id in SHORT else (120, 220)
@@ -3880,7 +3886,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
                             sec = f'<div class="sech cond"><span class="big">Tables</span>Section {no}. {esc(nm)}</div>'
                         else:
                             sec = f'<div class="sech cond">Section {no}.<br>{esc(nm)}</div>'
-                    head = f'<h2 class="ttl">Table {t.id}: {esc(t.title)}</h2><div class="ref">{esc(ref)} <span class="ph">{esc(mark)}</span></div>'
+                    head = f'<h2 class="ttl">Table {getattr(t, 'num', t.id)}: {esc(t.title)}</h2><div class="ref">{esc(ref)} <span class="ph">{esc(mark)}</span></div>'
                     keyh = f'<p class="key">{rich(t._key)}</p>'
                     if t._svg or t._side[0]:
                         lft = "".join(f"<p>{rich(p)}</p>" for p in t._left)
@@ -3894,7 +3900,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
                     if t._pre[0]:
                         inner.append(t._pre[0])
                 else:
-                    inner.append(f'<div class="cont">Table {t.id} (continued)</div>')
+                    inner.append(f'<div class="cont">Table {getattr(t, 'num', t.id)} (continued)</div>')
                 if rs:
                     inner.append('<div class="tblock">' + render_table(t, rs, t._pt, t._pad, t._widths) + "</div>")
                 if lastp:
@@ -3973,7 +3979,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
         f = " ".join(t._foot)
         m = re.search(r"(\*?\s*(?:Errata|The method)[^*]*)", f)
         if m and re.search(r"revis|errata", m.group(1), re.I):
-            errs.append(f"<p><b>Table {t.id}:</b> {esc(m.group(1).strip(' *'))} <span class=\"ph\">[list the changed figures]</span></p>")
+            errs.append(f"<p><b>Table {getattr(t, 'num', t.id)}:</b> {esc(m.group(1).strip(' *'))} <span class=\"ph\">[list the changed figures]</span></p>")
     errs.append('<p><span class="ph">[Table x.y: list changes to 2021–' + str(L - 1) + ' figures, as in GAIN Tables 2025]</span></p>')
     rr = (f'<table class="rr"><tr><th>NSSs</th><th>Number of Countries</th><th>Number of NSOs/Line Ministries in NSS</th><th>Number of Individual Respondents from NSS</th></tr>'
           f'<tr><td>Contacted</td><td>[n]</td><td>[n]</td><td>[n]</td></tr><tr><td>Responded</td><td>[n]</td><td>[n]</td><td>[n]</td></tr></table>'

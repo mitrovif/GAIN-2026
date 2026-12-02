@@ -194,7 +194,7 @@ ar.2.5 <- flextable(merged_table) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.5: Components of IRRS, IRIS and IROSS most frequently used by example lead in ", survey_year),   # 2026 fix: now 2026 only, as the title says
+        paste0("Table 2.6: Components of IRRS, IRIS and IROSS most frequently used by example lead in ", survey_year),   # 2026 fix: now 2026 only, as the title says
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,
@@ -210,5 +210,5 @@ print(ar.2.5)
 
 
 if (bExport == 1){
-  save_as_html(ar.2.5, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.5.html") 
+  save_as_html(ar.2.5, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.6.html") 
 }

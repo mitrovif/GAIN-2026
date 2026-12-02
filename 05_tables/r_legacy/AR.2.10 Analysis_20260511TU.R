@@ -209,7 +209,7 @@ ar.2.10 <- flextable(aggregated_data) %>%
   set_caption(
     caption = as_paragraph(
       as_chunk(
-        paste0("Table 2.10: Expected length of time for implementation of examples, ", span(2021)),   # 2026 fix: the table covers all rounds
+        paste0("Table 2.11: Expected length of time for implementation of examples, ", span(2021)),   # 2026 fix: the table covers all rounds
         props = fp_text(
           font.family = "Helvetica",
           font.size   = 10,
@@ -229,5 +229,5 @@ ar.2.10
 
 
 if (bExport == 1){
-  save_as_html(ar.2.10, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.10.html") 
+  save_as_html(ar.2.10, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.11.html") 
 }
