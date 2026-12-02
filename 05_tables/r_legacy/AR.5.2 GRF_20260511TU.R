@@ -37,8 +37,8 @@ out_path            <- file.path(working_dir, "GRF06_roster_clean.xlsx")
 
 # ----------------------- Read datasets --------------------------------
 grf06 <- final_version_data
-main  <- read.xlsx(in_main_path)
-group <- read.xlsx(in_group_path)
+main  <- openxlsx::read.xlsx(in_main_path)   # 2 Dec 2026: CSO kept apart here (not merged into institution-led), as in the published 2024 and 2025 figures
+group <- openxlsx::read.xlsx(in_group_path)
 
 # --------------------- Create pindex2 ---------------------------------
 stopifnot("_parent_index" %in% names(grf06))
@@ -190,7 +190,7 @@ suppressPackageStartupMessages({
 in_clean <- file.path(working_dir, "GRF06_roster_clean.xlsx")
 
 # ---- Read ----
-grf <- read.xlsx(in_clean)
+grf <- openxlsx::read.xlsx(in_clean)   # 2 Dec 2026: no CSO merge in 5.2
 
 # ---- Safety: ensure needed vars ----
 stopifnot("GRF06" %in% names(grf) | "GRF06_num" %in% names(grf))
@@ -308,7 +308,7 @@ ar.5.2 <- flextable(tbl_rows) %>%
       # 2026 fix: header and note now give the same year
       notes("GAIN examples reported by organizations that hold GRF pledges on statistical inclusion, by whether the example is linked to one of those pledges and example lead.",
             paste0("* ", prev_yr, " figures as published in GAIN Tables 2025, entered by hand."),
-            "CSO-led or other examples are not included.")
+            "CSO-led or other examples are not included, as in the published 2024 and 2025 figures.")
     ),
     colwidths = ncol(tbl_rows)
   ) %>%

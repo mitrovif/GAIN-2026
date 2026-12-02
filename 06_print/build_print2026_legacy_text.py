@@ -1045,7 +1045,7 @@ def t_2_11(t):
     if not rows:
         raise LookupError("no PRO14B_use answers in the roster")
     one = lambda r, k: str(r.get(f"PRO14B_use.{k}", "")).strip() in ("1", "1.0")
-    lead = lambda r: {"1": "country", "1.0": "country", "2": "institution", "2.0": "institution", "3": "cso", "3.0": "cso"}.get(str(r.get("g_conled", "")).strip(), "")
+    lead = lambda r: {"1": "country", "1.0": "country", "2": "institution", "2.0": "institution", "3": "institution", "3.0": "institution"}.get(str(r.get("g_conled", "")).strip(), "")
     T = len(rows)
     used = [r for r in rows if any(one(r, k) for k, _ in USES)]
     cnt = lambda rs, k: sum(1 for r in rs if one(r, k))
@@ -1081,7 +1081,7 @@ def _num(r, col):
 
 
 def _lead(r):
-    return {"1": "country", "2": "institution", "3": "cso"}.get(str(r.get("g_conled", "")).strip().split(".")[0], "")
+    return {"1": "country", "2": "institution", "3": "institution"}.get(str(r.get("g_conled", "")).strip().split(".")[0], "")
 
 
 LEADS = (("country", "country-led"), ("institution", "institution-led"), ("cso", "CSO-led or other"))
@@ -1170,8 +1170,6 @@ def t_2_12_a(t):
         s2.append(f"Reporting to international bodies was more common for country-led examples ({pc(dc, len(sh['country'][0]))}) than for institution-led examples ({pc(di, len(sh['institution'][0]))})"
                   if dc / len(sh["country"][0]) > di / len(sh["institution"][0]) else
                   f"Reporting to international bodies was cited for {pc(dc, len(sh['country'][0]))} of updates on country-led examples and {pc(di, len(sh['institution'][0]))} on institution-led examples")
-    if not any(_lead(r) == "cso" for r in upd):
-        s2.append("No updates were given on CSO-led or other examples")
     y_, z_ = sum(1 for r in upd if _is1(r, "UPD04.Y")), sum(1 for r in upd if _is1(r, "UPD04.Z"))
     n_ex = len({v(r, "proj_code") for r in upd})
     s3 = [f"No official use was reported in {N(y_)} updates, and in {N(z_)} the respondent did not know how the results were used",
@@ -1471,9 +1469,10 @@ def t_2_14_c(t):
     key = (f"{cap(join(head[0]))} {verb} most often named as providing technical support to examples in {L} "
            f"({N(head[1])} examples{' each' if len(head[0]) > 1 else ''}), followed by {gphr(gs[1])}"
            + (f", and by {gphr(gs[2])}." if len(gs) > 2 else "."))
-    ol = next(c for c in t.cols if "cso" in c.lower())
+    ol = next((c for c in t.cols if "cso" in c.lower()), None)
     top = rs[0]
-    s = [f"Of the {N(V(t, base, 'Total'))} examples with technical support from at least one partner, {N(V(t, base, cl))} were country-led, {N(V(t, base, il))} institution-led and {N(V(t, base, ol))} CSO-led or other",
+    s = [f"Of the {N(V(t, base, 'Total'))} examples with technical support from at least one partner, {N(V(t, base, cl))} were country-led"
+         + (f", {N(V(t, base, il))} institution-led and {N(V(t, base, ol))} CSO-led or other" if ol else f" and {N(V(t, base, il))} institution-led"),
          f"Support from {_org(lab(top))} went mostly to " + ("country-led" if V(t, top, cl) > V(t, top, il) else "institution-led")
          + f" examples ({N(max(V(t, top, cl), V(t, top, il)))} of {N(V(t, top, 'Total'))})"]
     if len(gs) > 3:
@@ -2571,7 +2570,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 <p><b>Example leads:</b></p><ul>
 <li><b>Country-led:</b> Country-led data collection initiatives. Country-led examples include activities led by National Statistical Offices or another Government entity conducted in their national context, usually as part of the national statistical system.</li>
 <li><b>Institution-led:</b> Data collection led by international organizations without explicit country leadership.</li>
-<li><b>CSO-led or Other:</b> Data collection by civil society organizations (CSOs) or other entities. In GAIN {L}, most tables count these examples with institution-led examples; Tables 1.2, 2.3, 2.4 and 6.1 show them separately.</li></ul>
+<li><b>CSO-led or Other:</b> Data collection by civil society organizations (CSOs) or other entities. As in GAIN Tables 2025, the tables count these examples with institution-led examples; Table 5.2 leaves them out, as in the published 2024 and 2025 figures.</li></ul>
 <p><b>The Recommendations:</b> This term refers collectively to the International Recommendations on Refugee Statistics (IRRS), the International Recommendations on Internally Displaced Persons Statistics (IRIS), and the International Recommendations on Statelessness Statistics (IROSS) developed by EGRISS.</p>
 <p><b>Tools and Other:</b> In GAIN {L}, this category includes examples with data sources such as {esc(tools[0].upper() + tools[1:])}.</p>
 <p><b>Implementation phase:</b> Design/planning, implementation, completed, and, from GAIN {L}, ongoing or recurring activity <span class="ph">[to confirm]</span>.</p>

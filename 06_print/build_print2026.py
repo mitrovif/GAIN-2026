@@ -1071,7 +1071,7 @@ def _num(r, col):
 
 
 def _lead(r):
-    return {"1": "country", "2": "institution", "3": "cso"}.get(str(r.get("g_conled", "")).strip().split(".")[0], "")
+    return {"1": "country", "2": "institution", "3": "institution"}.get(str(r.get("g_conled", "")).strip().split(".")[0], "")
 
 
 LEADS = (("country", "country-led"), ("institution", "institution-led"), ("cso", "CSO-led or other"))
@@ -1160,8 +1160,6 @@ def t_2_12_a(t):
         s2.append(f"Reporting to international bodies was more common for country-led examples ({pc(dc, len(sh['country'][0]))}) than for institution-led examples ({pc(di, len(sh['institution'][0]))})"
                   if dc / len(sh["country"][0]) > di / len(sh["institution"][0]) else
                   f"Reporting to international bodies was cited for {pc(dc, len(sh['country'][0]))} of updates on country-led examples and {pc(di, len(sh['institution'][0]))} on institution-led examples")
-    if not any(_lead(r) == "cso" for r in upd):
-        s2.append("No updates were given on CSO-led or other examples")
     y_, z_ = sum(1 for r in upd if _is1(r, "UPD04.Y")), sum(1 for r in upd if _is1(r, "UPD04.Z"))
     n_ex = len({v(r, "proj_code") for r in upd})
     s3 = [f"No official use was reported in {N(y_)} updates, and in {N(z_)} the respondent did not know how the results were used",
@@ -1460,9 +1458,10 @@ def t_2_14_c(t):
     key = (f"{cap(join(head[0]))} {verb} most often named as providing technical support to examples in {L} "
            f"({N(head[1])} examples{' each' if len(head[0]) > 1 else ''}), followed by {gphr(gs[1])}"
            + (f", and by {gphr(gs[2])}." if len(gs) > 2 else "."))
-    ol = next(c for c in t.cols if "cso" in c.lower())
+    ol = next((c for c in t.cols if "cso" in c.lower()), None)
     top = rs[0]
-    s = [f"Of the {N(V(t, base, 'Total'))} examples with technical support from at least one partner, {N(V(t, base, cl))} were country-led, {N(V(t, base, il))} institution-led and {N(V(t, base, ol))} CSO-led or other",
+    s = [f"Of the {N(V(t, base, 'Total'))} examples with technical support from at least one partner, {N(V(t, base, cl))} were country-led"
+         + (f", {N(V(t, base, il))} institution-led and {N(V(t, base, ol))} CSO-led or other" if ol else f" and {N(V(t, base, il))} institution-led"),
          f"Support from {_org(lab(top))} went mostly to " + ("country-led" if V(t, top, cl) > V(t, top, il) else "institution-led")
          + f" examples ({N(max(V(t, top, cl), V(t, top, il)))} of {N(V(t, top, 'Total'))})"]
     if len(gs) > 3:
@@ -1949,11 +1948,11 @@ def t_2_7_w(t):
 def t_6_1_w(t):
     L = G["L"]
     tot = find(t, "^total$")
-    T, C, I, S = (_wv(t, tot, c, None) for c in ("All examples", "Country-led", "Institution-led", "CSO-led or other"))
+    T, C, I = (_wv(t, tot, c, None) for c in ("All examples", "Country-led", "Institution-led"))
     src = [(tx(lab(r)), _wv(t, r, "All examples", None)) for r in rows(t) if not is_total(r)]
     c_src = [(tx(lab(r)), _wv(t, r, "Country-led", None)) for r in rows(t) if not is_total(r)]
     i_src = [(tx(lab(r)), _wv(t, r, "Institution-led", None)) for r in rows(t) if not is_total(r)]
-    key = f"A total of {N(T)} future examples were reported in {L}: {N(C)} country-led, {N(I)} institution-led and {N(S)} CSO-led or other."
+    key = f"A total of {N(T)} future examples were reported in {L}: {N(C)} country-led and {N(I)} institution-led (including CSO-led and other examples)."
     p = para(f"Across all leads the most common planned main source is {ranked(src, 3)}",
              f"Country-led future examples rely most on {ranked(c_src, 2)}, institution-led ones on {ranked(i_src, 2)}")
     return key, [p]
@@ -3304,11 +3303,11 @@ def svg_dots(rows_, cats, W=128, per=None, d=3.4):
     """One dot per example (tracker style): filled blue country-led, teal institution-led, amber CSO/other;
     a hollow dot = not using the Recommendations. cats: [(label, predicate)]."""
     per = per or 16
-    lead_col = {"country": C_DARK, "institution": I_DARK, "cso": CSO_COL}
+    lead_col = {"country": C_DARK, "institution": I_DARK, "cso": I_DARK}   # 2 Dec 2026: CSO-led counted as institution-led
     lines = []
     for lab_, pred in cats:
         ex = [r for r in rows_ if pred(r)]
-        ex.sort(key=lambda r: (["country", "institution", "cso"].index(_lead(r)) if _lead(r) in ("country", "institution", "cso") else 3, not _is1(r, "PRO09")))
+        ex.sort(key=lambda r: ({"country": 0, "institution": 1, "cso": 1}.get(_lead(r), 3), not _is1(r, "PRO09")))
         lines.append((lab_, ex))
     lw, gap = 50, 0.5
     per = per if d == 3.4 else int((W - lw - 8) / (d + gap))
@@ -3333,8 +3332,8 @@ def svg_dots(rows_, cats, W=128, per=None, d=3.4):
     return "".join(o)
 
 
-DOT_KEY = ('<div class="pflg dotkey" style="font-size:6pt;line-height:1.5"><span class="d" style="background:%s"></span>Country-led<span class="d" style="background:%s"></span>Institution-led'
-           '<span class="d" style="background:%s"></span>CSO-led or other<span class="d hol"></span>Not using the Recommendations</div>') % (C_DARK, I_DARK, CSO_COL)
+DOT_KEY = ('<div class="pflg dotkey" style="font-size:6pt;line-height:1.5"><span class="d" style="background:%s"></span>Country-led<span class="d" style="background:%s"></span>Institution-led (incl. CSO-led)'
+           '<span class="d hol"></span>Not using the Recommendations</div>') % (C_DARK, I_DARK)
 
 
 def donut_recs(r26):
@@ -3345,10 +3344,8 @@ def donut_recs(r26):
     from collections import Counter
     rc = Counter(_rec_cat(r) for r in use)
     outer = [(cols[k][0], rc.get(k, 0), cols[k][1]) for k in cols]
-    lc = Counter(_lead(r) for r in use)
+    lc = Counter("institution" if _lead(r) == "cso" else _lead(r) for r in use)   # 2 Dec 2026: CSO-led counted as institution-led
     inner = [("Country-led", lc.get("country", 0), "#ee6b6b"), ("Institution-led", lc.get("institution", 0), "#62c9cf")]
-    if lc.get("cso"):
-        inner.append(("CSO-led or other", lc["cso"], CSO_COL))
     svg, _ = svg_donut(outer, inner, W=300, H=152, compact=True)
     return svg, len(use)
 
@@ -3937,7 +3934,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 <p><b>Example leads:</b></p><ul>
 <li><b>Country-led:</b> Country-led data collection initiatives. Country-led examples include activities led by National Statistical Offices or another Government entity conducted in their national context, usually as part of the national statistical system.</li>
 <li><b>Institution-led:</b> Data collection led by international organizations without explicit country leadership.</li>
-<li><b>CSO-led or Other:</b> Data collection by civil society organizations (CSOs) or other entities. In GAIN {L}, most tables count these examples with institution-led examples; Tables 1.2, 2.3, 2.4 and 6.1 show them separately.</li></ul>
+<li><b>CSO-led or Other:</b> Data collection by civil society organizations (CSOs) or other entities. As in GAIN Tables 2025, the tables count these examples with institution-led examples; Table 5.2 leaves them out, as in the published 2024 and 2025 figures.</li></ul>
 <p><b>The Recommendations:</b> This term refers collectively to the International Recommendations on Refugee Statistics (IRRS), the International Recommendations on Internally Displaced Persons Statistics (IRIS), and the International Recommendations on Statelessness Statistics (IROSS) developed by EGRISS.</p>
 <p><b>Tools and Other:</b> In GAIN {L}, this category includes examples with data sources such as {esc(tools[0].upper() + tools[1:])}.</p>
 <p><b>Implementation phase:</b> Design/planning, implementation, completed, and, from GAIN {L}, ongoing or recurring activity <span class="ph">[to confirm]</span>.</p>

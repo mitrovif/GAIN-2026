@@ -86,7 +86,7 @@ ar.2.15 <- flextable(fin_table15) %>%
              nrow(fin_base15), " examples)."),
       "Several sources could be selected, so the sources add up to more than the number of examples.",
       paste0("In addition, ", n_donors15, " examples answered the open question asking which donors or funding institutions were involved."),
-      "Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other) and by use of the Recommendations.",
+      "Examples are disaggregated by example lead (country-led, institution-led; institution-led includes CSO-led and other examples) and by use of the Recommendations.",
       note_leads, note_recs), "\n", note_other),
     colwidths = ncol(fin_table15)
   ) %>%

@@ -109,6 +109,17 @@ group_roster_file2 <- file.path(working_dir, "analysis_ready_group_roster2.xlsx"
 message("group_roster exists: ",  file.exists(group_roster_file))
 message("group_roster2 exists: ", file.exists(group_roster_file2))
 
+# 2 Dec 2026 (Filip): as in GAIN Tables 2021-2025, CSO-led or other examples are counted as institution-led in every
+# table (lead code 3 -> 2 when a table script reads the analysis-ready files; the cleaned files keep code 3).
+# Future examples (group_roster2) use the respondent's organization type LOC01, recoded the same way. Set merge_cso <- FALSE to show CSO-led separately again.
+merge_cso <- TRUE
+cso_to_inst <- function(d, file = "") {
+  if (!merge_cso || !is.data.frame(d)) return(d)
+  if ("g_conled" %in% names(d)) d$g_conled[d$g_conled %in% c(3, "3")] <- 2
+  if (grepl("group_roster2", file) && "LOC01" %in% names(d)) d$LOC01[d$LOC01 %in% c(3, "3")] <- 2
+  d
+}
+read.xlsx <- function(xlsxFile, ...) cso_to_inst(openxlsx::read.xlsx(xlsxFile, ...), as.character(xlsxFile))
 group_roster  <- read.xlsx(group_roster_file)
 group_roster2 <- read.xlsx(group_roster_file2)
 
@@ -163,7 +174,7 @@ gain_region <- function(x) {
 
 # Shared footnote sentences
 note_recs  <- "IRRS: International Recommendations on Refugee Statistics; IRIS: International Recommendations on Internally Displaced Persons Statistics; IROSS: International Recommendations on Statelessness Statistics (together, the Recommendations)."
-note_leads <- "Country-led examples are led by a national statistical office or another part of the national statistical system; institution-led examples are led by an international organization; CSO-led or other examples are led by a civil society organization (CSO) or another entity."
+note_leads <- "Country-led examples are led by a national statistical office or another part of the national statistical system; institution-led examples are led by an international organization, a civil society organization (CSO) or another entity (as in GAIN Tables 2025, CSO-led and other examples are counted as institution-led)."
 note_inst_incl_cso <- "Institution-led examples include CSO-led or other examples."
 note_other <- "* 'Not using the Recommendations and other' also includes examples where the respondent did not know or did not report whether the Recommendations were used."
 note_tools <- "** Tools and Other: strategy, guidance/toolkit, workshop/training and other."

@@ -110,8 +110,8 @@ ar.2.13 <- flextable(upd13_table) %>%
       paste0("Current status was asked only when progress was reported (", n_prog13,
              " updates), and the change of end year only when the example was not completed (", n_asked_end13, " updates)."),
       "Each update has one answer per question, so the answers in each group of columns add up to no more than the number of updates.",
-      "Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other) and by the GAIN round in which they were first reported; the lead of an update is that of the respondent's organization.",
-      if (no_cso13) "No updates were given on CSO-led or other examples." else NULL,
+      "Examples are disaggregated by example lead (country-led, institution-led; institution-led includes CSO-led and other examples) and by the GAIN round in which they were first reported; the lead of an update is that of the respondent's organization.",
+      if (no_cso13 && !merge_cso) "No updates were given on CSO-led or other examples." else NULL,
       note_leads),
     colwidths = ncol(upd13_table)
   ) %>%

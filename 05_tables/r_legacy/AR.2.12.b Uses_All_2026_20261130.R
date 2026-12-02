@@ -191,7 +191,7 @@ ar.2.12 <- flextable(t12) %>%
     "updates given in ", survey_year, " on country-led examples first reported in earlier rounds (second block, by round), and both together (third block). ",
     "Uses: national or sub-national strategy, plan or policy; law or regulation; decisions on budget or funding; reporting to international bodies, for example SDG or Global Compact on Refugees reporting; humanitarian or development response plan or programme; other official purpose; not used for any official purpose, as far as the respondent knows; don't know. ",
     "Several uses could be selected, so the uses add up to more than the number of examples or updates. At least one official use: any use other than 'not used for any official purpose' and 'don't know'. ",
-    "Institution-led and CSO-led or other examples are not shown here. Replaces Legacy Tables 2.11, 2.12.a and 2.12.b. ", note_other), colwidths = ncol(t12)) %>%
+    "Institution-led examples (including CSO-led and other examples) are not shown here. Replaces Legacy Tables 2.11, 2.12.a and 2.12.b. ", note_other), colwidths = ncol(t12)) %>%
   fontsize(size = 7, part = "footer") %>%
   set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.4: Uses of the results of country-led examples reported or updated in ", survey_year),
                                               props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%

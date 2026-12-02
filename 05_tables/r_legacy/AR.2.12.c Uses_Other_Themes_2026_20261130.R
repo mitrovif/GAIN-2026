@@ -63,7 +63,6 @@ oth12c_table <- tibble(
   theme = themes12c,
   n_c   = cnt12c(new12c, "c"),
   n_i   = cnt12c(new12c, "i"),
-  n_o   = cnt12c(new12c, "o"),
   n_t   = cnt12c(new12c),
   u_c   = cnt12c(upd12c, "c"),
   u_i   = cnt12c(upd12c, "i"),
@@ -102,13 +101,13 @@ if (contr12c$new_coded != contr12c$new_x || contr12c$upd_coded != contr12c$upd_x
 ar.2.12.c <- flextable(oth12c_table) %>%
   set_header_labels(
     theme = "Theme",
-    n_c = "Country-led", n_i = "Institution-led", n_o = "CSO-led or other", n_t = "Total",
+    n_c = "Country-led", n_i = "Institution-led", n_t = "Total",
     u_c = "Country-led", u_i = "Institution-led", u_t = "Total",
     all = "All"
   ) %>%
   add_header_row(
     values = c("", head_new12c, head_upd12c, ""),
-    colwidths = c(1, 4, 3, 1)
+    colwidths = c(1, 3, 3, 1)
   ) %>%
   theme_vanilla() %>%
   fontsize(size = 10, part = "all") %>%
@@ -117,14 +116,14 @@ ar.2.12.c <- flextable(oth12c_table) %>%
   align(part = "header", i = 1, align = "center") %>%
   autofit() %>%
   width(j = 1, width = 2.4) %>%
-  width(j = 2:8, width = 0.8) %>%
-  width(j = 9, width = 0.7) %>%
+  width(j = 2:7, width = 0.8) %>%
+  width(j = 8, width = 0.7) %>%
   border_outer(border = fp_border(color = "black", width = 2)) %>%
   border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
   fontsize(size = 10, part = "header") %>%
   fontsize(size = 10, part = "body") %>%
-  bg(bg = "#c9daf8", j = c(5, 8), part = "body") %>%
-  bold(j = 9, part = "body") %>%
+  bg(bg = "#c9daf8", j = c(4, 7), part = "body") %>%
+  bold(j = 8, part = "body") %>%
   bold(i = total_row12c, part = "body") %>%
   add_footer_row(
     values = notes(
@@ -136,8 +135,8 @@ ar.2.12.c <- flextable(oth12c_table) %>%
       "Each answer has one theme, so the themes add up to the number of answers.",
       paste0("'Not a use or no information' covers placeholders, answers left blank and answers that describe no use yet (",
              in_words12c(n_none_new12c, n_none_upd12c)[1], " on new examples and ", in_words12c(n_none_new12c, n_none_upd12c)[2], " on updates)."),
-      paste0("Examples are disaggregated by example lead (country-led, institution-led, CSO-led or other); the lead of an update is that of the respondent's organization.",
-             if (no_cso_upd12c) " No updates on CSO-led or other examples described an other official purpose." else ""),
+      paste0("Examples are disaggregated by example lead (country-led, institution-led; institution-led includes CSO-led and other examples); the lead of an update is that of the respondent's organization.",
+             if (no_cso_upd12c && !merge_cso) " No updates on CSO-led or other examples described an other official purpose." else ""),
       note_leads),
     colwidths = ncol(oth12c_table)
   ) %>%
