@@ -207,14 +207,34 @@ heading_row <- function(df, text) {
 # black outer frame, black rule under the header, thin grey lines between rows, no vertical lines.
 # The merged version is kept in "GAIN Tables 2026 Alternative A (merged)".
 # ======================================================
+# House style (2 Dec 2026, Filip: polish S1): the print look in the Word file and the portal too, as in GAIN Tables 2025.
+# Avenir Next, teal #62c9cf header with navy text, no frame, thin grey rules, a navy rule under the header and at the
+# end of the table; one pink, one blue, one grey and one dark blue everywhere. The row colours kept in 1.1 and 1.2 stay.
+s1_navy <- "#1D2C5B"
+s1_map <- c("#4CC3C9" = "#62C9CF", "#F4CCCC" = "#F3CCCC", "#C9DAF8" = "#DDE8F8", "#D9D9D9" = "#E4E6EA", "#BEBEBE" = "#E4E6EA",
+            "GRAY" = "#E4E6EA", "GREY" = "#E4E6EA", "#3B71B3" = "#3B6FC0", "#3B71B9" = "#3B6FC0")
+s1_recolour <- function(ft, part) {
+  m <- tryCatch(ft[[part]]$styles$cells$background.color$data, error = function(e) NULL)
+  if (is.null(m) || !length(m)) return(ft)
+  u <- toupper(m); hit <- !is.na(u) & u %in% names(s1_map)
+  m[hit] <- unname(s1_map[u[hit]])
+  ft[[part]]$styles$cells$background.color$data <- m
+  ft
+}
 legacy_borders <- function(ft) {
   if (!inherits(ft, "flextable")) return(ft)
-  ft %>%
+  ft <- s1_recolour(ft, "header"); ft <- s1_recolour(ft, "body")
+  ft <- ft %>%
+    font(fontname = "Avenir Next", part = "all") %>%
+    color(part = "header", color = s1_navy) %>%
     border_remove() %>%
-    border_inner_h(part = "all", border = fp_border(color = "gray", width = 0.5)) %>%
-    hline_bottom(part = "header", border = fp_border(color = "black", width = 1)) %>%
-    border_outer(part = "all", border = fp_border(color = "black", width = 2)) %>%
+    border_inner_h(part = "body", border = fp_border(color = "#D9DEE7", width = 0.5)) %>%
+    hline_bottom(part = "header", border = fp_border(color = s1_navy, width = 1.5)) %>%
+    hline_bottom(part = "body", border = fp_border(color = s1_navy, width = 1.5)) %>%
     fix_border_issues()
+  if (nrow_part(ft, "header") > 1) ft <- hline(ft, i = seq_len(nrow_part(ft, "header") - 1), part = "header", border = fp_border(color = "#FFFFFF", width = 1))
+  ft <- tryCatch({ if (!is.null(ft$caption$value) && "font.family" %in% names(ft$caption$value)) ft$caption$value$font.family <- "Avenir Next"; ft }, error = function(e) ft)
+  ft
 }
 # Leads as columns (version 2 review, 1 Dec 2026: V3, V5, V10). long: one row per lead x label (x block), columns
 # `Example lead`, the label column `lab`, optional `block` (sub-heading rows), and the value columns `vals`.
