@@ -2814,28 +2814,37 @@ def _fig_2_3(t, mx):   # strip: known policy use, by lead and by Recommendations
     return "".join(o), y + 1, W
 
 
-def _fig_2_7(t, mx):   # strip (shown as 2.8): one chart, 2026 bars ranked with last year's value marked on each bar and the change
+def _fig_2_7(t, mx):   # strip (shown as 2.8): one chart showing how each challenge moved, last year to this year
     L, A = str(G["L"]), "All examples"; P = str(int(L) - 1); W = 178; o = []; y = 4
-    it = sorted([(lab(r), int(_wv(t, r, L, A)), int(_wv(t, r, P, A))) for r in rows(t) if lab(r).lower().startswith(("lack", "organiz"))], key=lambda x: -x[1])
+    it = sorted([(lab(r), int(_wv(t, r, L, A)), int(_wv(t, r, P, A))) for r in rows(t) if lab(r).lower().startswith(("lack", "organiz"))], key=lambda x: (-x[1], x[2]))
     short = lambda s: s.replace(" (on how to implement)", "").replace(" (not sufficient methodological information)", "").replace(" and capacity building opportunities", " and capacity building").replace(" opportunities", "")
-    o.append(SF.kicker(0, y, f"Which challenges examples face, {L}, and the change from {P}"))
-    y += 3.5
-    o.append(f'<rect x="56" y="{y - 1.6}" width="5" height="2.2" rx="1.1" fill="{SF.NAVY}"/>' + SF.T(62.5, y + .4, str(L), 2.1)
-             + f'<line x1="76" y1="{y - 2}" x2="76" y2="{y + .9}" stroke="{SF.INK}" stroke-width=".45"/>' + SF.T(77.5, y + .4, f"{P} level", 2.1)
-             + SF.T(W, y + .4, f"change from {P}", 2.1, 700, SF.CR, "end"))
-    y += 3.5; mxa = max(max(v, p) for _, v, p in it) or 1; bw = 92
+    o.append(SF.kicker(0, y, f"How each challenge moved, {P} to {L}"))
+    x0, x1 = 58, 160; mxa = max(max(v, p) for _, v, p in it) or 1
+    X = lambda v: x0 + (x1 - x0) * v / mxa
+    y += 3.6
+    o.append(SF.dot(x0, y - .7, .95, fill=SF.GR) + SF.T(x0 + 2, y, P, 2.1) + SF.dot(x0 + 12, y - .7, .95, fill=SF.CR) + SF.T(x0 + 14, y, L, 2.1)
+             + SF.T(W, y, "change", 2.1, 700, SF.CR, "end"))
+    y += 2.2
+    for g in range(0, mxa + 1, 5 if mxa > 10 else 2):
+        o.append(f'<line x1="{X(g):.1f}" y1="{y}" x2="{X(g):.1f}" y2="{y + len(it) * 5.6 + .6:.1f}" stroke="#e3e8f0" stroke-width=".25"/>'
+                 + SF.T(X(g), y + len(it) * 5.6 + 3.4, str(g), 1.9, 400, SF.MUT, "middle"))
+    y += 1.4
     for k, (nm, v, p) in enumerate(it):
-        col = SF.CR if k == 0 else SF.NAVY if k == 1 else "#9db3d9"
-        o.append(SF.T(54, y + 2.6, short(nm), 2.35, 700 if k < 2 else 400, SF.INK, "end"))
-        o.append(f'<rect x="56" y="{y}" width="{bw}" height="3.6" rx="1.8" fill="#eef1f6"/><rect x="56" y="{y}" width="{bw * v / mxa:.1f}" height="3.6" rx="1.8" fill="{col}"/>')
-        xp = 56 + bw * p / mxa
-        o.append(f'<line x1="{xp:.1f}" y1="{y - .9}" x2="{xp:.1f}" y2="{y + 4.5}" stroke="{SF.INK}" stroke-width=".45"/>')
-        o.append(SF.T(56 + bw * v / mxa + 1.6 if v >= p else xp + 1.6, y + 2.8, str(v), 2.5, 700, SF.NAVY))
+        cy = y + 2.2
+        o.append(SF.T(x0 - 3, cy + .9, short(nm), 2.35, 700 if k < 2 else 400, SF.INK, "end"))
+        up = v > p; c_line = SF.CR if up else SF.GR
+        o.append(f'<line x1="{X(p):.1f}" y1="{cy}" x2="{X(v):.1f}" y2="{cy}" stroke="{c_line}" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>')
+        if v != p:
+            ax = X(v) - (1.3 if up else -1.3)
+            o.append(f'<path d="M{ax:.2f},{cy - .9:.2f} L{X(v):.2f},{cy:.2f} L{ax:.2f},{cy + .9:.2f}" fill="none" stroke="{c_line}" stroke-width=".4"/>')
+        o.append(SF.dot(X(p), cy, 1.05, fill=SF.GR) + SF.dot(X(v), cy, 1.25, fill=SF.CR if k < 2 or up else SF.NAVY))
+        o.append(SF.T(X(max(v, p)) + 2.4, cy + .9, f"{p} → {v}", 2.2, 700, SF.NAVY))
         dv = v - p
-        o.append(SF.T(W, y + 2.8, (f"+{dv}" if dv > 0 else str(dv) if dv < 0 else "0"), 2.6, 700, SF.CR if dv > 0 else SF.MUT, "end"))
+        o.append(SF.T(W, cy + .9, (f"+{dv}" if dv > 0 else str(dv) if dv < 0 else "0"), 2.6, 700, SF.CR if dv > 0 else SF.MUT, "end"))
         y += 5.6
-    o.append(SF.T(0, y + 2.4, "Examples using the Recommendations; an example can report more than one challenge.", 2.1, 400, SF.MUT))
-    return "".join(o), y + 4, W
+    y += 4.4
+    o.append(SF.T(0, y + 1.6, "Examples using the Recommendations; an example can report more than one challenge.", 2.1, 400, SF.MUT))
+    return "".join(o), y + 3, W
 
 def _fig_4_2(t, mx):   # strip: from seeing EGRISS publications to an impact
     L = str(G["L"]); W = 178; o = []; y = 4
@@ -3205,25 +3214,56 @@ def _board(x0, y0, Wb, Hb, n, mode, col, uid):
     return "".join(o)
 
 
-def _fig_2_2b(t, mx):   # strip: four boards, country-led and institution-led, apart and together
-    L = str(G["L"]); W = 178; o = []
-    o.append(SF.kicker(0, 3.5, f"Examples using the Recommendations, {L}: counted apart, or together with the national population"))
-    bw, bh, gap = 38, 12.5, 6.6
-    x = 0
+def _board_top(x0, y0, S, n, mode, col, rim, uid):
+    """Board seen from above, S mm square; pieces as shaded discs. 'apart': huddled in one corner block;
+    'together': spread evenly over the whole board, which is framed as one."""
+    N = 8; c = S / N; o = []
+    o.append(f'<defs><radialGradient id="pc{uid}" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#ffffff"/>'
+             f'<stop offset=".35" stop-color="{col}"/><stop offset="1" stop-color="{rim}"/></radialGradient></defs>')
+    o.append(f'<rect x="{x0 - 1.2:.2f}" y="{y0 - 1.2:.2f}" width="{S + 2.4:.2f}" height="{S + 2.4:.2f}" rx="1.6" fill="#14234c"/>')
+    for i in range(N):
+        for j in range(N):
+            o.append(f'<rect x="{x0 + i * c:.2f}" y="{y0 + j * c:.2f}" width="{c:.2f}" height="{c:.2f}" fill="{"#1f3266" if (i + j) % 2 else "#2a4180"}"/>')
+    if mode == "together":
+        o.append(f'<rect x="{x0 - .6:.2f}" y="{y0 - .6:.2f}" width="{S + 1.2:.2f}" height="{S + 1.2:.2f}" rx="1.1" fill="none" stroke="{col}" stroke-width=".55"/>')
+        cells = [(i, j) for j in range(N) for i in range(N)]
+        step = len(cells) / n if n else 1
+        cells = [cells[int(k * step)] for k in range(min(n, len(cells)))]
+    else:
+        side = 5   # a tight block in the corner, filled row by row
+        cells = [(i, j) for j in range(N) for i in range(side)][:n]
+        bh = (len(cells) + side - 1) // side
+        o.append(f'<rect x="{x0 + .25:.2f}" y="{y0 + .25:.2f}" width="{side * c - .5:.2f}" height="{bh * c - .5:.2f}" rx=".8" fill="none" stroke="{col}" stroke-width=".35" stroke-dasharray=".9 .6"/>')
+    r = c * .36
+    for i, j in cells:
+        cx, cy = x0 + (i + .5) * c, y0 + (j + .5) * c
+        o.append(f'<circle cx="{cx + .25:.2f}" cy="{cy + .3:.2f}" r="{r:.2f}" fill="#0b1430" opacity=".45"/>'
+                 f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" fill="url(#pc{uid})"/>'
+                 f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * .45:.2f}" fill="none" stroke="#ffffff" stroke-width=".12" opacity=".55"/>')
+    return "".join(o)
+
+
+def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institution-led; apart and together)
+    L = str(G["L"]); W = 46; o = []
+    o.append(SF.kicker(0, 3, f"Examples, {L}"))
+    o.append(SF.T(0, 6.4, "Counted apart, or together with", 2.0, 400, SF.INK) + SF.T(0, 8.8, "the national population", 2.0, 400, SF.INK))
+    S = 19.4; y = 12; k = 0
     for g, nm in ((["country"], "Country-led"), (["institution"], "Institution-led")):
         rr = [r for r in rows(t, g) if r.labs and r.labs[0].lower().startswith("using")]
         nat = int(sum(V(t, r, L) for r in rr if "national" in lab(r).lower())); only = int(sum(V(t, r, L) for r in rr if "only" in lab(r).lower()))
-        for v, mode, col, cap in ((only, "apart", "#f08a88", "Populations of interest only, counted apart"),
-                                  (nat, "together", "#7fd6da", "National population included, counted as one")):
-            c2 = "#e8615f" if mode == "apart" else "#2aa7ad"
-            o.append(SF.T(x, 12.4, str(v), 4.6, 700, c2) + SF.T(x + 9, 10.4, nm, 2.0, 700, SF.NAVY) + SF.T(x + 9, 12.6, "apart" if mode == "apart" else "with national population", 1.9, 400, SF.INK))
-            o.append(_board(x, 15, bw, bh, v, mode, col, f"{nm}{mode}"))
-            x += bw + (gap if mode == "apart" else gap + 2)
-    o.append(SF.T(0, 15 + bh + 3.6, "One piece per census, survey or administrative data example. Left of each pair: refugees, IDPs or stateless persons only, counted apart; right: the national population included, counted together as one.", 1.95, 400, SF.MUT))
-    return "".join(o), 15 + bh + 5, W
+        o.append(SF.T(0, y + 2.4, nm.upper(), 2.0, 700, SF.NAVY, ls=.15)); y += 4.4
+        for c_i, (v, mode, col, rim, c2, lab1) in enumerate(((only, "apart", "#f6a3a1", "#c8413f", "#e8615f", "apart"),
+                                                             (nat, "together", "#9be3e6", "#1f8f95", "#2aa7ad", "together"))):
+            x = c_i * (S + 4.6)
+            o.append(_board_top(x + 1.2, y + 1.2, S, v, mode, col, rim, f"{k}"))
+            o.append(SF.T(x + 1.2, y + S + 6.6, str(v), 4.6, 700, c2) + SF.T(x + 1.2 + len(str(v)) * 2.7 + 1, y + S + 6.2, lab1, 2.0, 400, SF.INK))
+            k += 1
+        y += S + 10
+    o.append(SF.T(0, y + 1, "One disc per example.", 1.9, 400, SF.MUT))
+    return "".join(o), y + 2.5, W
 
 
-STORY = {"2.2": ("strip", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
+STORY = {"2.2": ("col", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
          "5.2": ("strip", _fig_5_2), "1.5": ("col", _fig_1_5), "2.8": ("col", _fig_2_8)}
 # room left on each page today (mm, measured on the 2 Dec 2026 print): a strip may use this minus a margin
 STORY_ROOM = {"1.6": 81, "2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
