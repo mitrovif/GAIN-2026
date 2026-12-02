@@ -958,7 +958,7 @@ table.vov { border-collapse: collapse; width: 100%; font-size: var(--fs-s); } ta
     var a = P.y2026, b = P.y2025, d = P.diff, sg = function (x) { return (x > 0 ? '+' : '') + x; };
     var line = '<b>Print: ' + a.total + ' pages</b>, ' + (d.total >= 0 ? d.total + ' more' : (-d.total) + ' fewer') + ' than GAIN Tables 2025 (' + b.total + ' pages)';
     if (!full) return line;
-    var VT = S.gt.vers && S.gt.vers.pages_total; if (VT) line += ' · Legacy (30 Nov): ' + VT.leg0 + ' pages · latest version: ' + VT.now + ' pages · with the proposed changes for V4, V8 and V9 also in: about ' + VT.if_all_v2 + ' pages (' + (VT.if_all_v2 - b.total >= 0 ? '+' : '') + (VT.if_all_v2 - b.total) + ' vs 2025)';
+    var VT = S.gt.vers && S.gt.vers.pages_total; if (VT) line += ' · Legacy (30 Nov): ' + VT.leg0 + ' pages · latest version: ' + VT.now + ' pages · with the proposed change for V4 also in: about ' + VT.if_all_v2 + ' pages (' + (VT.if_all_v2 - b.total >= 0 ? '+' : '') + (VT.if_all_v2 - b.total) + ' vs 2025)';
     return '<div class="note">' + line + '. <span class="c">Tables ' + a.tables + ' pages (' + sg(d.tables) + '; ' + a.n_tables + ' tables against ' + b.n_tables + ' in 2025' +
       (a.two_page_tables.length ? '; over two pages: ' + a.two_page_tables.join(', ') : '') + ') · regional profiles ' + a.profiles + ' (' + sg(d.profiles) + ', new) · maps ' + a.maps + ' (' + sg(d.maps) + ') · annexes ' + a.annexes + ' (' + sg(d.annexes) + ')' +
       (a.new_tables.length ? ' · new tables: ' + a.new_tables.join(', ') : '') + (a.merged_away && a.merged_away.length ? ' · 2025 tables merged into others: ' + a.merged_away.join(', ') : '') + '</span></div>';

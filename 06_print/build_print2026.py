@@ -1972,6 +1972,35 @@ def t_2_14_b_w(t):
     return key, [p]
 
 
+def t_2_9_w(t):
+    L = str(G["L"])
+    part = [r for r in rows(t) if not re.search(r"^(other partners|examples naming)", lab(r).lower())]
+    ex = find(t, ["examples naming"])
+    top = sorted(((short_org(lab(r)), V(t, r, L)) for r in part), key=lambda x: -x[1])
+    tot = sorted(((short_org(lab(r)), V(t, r, "Total")) for r in part), key=lambda x: -x[1])
+    fin_ = sorted(((short_org(lab(r)), V(t, r, f"Financial support, {L}")) for r in part), key=lambda x: -x[1])
+    tec = sorted(((short_org(lab(r)), V(t, r, f"Technical support, {L}")) for r in part), key=lambda x: -x[1])
+    key = f"{top[0][0]} was the partner named most often in {L} ({N(top[0][1])} of {N(V(t, ex, L))} examples naming a partner), followed by {ranked(top[1:], 2)}."
+    p = para(f"Since 2021, the partners named most often have been {ranked(tot, 3)}",
+             f"In {L}, {tec[0][0]} was named most often for technical support ({N(tec[0][1])}) and {fin_[0][0]} for financial support ({N(fin_[0][1])})")
+    return key, [p]
+
+
+def t_2_12_w(t):
+    L = G["L"]
+    tots = [r for r in rows(t) if is_total(r)]
+    new, upd, allr = tots[0], tots[1], tots[-1]
+    n_col, o_col = "Examples or updates", "At least one official use"
+    uses = [(tx(c), V(t, new, c)) for c in t.cols if c not in (n_col, o_col, "At least one official use (%)") and not re.search(r"not used|don't know", c.lower())]
+    us = find(t, ["using the recommendations"], None)
+    key = (f"Of the {N(V(t, new, n_col))} country-led examples reported in {L} that answered the question, {N(V(t, new, o_col))} ({pc(V(t, new, o_col), V(t, new, n_col))}) "
+           f"were used, or are planned to be used, for at least one official purpose.")
+    p = para(f"The most common uses were {ranked(uses, 3)}",
+             f"Examples using the Recommendations reported an official use in {N(V(t, us, o_col))} of {N(V(t, us, n_col))} cases ({pc(V(t, us, o_col), V(t, us, n_col))})",
+             f"Updates on {N(V(t, upd, n_col))} country-led examples from earlier rounds reported an official use in {N(V(t, upd, o_col))} ({pc(V(t, upd, o_col), V(t, upd, n_col))})")
+    return key, [p]
+
+
 # ---------------------------------------------------------------------------
 # LEGACY VERSION (1 Dec 2026, Filip): GAIN_PRINT_VERSION=legacy builds the print from the Legacy R tables
 # ("GAIN Tables 2026 Legacy": one table per script, before the merges of 1 Dec 2026). The tables that differ
@@ -1979,7 +2008,7 @@ def t_2_14_b_w(t):
 # (build_print2026_legacy_text.py); no lead-as-columns, no 2.12.d/2.13/6.1/6.2 extras, 1.4.a keeps its name.
 # The regional profiles and everything else are the same in both versions.
 LEGACY = os.environ.get("GAIN_PRINT_VERSION", "").lower() == "legacy"
-LEG_IDS = {"2.2", "2.8", "2.9", "2.11", "2.12.a", "2.12.b", "2.12.c",
+LEG_IDS = {"2.2", "2.8", "2.12.c",
            "2.12.d", "2.13", "2.14.a", "4.2", "5.1", "5.2", "6.2"}
 LB = None
 if LEGACY:
@@ -1988,8 +2017,8 @@ if LEGACY:
     LB = _ilu.module_from_spec(_sp); _sp.loader.exec_module(LB)
     LEG_IDS = {k for k in LEG_IDS if k in LB.TEXT}
     TEXT.update({k: LB.TEXT[k] for k in LEG_IDS})
-    TEXT.update({"2.3": t_2_3_w, "2.7": t_2_7_w, "6.1": t_6_1_w, "2.14.b": t_2_14_b_w})   # version 2 review: leads as columns / merged (R)
-    CHARTED = ((CHARTED - LEG_IDS) | (LB.CHARTED & LEG_IDS)) - {"6.1", "2.3", "2.7", "2.14.b"}
+    TEXT.update({"2.3": t_2_3_w, "2.7": t_2_7_w, "6.1": t_6_1_w, "2.14.b": t_2_14_b_w, "2.9": t_2_9_w, "2.12": t_2_12_w})   # version 2 review: leads as columns / merged (R)
+    CHARTED = ((CHARTED - LEG_IDS) | (LB.CHARTED & LEG_IDS)) - {"6.1", "2.3", "2.7", "2.14.b", "2.9", "2.12"}
     SHORT = (SHORT - LEG_IDS) | (LB.SHORT & LEG_IDS)
     NOT_REPLICA = set()
     FORCE_NLAB = {}

@@ -300,7 +300,7 @@ print("wrote", OUT, len(P), "proposals,", len(UND), "undetermined entries")
 
 # ---------------------------------------------------------------- one page per item and version (portal drop-downs)
 VERS = {"leg0": "Legacy (30 Nov)", "now": "Latest version", "v2": "Proposed change", "altA": "Alternative A (merged, house style)"}
-NOW_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8", "2.14.a"], "7": ["2.14.b"], "8": ["2.9", "2.14.b"], "9": ["2.11", "2.12.a", "2.12.b"], "10": ["6.1"]}
+NOW_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8", "2.14.a"], "7": ["2.9"], "8": ["2.9"], "9": ["2.12"], "10": ["6.1"]}
 ALT_IDS = {"1": ["1.4.a"], "2": ["1.5"], "3": ["2.3"], "4": ["2.6"], "5": ["2.7"], "6": ["2.8"], "7": ["2.9"], "8": ["2.9"], "9": ["2.12"], "10": ["6.1"]}
 def vpage(title, body):
     return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>{E(title)}</title><style>{CSS} body{{background:#fff}} .vh{{font:700 12px Arial;color:#555;margin:6px 8px}}</style></head>"
@@ -320,8 +320,8 @@ for no, title, legs, prop, kind, what, issue, rec in P:
 # print pages per item: Legacy as on 30 Nov (first Legacy print), version 2 (actual once applied, else estimate)
 # print pages per item: Legacy (first Legacy print, 30 Nov), latest version (current print, actual), proposed change (actual when applied, else estimate)
 PAGES = {"v1": [3, 2, 2, False], "v2": [2, 1, 1, False], "v3": [2, 1, 1, False], "v4": [2, 2, 1, True], "v5": [2, 1, 1, False], "v6": [2, 2, 2, False],
-         "v7": [2, 1, 1, False], "v8": [2, 2, 1, True], "v9": [6, 6, 2, True], "v10": [1, 1, 1, False], "vu": [0, 0, 0, True]}
+         "v7": [2, 0, 0, False], "v8": [1, 1, 1, False], "v9": [6, 1, 1, False], "v10": [1, 1, 1, False], "vu": [0, 0, 0, True]}   # v7: 2.14.b/c now inside 2.9 (V8)
 json.dump({"versions": VERS, "avail": avail, "pages": {k: {"leg0": a, "now": n, "v2": b, "estimate": e} for k, (a, n, b, e) in PAGES.items()},
-           "pages_total": {"leg0": 58, "now": 53, "if_all_v2": 47, "note": "Legacy print as on 30 Nov: 58 pages; GAIN Tables 2025: 38 pages"}},
+           "pages_total": {"leg0": 58, "now": 47, "if_all_v2": 46, "note": "Legacy print as on 30 Nov: 58 pages; GAIN Tables 2025: 38 pages"}},
           open(os.path.join(rdir, "versions.json"), "w"), indent=1)
 print("version pages:", sum(len(v) for v in avail.values()))

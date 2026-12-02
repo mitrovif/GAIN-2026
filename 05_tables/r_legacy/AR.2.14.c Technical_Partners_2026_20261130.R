@@ -148,6 +148,67 @@ ar.2.14.b <- flextable(v7) %>% set_header_df(mapping = hdr14, key = "col_keys") 
   set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.14.b: Partners most often named as giving financial or technical support in ", survey_year),
                                               props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
   autofit() %>% fix_border_issues()
+# Review V8 (Filip, 2 Dec 2026): Table 2.9 takes the support columns of 2.14.b (financial and technical support, 2026) and
+# 2.14.b is no longer exported. The year columns now use the same partner names as the support columns: the partner
+# text of every year (PRO18) goes through harmonise14() (AR.2.14.0), so the 2026 column and the support columns agree and
+# more partners get figures for earlier years. One 2026 column only (no separate "named as a partner, 2026").
+yrs9 <- as.character(2021:survey_year)
+p9_roster <- read.xlsx(file.path(working_dir, "analysis_ready_group_roster.xlsx")) %>%
+  mutate(yr9 = as.character(coalesce(as.numeric(ryear), as.numeric(year))), txt9 = str_squish(coalesce(PRO18, ""))) %>%
+  filter(txt9 != "", yr9 %in% yrs9) %>% mutate(ex9 = row_number())
+p9_long <- p9_roster %>% mutate(partner = lapply(txt9, harmonise14)) %>% select(ex9, yr9, partner) %>% tidyr::unnest(partner, keep_empty = TRUE)
+p9_cnt <- p9_long %>% filter(!is.na(partner)) %>% distinct(ex9, yr9, partner) %>% count(partner, yr9) %>%
+  tidyr::pivot_wider(names_from = yr9, values_from = n, values_fill = 0)
+for (y in yrs9) if (!y %in% names(p9_cnt)) p9_cnt[[y]] <- 0L
+p9_cnt <- p9_cnt %>% mutate(Total = rowSums(across(all_of(yrs9))))
+sup9 <- function(cnt, p) { r <- cnt[cnt$partner == p, ]; if (nrow(r)) r$Total else 0 }
+p9_cnt$fin <- sapply(p9_cnt$partner, function(p) sup9(fin_counts, p))
+p9_cnt$tec <- sapply(p9_cnt$partner, function(p) sup9(tech_counts, p))
+# Published figures stay: for the five partners of GAIN Tables 2025 (UNHCR, IOM, JDC, UNFPA, World Bank) the years
+# before survey_year keep the keyword count of AR.2.9 (as published); harmonised names fill the other partners and survey_year.
+# p9_harm keeps the harmonised counts for the comparison note.
+p9_harm <- p9_cnt
+kw9 <- c("UNHCR" = "United Nations High Commissioner for Refugees (UNHCR)", "IOM" = "International Organization for Migration (IOM)",
+         "JDC" = "Joint Data Center on Forced Displacement (JDC)", "UNFPA" = "United Nations Population Fund (UNFPA)", "World Bank" = "World Bank")
+for (term in names(kw9)) {
+  r <- mention_counts[mention_counts$`Partner organization mentioned` == kw9[[term]], ]
+  if (nrow(r) == 1) for (y in setdiff(yrs9, as.character(survey_year))) if (y %in% names(r)) p9_cnt[[y]][p9_cnt$partner == kw9[[term]]] <- as.integer(r[[y]])
+}
+p9_cnt <- p9_cnt %>% mutate(Total = rowSums(across(all_of(yrs9))))
+diff9 <- p9_harm %>% select(partner, all_of(yrs9)) %>% tidyr::pivot_longer(-partner, values_to = "harm") %>%
+  inner_join(p9_cnt %>% select(partner, all_of(yrs9)) %>% tidyr::pivot_longer(-partner, values_to = "pub"), by = c("partner", "name")) %>%
+  filter(harm != pub)
+message("AR.2.9 (V8): published 2021-", survey_year - 1, " figures kept for the five 2025 partners; harmonised names would differ in ", nrow(diff9), " cells:")
+if (nrow(diff9)) for (k in seq_len(nrow(diff9))) message("   ", diff9$partner[k], " ", diff9$name[k], ": published ", diff9$pub[k], ", harmonised ", diff9$harm[k])
+listed9 <- p9_cnt %>% filter(Total >= 5 | partner %in% listed14) %>% arrange(desc(Total), desc(.data[[as.character(survey_year)]]), partner)
+# Other partners: examples whose named partners are all outside the list (or not recognised), counted once per example
+in_list9 <- p9_long %>% group_by(ex9, yr9) %>% summarise(hit = any(partner %in% listed9$partner), .groups = "drop")
+oth9 <- in_list9 %>% filter(!hit) %>% count(yr9)
+all9 <- p9_roster %>% count(yr9)
+yrow9 <- function(d) { v <- setNames(rep(0L, length(yrs9)), yrs9); v[d$yr9] <- d$n; v }
+oth_y9 <- yrow9(oth9); all_y9 <- yrow9(all9)
+t9 <- bind_rows(
+  listed9 %>% select(partner, all_of(yrs9), Total, fin, tec),
+  tibble(partner = "Other partners", !!!as.list(oth_y9), Total = sum(oth_y9),
+         fin = nrow(fin_long %>% filter(!partner %in% listed9$partner) %>% distinct(ex, g_conled)),
+         tec = nrow(tech_long %>% filter(!partner %in% listed9$partner) %>% distinct(ex, g_conled))),
+  tibble(partner = "Examples naming at least one partner", !!!as.list(all_y9), Total = sum(all_y9), fin = nrow(fin_ex14), tec = nrow(tech_ex14c))) %>%
+  rename(`Partner organization named` = partner, `Financial support, 2026` = fin, `Technical support, 2026` = tec)
+nr9 <- nrow(t9)
+ar.2.9 <- flextable(t9) %>%
+  theme_vanilla() %>% fontsize(size = 9, part = "all") %>% bold(part = "header") %>% bg(part = "header", bg = "#4cc3c9") %>%
+  align(j = 2:ncol(t9), align = "center", part = "all") %>%
+  bg(j = as.character(survey_year), bg = "#f4cccc", part = "body") %>% bg(j = "Total", bg = "#c9daf8", part = "body") %>%
+  bg(j = c("Financial support, 2026", "Technical support, 2026"), bg = "#fbeeee", part = "body") %>% bold(i = nr9, part = "body") %>%
+  add_footer_row(values = paste0(
+    "Number of examples with partnerships in which the partner was named, by year of reporting in GAIN, and in ", survey_year, " the number naming the partner as giving financial or technical support. ",
+    "Partner names were entered as free text and are harmonised across languages and acronyms with the same list in every year (for example, Banque Mondiale and Banco Mundial are counted as World Bank, and ACNUR as UNHCR), except that the five partners of GAIN Tables 2025 (UNHCR, IOM, JDC, UNFPA and World Bank) keep the published counts for the years before 2026. ",
+    "Partners named in at least five examples over the years or among the top ten for either type of support are listed. Other partners: examples naming only partners outside this list, each example counted once. ",
+    "An example can name several partners, so the rows add up to more than the number of examples. Former Tables 2.9, 2.14.b and 2.14.c."), colwidths = ncol(t9)) %>%
+  fontsize(size = 7, part = "footer") %>%
+  set_caption(caption = as_paragraph(as_chunk(paste0("Table 2.9: Partner organizations named in examples with partnerships, ", span(2021), ", and partners giving financial or technical support in ", survey_year),
+                                              props = fp_text(font.family = "Helvetica", font.size = 10)))) %>%
+  autofit() %>% fix_border_issues()
 if (bExport == 1) {
-  save_as_html(ar.2.14.b, path = "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.14.b.html")   # 2.14.c no longer exported
+  save_as_html(ar.2.9, path = "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.9.html")   # review V8: replaces the 2.9 of AR.2.9; 2.14.b not exported
 }

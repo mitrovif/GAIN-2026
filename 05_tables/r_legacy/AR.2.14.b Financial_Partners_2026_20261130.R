@@ -120,5 +120,7 @@ ar.2.14.b <- flextable(fin_table) %>%
 ar.2.14.b
 
 if (bExport == 1){
-  save_as_html(ar.2.14.b, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.14.b.html")
+  # review V8 (2 Dec 2026): merged into Table 2.9, not exported
+
+  # save_as_html(ar.2.14.b, path= "EGRISS GAIN Survey 2026/08 Output/13 Export Tables/ar.2.14.b.html")
 }

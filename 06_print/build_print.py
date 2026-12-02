@@ -244,7 +244,9 @@ def sentence_case(s):
     return " ".join(out)
 
 
-TABLE_EXACT = {"2.1": {"country": "National"}}
+TABLE_EXACT = {"2.1": {"country": "National"},
+               "2.12": {"response plan or programme": "Response plan", "other official purpose": "Other official", "not used for an official purpose": "Not used officially",
+                        "at least one official use (%)": "Share (%)", "examples or updates": "Examples / updates"}}   # 2 Dec 2026: short print headers
 CUR_TABLE = [None]
 
 
@@ -255,7 +257,7 @@ def disp(s, keep_case=False):
         return TABLE_EXACT[CUR_TABLE[0]][key]
     if key in EXACT:
         return EXACT[key]
-    if keep_case or re.fullmatch(r"20\d\d\*?", s):
+    if keep_case or re.fullmatch(r"20\d\d\*?", s) or CUR_TABLE[0] in ("2.9", "2.14.b") or re.search(r"\([A-Z]{2,}\)$", s):   # 2 Dec 2026: organization names keep their capitals
         return s
     s = re.sub(r"\bEGRISS Recommendations\b", "the Recommendations", s)
     s = re.sub(r"\s*:\s*$", "", s)
@@ -340,7 +342,9 @@ class Table:
         if years and len({y for y, _ in years}) == len(years):   # 1 Dec 2026: a year repeated under several leads (leads as column groups) keeps the R order
             tot = [i for c, i in zip(labels, vcols) if c.strip().lower() in ("total", "all years")]
             other = [i for c, i in zip(labels, vcols) if not YEAR.match(c) and i not in tot]
-            order = other + [i for _, i in sorted(years)] + tot
+            last_y = max(i for _, i in years)
+            after = [i for i in other if i > last_y and (not tot or i > max(tot))]   # 2 Dec 2026: columns after Total (e.g. support in 2026) stay at the end
+            order = [i for i in other if i not in after] + [i for _, i in sorted(years)] + tot + after
         order = self._rec_runs(order, cols, top)
         if order != vcols:
             before = ", ".join(cols[i] or "(blank)" for i in vcols)
