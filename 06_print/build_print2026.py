@@ -3260,14 +3260,13 @@ def _board_top(x0, y0, S, n, mode, col, rim, uid):
     """Board seen from above, S mm square; pieces as shaded discs. 'apart': huddled in one corner block;
     'together': spread evenly over the whole board, which is framed as one."""
     N = 8; c = S / N; o = []
-    o.append(f'<defs><radialGradient id="pc{uid}" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#ffffff"/>'
-             f'<stop offset=".35" stop-color="{col}"/><stop offset="1" stop-color="{rim}"/></radialGradient></defs>')
-    o.append(f'<rect x="{x0 - 1.2:.2f}" y="{y0 - 1.2:.2f}" width="{S + 2.4:.2f}" height="{S + 2.4:.2f}" rx="1.6" fill="#14234c"/>')
+    # 2 Dec 2026 (Filip: "align with the colour scheme in GAIN reports, not so fluorescent"): pale flat board, flat discs
+    o.append(f'<rect x="{x0 - 1.2:.2f}" y="{y0 - 1.2:.2f}" width="{S + 2.4:.2f}" height="{S + 2.4:.2f}" rx="1.2" fill="#ffffff" stroke="#c9d3e3" stroke-width=".25"/>')
     for i in range(N):
         for j in range(N):
-            o.append(f'<rect x="{x0 + i * c:.2f}" y="{y0 + j * c:.2f}" width="{c:.2f}" height="{c:.2f}" fill="{"#1f3266" if (i + j) % 2 else "#2a4180"}"/>')
+            o.append(f'<rect x="{x0 + i * c:.2f}" y="{y0 + j * c:.2f}" width="{c:.2f}" height="{c:.2f}" fill="{"#e6ebf2" if (i + j) % 2 else "#f3f6fb"}"/>')
     if mode == "together":
-        o.append(f'<rect x="{x0 - .6:.2f}" y="{y0 - .6:.2f}" width="{S + 1.2:.2f}" height="{S + 1.2:.2f}" rx="1.1" fill="none" stroke="{col}" stroke-width=".55"/>')
+        o.append(f'<rect x="{x0 - .6:.2f}" y="{y0 - .6:.2f}" width="{S + 1.2:.2f}" height="{S + 1.2:.2f}" rx="1.1" fill="none" stroke="{col}" stroke-width=".45"/>')
         cells = [(i, j) for j in range(N) for i in range(N)]
         step = len(cells) / n if n else 1
         cells = [cells[int(k * step)] for k in range(min(n, len(cells)))]
@@ -3275,13 +3274,13 @@ def _board_top(x0, y0, S, n, mode, col, rim, uid):
         side = 5   # a tight block in the corner, filled row by row
         cells = [(i, j) for j in range(N) for i in range(side)][:n]
         bh = (len(cells) + side - 1) // side
-        o.append(f'<rect x="{x0 + .25:.2f}" y="{y0 + .25:.2f}" width="{side * c - .5:.2f}" height="{bh * c - .5:.2f}" rx=".8" fill="none" stroke="{col}" stroke-width=".35" stroke-dasharray=".9 .6"/>')
+        o.append(f'<rect x="{x0 + .25:.2f}" y="{y0 + .25:.2f}" width="{side * c - .5:.2f}" height="{bh * c - .5:.2f}" rx=".8" fill="none" stroke="{col}" stroke-width=".3" stroke-dasharray=".9 .6"/>')
     r = c * .36
     for i, j in cells:
         cx, cy = x0 + (i + .5) * c, y0 + (j + .5) * c
-        o.append(f'<circle cx="{cx + .25:.2f}" cy="{cy + .3:.2f}" r="{r:.2f}" fill="#0b1430" opacity=".45"/>'
-                 f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" fill="url(#pc{uid})"/>'
-                 f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * .45:.2f}" fill="none" stroke="#ffffff" stroke-width=".12" opacity=".55"/>')
+        o.append(f'<circle cx="{cx + .15:.2f}" cy="{cy + .2:.2f}" r="{r:.2f}" fill="#1d2c5b" opacity=".12"/>'
+                 f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" fill="{col}" stroke="{rim}" stroke-width=".15"/>'
+                 f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r * .5:.2f}" fill="none" stroke="#ffffff" stroke-width=".14" opacity=".6"/>')
     return "".join(o)
 
 
@@ -3294,8 +3293,8 @@ def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institu
         rr = [r for r in rows(t, g) if r.labs and r.labs[0].lower().startswith("using")]
         nat = int(sum(V(t, r, L) for r in rr if "national" in lab(r).lower())); only = int(sum(V(t, r, L) for r in rr if "only" in lab(r).lower()))
         o.append(SF.T(0, y + 2.4, nm.upper(), 2.0, 700, SF.NAVY, ls=.15)); y += 4.4
-        for c_i, (v, mode, col, rim, c2, lab1) in enumerate(((only, "apart", "#f6a3a1", "#c8413f", "#e8615f", "apart"),
-                                                             (nat, "together", "#9be3e6", "#1f8f95", "#2aa7ad", "together"))):
+        for c_i, (v, mode, col, rim, c2, lab1) in enumerate(((only, "apart", "#e86b6b", "#c95656", "#e15b62", "apart"),
+                                                             (nat, "together", "#3b71b9", "#2c5a99", "#3b71b9", "together"))):
             x = c_i * (S + 4.6)
             o.append(_board_top(x + 1.2, y + 1.2, S, v, mode, col, rim, f"{k}"))
             o.append(SF.T(x + 1.2, y + S + 6.6, str(v), 4.6, 700, c2) + SF.T(x + 1.2 + len(str(v)) * 2.7 + 1, y + S + 6.2, lab1, 2.0, 400, SF.INK))
