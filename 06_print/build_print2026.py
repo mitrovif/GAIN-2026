@@ -3178,7 +3178,52 @@ def _fig_1_6g(t, mx):   # strip on the Table 1.6 page: a globe per region and on
     return "".join(o), y + 1, W
 
 
-STORY = {"2.2": ("col", _fig_2_2), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
+# ---- Table 2.2 as chessboards (2 Dec 2026, Filip: like the 2025 national population video) -----------------------
+def _board(x0, y0, Wb, Hb, n, mode, col, uid):
+    """Perspective 8x8 board, top-left (x0, y0); n pieces; mode 'apart' (huddled in the left columns) or 'together'
+    (spread over the board, framed as one)."""
+    o = []; N = 8
+    def P(u, v):   # u, v in 0..1 (v=0 back row); the back row is 72% of the front width
+        w = Wb * (.72 + .28 * v)
+        return x0 + Wb / 2 + (u - .5) * w, y0 + Hb * v
+    for i in range(N):
+        for j in range(N):
+            pts = [P(i / N, j / N), P((i + 1) / N, j / N), P((i + 1) / N, (j + 1) / N), P(i / N, (j + 1) / N)]
+            o.append('<path d="M' + "L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + f'Z" fill="{"#22356a" if (i + j) % 2 else "#2c4380"}"/>')
+    if mode == "together":
+        pts = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)]
+        o.append('<path d="M' + "L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + f'Z" fill="none" stroke="{col}" stroke-width=".45"/>')
+    cells = ([(i, j) for i in range(3) for j in range(N)] if mode == "apart" else [(i, j) for j in range(N) for i in range(N)])
+    if mode == "together" and n < len(cells):
+        step = len(cells) / n
+        cells = [cells[int(k * step)] for k in range(n)]
+    for k, (i, j) in enumerate(sorted(cells[:n], key=lambda c: c[1])):   # back rows first
+        cx, cy = P((i + .5) / N, (j + .5) / N); s = .55 + .45 * (j + .5) / N
+        o.append(f'<ellipse cx="{cx:.2f}" cy="{cy + .15:.2f}" rx="{.95 * s:.2f}" ry="{.35 * s:.2f}" fill="#0e1b3d" opacity=".5"/>'
+                 f'<path d="M{cx - .8 * s:.2f},{cy:.2f} L{cx - .35 * s:.2f},{cy - 1.9 * s:.2f} L{cx + .35 * s:.2f},{cy - 1.9 * s:.2f} L{cx + .8 * s:.2f},{cy:.2f} Z" fill="{col}"/>'
+                 f'<circle cx="{cx:.2f}" cy="{cy - 2.35 * s:.2f}" r="{.6 * s:.2f}" fill="{col}"/>')
+    return "".join(o)
+
+
+def _fig_2_2b(t, mx):   # strip: four boards, country-led and institution-led, apart and together
+    L = str(G["L"]); W = 178; o = []
+    o.append(SF.kicker(0, 3.5, f"Examples using the Recommendations, {L}: counted apart, or together with the national population"))
+    bw, bh, gap = 38, 12.5, 6.6
+    x = 0
+    for g, nm in ((["country"], "Country-led"), (["institution"], "Institution-led")):
+        rr = [r for r in rows(t, g) if r.labs and r.labs[0].lower().startswith("using")]
+        nat = int(sum(V(t, r, L) for r in rr if "national" in lab(r).lower())); only = int(sum(V(t, r, L) for r in rr if "only" in lab(r).lower()))
+        for v, mode, col, cap in ((only, "apart", "#f08a88", "Populations of interest only, counted apart"),
+                                  (nat, "together", "#7fd6da", "National population included, counted as one")):
+            c2 = "#e8615f" if mode == "apart" else "#2aa7ad"
+            o.append(SF.T(x, 12.4, str(v), 4.6, 700, c2) + SF.T(x + 9, 10.4, nm, 2.0, 700, SF.NAVY) + SF.T(x + 9, 12.6, "apart" if mode == "apart" else "with national population", 1.9, 400, SF.INK))
+            o.append(_board(x, 15, bw, bh, v, mode, col, f"{nm}{mode}"))
+            x += bw + (gap if mode == "apart" else gap + 2)
+    o.append(SF.T(0, 15 + bh + 3.6, "One piece per census, survey or administrative data example. Left of each pair: refugees, IDPs or stateless persons only, counted apart; right: the national population included, counted together as one.", 1.95, 400, SF.MUT))
+    return "".join(o), 15 + bh + 5, W
+
+
+STORY = {"2.2": ("strip", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
          "5.2": ("strip", _fig_5_2), "1.5": ("col", _fig_1_5), "2.8": ("col", _fig_2_8)}
 # room left on each page today (mm, measured on the 2 Dec 2026 print): a strip may use this minus a margin
 STORY_ROOM = {"1.6": 81, "2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
