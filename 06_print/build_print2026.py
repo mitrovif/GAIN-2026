@@ -2538,6 +2538,232 @@ def cell_cls(t, c, L):
     return cl
 
 
+# ---- narrow charts for pages without an Annual Report figure (2 Dec 2026, Filip) ----------------------------------
+# Keyed by the table's internal id (RENUM_IN maps shown numbers to these). Each returns (svg, height mm) within max_mm.
+sys.path.insert(0, HERE)
+import mini_charts as MC
+
+
+def _r(t, label_rx, grp=None):
+    return next((r for r in rows(t, grp) if re.search(label_rx, lab(r), re.I)), None)
+
+
+def _short(s):
+    m = re.search(r"\(([^)]+)\)\s*$", s)
+    return m.group(1) if m else s
+
+
+def _ok(rr, f):
+    return [(lab(r), f(r)) for r in rr if not is_total(r)]
+
+
+def mini_1_3(t, mx):
+    L = str(G["L"]); it = sorted(_ok(rows(t, ["overall"]), lambda r: V(t, r, L)), key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.title(f"Combinations of the Recommendations, {L}"); f.bars(i, MC.NAVY); f.note("All examples using more than one set"); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_1_5(t, mx):
+    cum = _r(t, r"^countries, cumulative"); L = str(G["L"])
+    it = [(y, V(t, cum, y)) for y in t.cols if re.fullmatch(r"20\d\d", y)]
+    def b(i):
+        f = MC.Fig(); f.big(int(V(t, cum, L)), f"countries have reported a country-led example using the Recommendations since 2021")
+        f.title("Countries, cumulative"); f.bars(i, MC.C_D); return f.svg()
+    return MC.fit(b, it, mx, keep=len(it))
+
+
+def mini_2_1(t, mx):
+    L = str(G["L"])
+    u = [(lab(r), V(t, r, L)) for r in rows(t, ["using the recommendations"]) if not is_total(r) and lab(r) != "Undetermined" and "not using" not in (r.group or "").lower()]
+    n = [V(t, r, L) for r in rows(t, ["not using"]) if not is_total(r)]
+    def b(i):
+        f = MC.Fig(); f.title(f"Institution-led examples using the Recommendations, {L}, by level"); f.bars(i, MC.I_D); return f.svg()
+    return MC.fit(b, u, mx)
+
+
+def mini_2_2(t, mx):
+    L = str(G["L"]); out = []
+    for g, nm in ((["country"], "Country-led"), (["institution"], "Institution-led")):
+        rr = [r for r in rows(t, g) if r.labs and r.labs[0].lower().startswith("using")]
+        nat = sum(V(t, r, L) for r in rr if "national" in lab(r).lower()); only = sum(V(t, r, L) for r in rr if "only" in lab(r).lower())
+        out.append((nm, [nat, only]))
+    def b(_):
+        f = MC.Fig(); f.title(f"Examples using the Recommendations, {L}: population covered")
+        f.split(out, ["National population included", "Refugees, IDPs or stateless only"], [MC.NAVY, MC.I_D]); return f.svg()
+    return MC.fit(b, [0, 0, 0], mx)
+
+
+def mini_2_3(t, mx):
+    A = "All examples"; it = []
+    for r in rows(t):
+        if is_total(r):
+            continue
+        y, tot = _wv(t, r, "Yes", A), _wv(t, r, "Total", A)
+        if tot >= 5:
+            it.append((tx(lab(r)).replace("Tools and other**", "Tools and other"), round(100 * y / tot)))
+    def b(i):
+        f = MC.Fig(); f.title(f"Known policy use, share of examples, {G['L']}"); f.bars(i, MC.C_D, suffix="%", vmax=100)
+        f.note("Groups with at least five examples"); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_4(t, mx):
+    tot = next(r for r in rows(t) if is_total(r))   # first Total: examples reported in the survey year
+    it = sorted([(c, V(t, tot, c)) for c in t.cols[:6]], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.title(f"Uses of the results, country-led examples reported in {G['L']}"); f.bars(i, MC.C_D); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_11(t, mx):   # shown as Table 2.5
+    it = sorted([(lab(r), V(t, r, "All")) for r in rows(t) if not is_total(r) and not lab(r).lower().startswith("not a use")], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.title("Other official purposes, by theme"); f.bars(i, MC.NAVY); f.note("New examples and updates"); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_5(t, mx):    # shown as Table 2.6
+    it = []
+    for r in rows(t):
+        if re.match(r"(other|don't know)$", lab(r).lower()):
+            continue
+        v = r.vals; it.append((lab(r), B.num(v[3]) or 0, B.num(v[7]) or 0))
+    it.sort(key=lambda x: -(x[1] + x[2]))
+    def b(i):
+        f = MC.Fig(); f.title(f"Components used most, {G['L']}"); f.pairs(i); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_7(t, mx):    # shown as Table 2.8
+    L, A = str(G["L"]), "All examples"
+    it = sorted([(lab(r), _wv(t, r, L, A)) for r in rows(t) if lab(r).lower().startswith("lack") or lab(r).lower().startswith("organiz")], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.title(f"Challenges in applying the Recommendations, {L}"); f.bars(i, MC.NAVY, lab_n=36); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_8(t, mx):    # shown as Table 2.9
+    L = str(G["L"]); a, w = _r(t, r"^all country-led"), _r(t, r"with partnerships$")
+    it = sorted([(lab(r)[5:].capitalize(), V(t, r, L)) for r in rows(t) if lab(r).lower().startswith("with ")], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.big(f"{int(V(t, w, L))} of {int(V(t, a, L))}", f"country-led examples reported partnerships in {L}")
+        f.title("Partnerships with"); f.bars(i, MC.C_D); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_9(t, mx):    # shown as Table 2.10
+    L = str(G["L"])
+    it = sorted([(_short(lab(r)), V(t, r, L)) for r in rows(t) if not re.match(r"(other partners|examples naming)", lab(r).lower())], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.title(f"Partners named most often, {L}"); f.bars(i, MC.C_D); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_2_10(t, mx):   # shown as Table 2.11
+    it = [(c.replace(" to finish", ""), sum(V(t, r, c) for r in rows(t))) for c in t.cols if c not in ("Total", "Undetermined")]
+    def b(i):
+        f = MC.Fig(); f.title("Expected time to finish, all examples 2021-2026"); f.bars(i, MC.NAVY); return f.svg()
+    return MC.fit(b, it, mx, keep=len(it))
+
+
+def mini_2_12(t, mx):
+    tot = next(r for r in rows(t, ["overall"]) if is_total(r))
+    it = [(c, B.num(tot.vals[i]) or 0) for i, c in enumerate(t.cols) if c in ("Design or planning", "Implementation", "Completed", "Ongoing or recurring")]
+    def b(i):
+        f = MC.Fig(); f.title(f"Status reported in the {G['L']} updates"); f.bars(i, MC.I_D); return f.svg()
+    return MC.fit(b, it, mx, keep=len(it))
+
+
+def mini_2_13(t, mx):
+    c = next(r for r in rows(t, ["country"]) if is_total(r)); i_ = next(r for r in rows(t, ["institution"]) if is_total(r))
+    it = sorted([(k, V(t, c, k), V(t, i_, k)) for k in t.cols if k not in ("Examples", "Don't know")], key=lambda x: -(x[1] + x[2]))
+    def b(i):
+        f = MC.Fig(); f.title(f"Sources of financing, {G['L']}"); f.pairs(i); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_3_2(t, mx):
+    L = str(G["L"]); s, q = _r(t, r"^survey and census sources$", ["overall"]), _r(t, r"using identification", ["overall"])
+    it = sorted([(lab(r), V(t, r, L)) for r in rows(t, ["overall"]) if r not in (s, q) and lab(r) != "Other"], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.big(f"{int(V(t, q, L))} of {int(V(t, s, L))}", f"survey and census sources used identification questions in {L}")
+        f.title("Questions used"); f.bars(i, MC.NAVY); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_4_1(t, mx):
+    L = str(G["L"]); y = _r(t, r"^publications seen"); n = _r(t, r"^no publications"); d = _r(t, r"^no response")
+    it = sorted([(lab(r), V(t, r, L)) for r in rows(t) if r not in (y, n, d) and lab(r) not in ("Other", "Don't know")], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.big(f"{int(V(t, y, L))}", f"respondents saw or received EGRISS publications in {L}")
+        f.title("Seen or received most"); f.bars(i, MC.I_D); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_4_2(t, mx):
+    L = str(G["L"]); y = _r(t, r"had an impact"); n = _r(t, r"did not have"); d = _r(t, r"^no response")
+    seen = V(t, y, L) + V(t, n, L) + V(t, d, L)
+    it = sorted([(lab(r), V(t, r, L)) for r in rows(t) if r not in (y, n, d) and "don't know" not in lab(r).lower()], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.big(f"{int(V(t, y, L))} of {int(seen)}", f"respondents who saw EGRISS publications reported an impact in {L}")
+        f.title("Type of impact"); f.bars(i, MC.NAVY, lab_n=36); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_5_1(t, mx):
+    tot = next(r for r in rows(t) if is_total(r))
+    st = [V(t, tot, c) for c in ("Planning stage", "Implementation (in progress)", "Completed (fulfilled)")]
+    reg = []
+    cur = None
+    for r in t.rows:
+        if r.kind == "sub":
+            cur = lab(r)
+        elif r.kind == "data" and cur == "Region" and "not reported" not in lab(r).lower():
+            reg.append((lab(r), V(t, r, "Reported")))
+    reg.sort(key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.big(f"{int(V(t, tot, 'Reported'))} of {int(V(t, tot, 'Total'))}", f"GRF pledges on statistical inclusion reported progress in {G['L']}")
+        f.split([("Reported pledges", st)], ["Planning", "In progress", "Fulfilled"], [MC.LG, MC.C_D, MC.NAVY])
+        if len(i) >= 3:
+            f.title("Pledges reporting progress, by region"); f.bars(i, MC.C_D)
+        return f.svg()
+    return MC.fit(b, reg, mx, keep=0)
+
+
+def mini_5_2(t, mx):
+    yrs = [c for c in t.cols if c != "Total"]
+    out = []
+    for y in yrs:
+        vs = [V(t, r, y) for r in rows(t, ["overall"])]
+        out.append((y.rstrip("*"), vs))
+    def b(_):
+        f = MC.Fig(); f.title("GAIN examples of organizations with a GRF pledge on statistical inclusion")
+        f.split(out, ["Linked to the pledge", "Not linked", "Don't know or no response"], [MC.NAVY, MC.I_D, MC.LG]); return f.svg()
+    return MC.fit(b, [0, 0, 0], mx)
+
+
+def mini_6_1(t, mx):
+    it = sorted([(lab(r), V(t, r, "Country-led"), V(t, r, "Institution-led")) for r in rows(t) if not is_total(r)], key=lambda x: -(x[1] + x[2]))
+    def b(i):
+        f = MC.Fig(); f.title("Future examples by main data source or tool"); f.pairs(i); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+def mini_6_2(t, mx):
+    it = sorted([(lab(r), V(t, r, "Total")) for r in rows(t, ["population"]) if lab(r) != "Other"], key=lambda x: -x[1])
+    def b(i):
+        f = MC.Fig(); f.title("Future examples by population group"); f.bars(i, MC.NAVY); return f.svg()
+    return MC.fit(b, it, mx)
+
+
+MINI = {"1.3": mini_1_3, "1.5": mini_1_5, "2.1": mini_2_1, "2.2": mini_2_2, "2.3": mini_2_3, "2.4": mini_2_4, "2.11": mini_2_11,
+        "2.5": mini_2_5, "2.7": mini_2_7, "2.8": mini_2_8, "2.9": mini_2_9, "2.10": mini_2_10, "2.12": mini_2_12, "2.13": mini_2_13,
+        "3.2": mini_3_2, "4.1": mini_4_1, "4.2": mini_4_2, "5.1": mini_5_1, "5.2": mini_5_2, "6.1": mini_6_1, "6.2": mini_6_2}
+
+MINI_ON = os.environ.get("GAIN_MINI", "0") == "1"   # off in the print until Filip decides; GAIN_MINI=1 builds the mock-up
+MINI_ROOM = {"4.2": 26}   # mm the chart may run below the text where the page has room to spare (4.2: about 120 mm free)
+
 KEEP_LAST = r"^(main source, |cumulative )"   # 1 Dec 2026: columns that follow the year columns in Tables 1.4.a and 1.5
 
 
@@ -3551,6 +3777,8 @@ svg.waves.bottom { top: auto; bottom: 0; width: 40mm; height: 24mm; }
 .ph { color: #b4541f; font-size: 7.4pt; font-weight: 600; background: #fff3e6; border-radius: 1mm; padding: 0 1mm; white-space: nowrap; }
 .txt2 { display: grid; grid-template-columns: 96mm 76mm; column-gap: 6mm; align-items: start; }
 .txt1 { margin-left: 52mm; width: 126mm; }
+.txt1m { display: grid; grid-template-columns: 46mm 126mm; column-gap: 6mm; align-items: start; }
+.txt1m .mini svg { display: block; width: 46mm; height: auto; margin-top: 1mm; }
 .key { font-size: 9.6pt; line-height: 1.42; font-weight: 700; color: #111; margin: 0 0 3.2mm; }
 .body p { font-size: 9pt; line-height: 1.45; margin: 0 0 2.6mm; color: #1f2230; }
 .xref { color: #2f7d84; font-weight: 700; text-decoration: none; }
@@ -3772,6 +4000,11 @@ def main():
                 qa(t.id, f"{where} block left out ({type(e).__name__}: {e})")
         tables.append(t)
 
+    if os.environ.get("GAIN_DUMP"):
+        for t in tables:
+            print("##", t.id, getattr(t, "num", t.id), "| cols:", t.cols, "| top:", (sorted(set(t.top)) if t.top else None), file=sys.stderr)
+            for r in t.rows:
+                print("   ", r.kind, "|", r.group, "|", r.labs, "|", r.vals[:8], file=sys.stderr)
     # --- layout ---------------------------------------------------------------
     sections = []
     for t in tables:
@@ -3797,6 +4030,14 @@ def main():
             band = m_
         else:
             band = text_h([plain(p) for p in t._paras], 126, plain(t._key))
+            t._mini = ("", 0)
+            if MINI_ON and t.id in MINI:   # 2 Dec 2026: narrow chart in the empty left column, never taller than the text
+                try:
+                    t._mini = MINI[t.id](t, band + MINI_ROOM.get(t.id, 0))
+                    if os.environ.get("GAIN_MINI_DBG"):
+                        print("MINI", t.id, "band", round(band, 1), "chart", round(t._mini[1], 1), "fit3", round(MINI[t.id](t, 999)[1], 1), file=sys.stderr)
+                except Exception as e:
+                    qa(t.id, f"left-column chart left out ({type(e).__name__}: {e})")
         t._top_h = sec_h + title_h + band + 5 + 2 + t._pre[1]
         if t.id in PIVOT:
             pivot_lead(t)
@@ -3896,6 +4137,8 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
                                f'<div><div class="body">{rgt}</div><div class="chart">{t._svg or t._side[0]}</div></div></div>')
                     else:
                         txt = f'<div class="txt1 gen">{keyh}<div class="body">' + "".join(f"<p>{rich(p)}</p>" for p in t._paras) + "</div></div>"
+                        if getattr(t, "_mini", ("", 0))[0]:
+                            txt = f'<div class="txt1m"><div class="mini">{t._mini[0]}</div>' + txt.replace('class="txt1 gen"', 'class="gen"', 1) + '</div>'
                     wv = waves() if (t.id in first_of_sec and no == "1") else ""
                     inner.append(f'<div class="bandwrap">{wv}{sec}{head}{txt}</div>')
                     if t._pre[0]:
