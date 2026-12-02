@@ -3359,9 +3359,8 @@ def _board_top(x0, y0, S, n, mode, col, rim, uid):
 
 def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institution-led; apart and together)
     L = str(G["L"]); W = 46; o = []
-    o.append(SF.kicker(0, 3, f"Examples, {L}"))
-    o.append(SF.T(0, 6.4, "Counted apart, or together with", 2.0, 400, SF.INK) + SF.T(0, 8.8, "the national population", 2.0, 400, SF.INK))
-    S = 19.4; y = 12; k = 0
+    # 2 Dec 2026 (Filip: "no text, just a graph that explains all"): no title, subtitle or footnote; the boards carry it
+    S = 19.4; y = 0; k = 0
     for g, nm in ((["country"], "Country-led"), (["institution"], "Institution-led")):
         rr = [r for r in rows(t, g) if r.labs and r.labs[0].lower().startswith("using")]
         nat = int(sum(V(t, r, L) for r in rr if "national" in lab(r).lower())); only = int(sum(V(t, r, L) for r in rr if "only" in lab(r).lower()))
@@ -3373,8 +3372,7 @@ def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institu
             o.append(SF.T(x + 1.2, y + S + 6.6, str(v), 4.6, 700, c2) + SF.T(x + 1.2 + len(str(v)) * 2.7 + 1, y + S + 6.2, lab1, 2.0, 400, SF.INK))
             k += 1
         y += S + 10
-    o.append(SF.T(0, y + 1, "One disc per example.", 1.9, 400, SF.MUT))
-    return "".join(o), y + 2.5, W
+    return "".join(o), y - 2, W
 
 
 STORY = {"2.2": ("col", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
