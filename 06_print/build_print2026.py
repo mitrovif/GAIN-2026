@@ -2895,27 +2895,61 @@ def _region_rows(regions, W, per, d, r):
     return o, y
 
 
-def _fig_1_5(t, mx):   # col: one dot per country, by region
+def _globe_light(cx, cy, R, lon0, lat0, fills, uid, zoom=1.0):
+    """Pale globe (print), countries coloured by status, zoomed in on the region; a counterpart to the dark globes
+    of the Table 1.6 figure."""
+    world = load_world(); la0 = math.radians(lat0); Z = R * zoom
+    def P(lon, lat):
+        la, dl = math.radians(lat), math.radians(lon - lon0)
+        cosc = math.sin(la0) * math.sin(la) + math.cos(la0) * math.cos(la) * math.cos(dl)
+        return cx + Z * math.cos(la) * math.sin(dl), cy - Z * (math.cos(la0) * math.sin(la) - math.sin(la0) * math.cos(la) * math.cos(dl)), cosc > 0
+    o = [f'<defs><clipPath id="lg{uid}"><circle cx="{cx}" cy="{cy}" r="{R}"/></clipPath><radialGradient id="lo{uid}" cx=".4" cy=".35" r=".75">'
+         f'<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3ebf6"/></radialGradient></defs>',
+         f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="url(#lo{uid})"/><g clip-path="url(#lg{uid})">']
+    for nm, polys in world.items():
+        if nm == "Antarctica":
+            continue
+        d = []
+        for poly in polys:
+            for rg in poly:
+                vis = [(x, y) for x, y, v in (P(lon, lat) for lon, lat in rg) if v]
+                if len(vis) > 2:
+                    d.append("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in vis) + "Z")
+        if d:
+            o.append(f'<path d="{"".join(d)}" fill="{fills.get(nm, "#d5dce7")}" stroke="#ffffff" stroke-width=".07"/>')
+    for k in range(1, 3):   # graticule hint
+        o.append(f'<ellipse cx="{cx}" cy="{cy}" rx="{R * k / 3:.2f}" ry="{R:.2f}" fill="none" stroke="#c3cfe0" stroke-width=".08"/>')
+    o.append(f'</g><circle cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="#9db3d9" stroke-width=".25"/>')
+    return "".join(o)
+
+
+def _fig_1_5(t, mx):   # col: a pale globe per region with its countries coloured by status, and the counts beside it
     L = int(G["L"]); W = 46
     reg = lambda r: {"Asia": "Asia and Oceania", "Oceania": "Asia and Oceania", "North America": "Americas", "South America": "Americas"}.get(r, r)
-    rs = [r for r in G["all"] if str(r.get("g_conled", "")).split(".")[0] == "1" and str(r.get("PRO09", "")).split(".")[0] == "1" and (r.get("mcountry") or "").strip() not in ("", "NA")]
-    first, last, rg = {}, {}, {}
-    for r in rs:
-        c = r["mcountry"].strip(); y = int(r.get("ryear") or r["year"])
-        first[c] = min(first.get(c, 9999), y); last[c] = max(last.get(c, 0), y); rg[c] = reg(r.get("egriss_region", ""))
-    order = ["Africa", "Americas", "Asia and Oceania", "Europe", "Middle East"]
-    regions = []
-    for g in order:
-        cs = sorted([c for c in rg if rg[c] == g], key=lambda c: (first[c] != L, last[c] != L, c))
-        specs = [((SF.CR, None) if first[c] == L else (SF.NAVY, None) if last[c] == L else (None, SF.GR)) for c in cs]
-        if cs:
-            regions.append((g, specs, f"{sum(1 for c in cs if last[c] == L)} in {L} · {len(cs)} since 2021"))
-    o = [SF.kicker(0, 3, "Countries, one dot each")]
-    lg, y = SF.legend(0, 7.5, [(f"Reporting in {L}", "dot", SF.NAVY), (f"New in {L}", "dot", SF.CR), ("Earlier years only", "ring", SF.GR)], W, 2.0)
-    rr, h = _region_rows(regions, W, 16, 2.85, 1.15)
-    body = lg + f'<g transform="translate(0,{y + 1})">' + "".join(rr) + "</g>"
-    return "".join(o) + body, y + 1 + h, W
-
+    key = _world_key(); first, last, rg = {}, {}, {}
+    for c, y, r in _cl_use_rows():
+        first[c] = min(first.get(c, 9999), y); last[c] = max(last.get(c, 0), y); rg[c] = reg(r)
+    o = [SF.kicker(0, 3, "Countries since 2021")]
+    lg, y = SF.legend(0, 7.5, [(f"New in {L}", "dot", SF.CR), (f"Reporting in {L}", "dot", SF.NAVY), ("Earlier years only", "dot", "#9db3d9")], W, 1.9)
+    o.append(lg); y += 1
+    for i, g in enumerate(("Africa", "Europe", "Americas", "Asia and Oceania", "Middle East")):
+        cs = [c for c in rg if rg[c] == g]
+        if not cs:
+            continue
+        fills = {}
+        for c in cs:
+            k = key(c)
+            if k:
+                fills[k] = SF.CR if first[c] == L else SF.NAVY if last[c] == L else "#9db3d9"
+        R = 6.6; cy = y + R
+        o.append(_globe_light(R + .4, cy, R, *REGION_VIEW[g], fills, f"l{i}", {"Europe": 2.6, "Middle East": 2.6, "Africa": 1.45, "Americas": 1.25, "Asia and Oceania": 1.35}[g]))
+        n26 = sum(1 for c in cs if last[c] == L); nnew = sum(1 for c in cs if first[c] == L)
+        x = 2 * R + 3.2
+        o.append(SF.T(x, cy - 2.6, g, 2.3, 700, SF.NAVY))
+        o.append(SF.T(x, cy + 1.6, str(len(cs)), 4.6, 700, SF.NAVY) + SF.T(x + len(str(len(cs))) * 2.8 + 1, cy + 1.4, "countries", 1.9, 400, SF.INK))
+        o.append(SF.T(x, cy + 4.6, f"{n26} in {L}" + (f" · {nnew} new" if nnew else ""), 1.95, 700 if nnew else 400, SF.CR if nnew else SF.MUT))
+        y += 2 * R + 2.6
+    return "".join(o), y, W
 
 def _fig_2_8(t, mx):   # col (shown as 2.9): country-led examples by region, with or without partnerships
     L = str(G["L"]); W = 46; regs = {}
