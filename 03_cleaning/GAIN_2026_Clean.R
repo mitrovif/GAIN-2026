@@ -474,6 +474,30 @@ if (file.exists(tr_f)) {
   group_all <- group_all %>% left_join(tr %>% select(pindex2, index, any_of(c("PRO13_lang", "PRO13_en", "PRO13_fr", "PRO13_es", "PRO13_ru", "PRO13_ar"))), by = c("pindex2", "index"))
   message("PRO13 translations joined for ", sum(!is.na(group_all$PRO13_en)), " examples")
 }
+# Alignment review (2 Dec 2026, Filip: apply now): examples where the respondent agreed, after the Secretariat's proposal
+# (emails "GAIN 2026: Proposed update to one of your answers"), that the Recommendations were used. The answer as given is kept
+# in PRO09_reported, PRO10.A/B/C_reported and g_recuse_reported; PRO09, PRO10.* and g_recuse hold the use after review,
+# which is what the tables read. Delete a row of the input file to undo it.
+align_f <- file.path(y26, "06 Data Cleaning", "01 Input", "GAIN_2026_alignment_changes.csv")
+group_all <- group_all %>% mutate(PRO09_reported = PRO09, PRO10.A_reported = PRO10.A, PRO10.B_reported = PRO10.B, PRO10.C_reported = PRO10.C,
+                                  g_recuse_reported = g_recuse, review_reason = NA_character_, review_source = NA_character_)
+if (file.exists(align_f)) {
+  al <- readr::read_csv(align_f, show_col_types = FALSE, col_types = readr::cols(.default = "c")) %>% mutate(pindex2 = as.numeric(pindex2), index = as.numeric(index))
+  for (k in seq_len(nrow(al))) {
+    i <- which(group_all$ryear == survey_year & group_all$pindex2 == al$pindex2[k] & group_all$index == al$index[k])
+    if (length(i) != 1) { message("Alignment change not applied (example not found): ", al$organisation[k], " / ", al$example[k]); next }
+    group_all$PRO09[i] <- 1
+    for (x in c("A", "B", "C")) group_all[[paste0("PRO10.", x)]][i] <- as.numeric(al[[paste0("PRO10.", x)]][k])
+    if ("PRO10.Z" %in% names(group_all)) group_all$PRO10.Z[i] <- 0
+    group_all$PRO10[i] <- paste(c("IRRS", "IRIS", "IROSS")[c(al$PRO10.A[k], al$PRO10.B[k], al$PRO10.C[k]) == "1"], collapse = " ")
+    if ("recommendations" %in% names(group_all)) group_all$recommendations[i] <- group_all$PRO10[i]
+    group_all$review_reason[i] <- al$review_reason[k]; group_all$review_source[i] <- al$review_source[k]
+  }
+  group_all <- group_all %>% mutate(g_recuse = ifelse(!is.na(review_source), case_when(
+    PRO10.A == 1 & PRO10.B != 1 & PRO10.C != 1 ~ "IRRS", PRO10.A != 1 & PRO10.B == 1 & PRO10.C != 1 ~ "IRIS",
+    PRO10.A != 1 & PRO10.B != 1 & PRO10.C == 1 ~ "IROSS", TRUE ~ "Mixed"), g_recuse))
+  message("Alignment review: ", sum(!is.na(group_all$review_source)), " example(s) recorded as using the Recommendations after the respondent agreed")
+}
 write.xlsx(group_all, file.path(out_dir, "analysis_ready_group_roster.xlsx"), overwrite = TRUE)
 write.xlsx(main_all,  file.path(out_dir, "analysis_ready_main_roster.xlsx"),  overwrite = TRUE)
 readr::write_excel_csv(group_all, file.path(out_dir, "analysis_ready_group_roster.csv"), na = "")   # UTF-8 with BOM: accents, Arabic, Cyrillic open cleanly in Excel
