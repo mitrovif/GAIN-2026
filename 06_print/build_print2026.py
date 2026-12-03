@@ -4549,7 +4549,7 @@ def link_js():
                    ("Mixed", "o|Mixed", "#9aa1ad", "fill")]}
     # 3 Dec 2026 (Filip: "less distracting on 1.2, more artsy, can they illustrate something"): on 1.2 each line is a
     # string of dots, one dot per example, so the line itself counts the examples it carries (48 IRRS dots, 6 IROSS ...)
-    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";var GAIN_DOTS={\"1.2\":1};</script>" + LINK_JS
+    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";var GAIN_LSTYLE=\"" + os.environ.get("GAIN_LINK_STYLE", "dots") + "\";</script>" + LINK_JS
 
 
 LINK_JS = r"""<style>
@@ -4612,16 +4612,34 @@ function draw(){
       }
       dd+=' L'+cx+','+(ry-r)+' Q'+cx+','+ry+' '+(cx+r)+','+ry+' L'+bx+','+ry;
       var dash=it.c[3]==='ring'?' stroke-dasharray="'+(.9*MM)+' '+(.6*MM)+'"':'';
-      if(GAIN_DOTS[m[1]])ink+='<path class="cnt" data-n="'+it.v+'" d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.55*MM)+'" stroke-linecap="round" opacity=".5"/>';
-      else ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.3*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".38"'+dash+'/>'
-          +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.45*MM)+'" fill="'+it.c[2]+'" opacity=".45"/>';
+      ink+='<path class="cnt" data-n="'+it.v+'" data-ring="'+(it.c[3]==='ring'?1:0)+'" d="'+dd+'" fill="none" stroke="'+it.c[2]+'"/>';
     });
     svg.innerHTML=halo+ink; sec.appendChild(svg);
-    svg.querySelectorAll('path.cnt').forEach(function(p){   // one dot per example, growing from the ring to the table
-      var L=p.getTotalLength(), N=Math.max(+p.getAttribute('data-n'),1), col=p.getAttribute('stroke'), o='';
-      for(var k=0;k<N;k++){
-        var t=N>1?k/(N-1):1, e=t*t*(3-2*t), pt=p.getPointAtLength(L*t);
-        o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.1+.32*e)*MM).toFixed(2)+'" fill="'+col+'" opacity="'+(.22+.4*e).toFixed(2)+'"/>';
+    // 3 Dec 2026: three styles for Filip to choose from (GAIN_LINK_STYLE): dots, ribbon, thread
+    svg.querySelectorAll('path.cnt').forEach(function(p){
+      var L=p.getTotalLength(), N=Math.max(+p.getAttribute('data-n'),1), col=p.getAttribute('stroke'), ring=p.getAttribute('data-ring')==='1', o='';
+      var ease=function(t){return t*t*(3-2*t);};
+      if(GAIN_LSTYLE==='ribbon'){   // a soft band, as wide as the number of examples it carries, widening into the table
+        var W=(.35+2.1*N/vmax)*MM, S=40, pts=[], left=[], right=[];
+        for(var k=0;k<=S;k++){var t=k/S, a=p.getPointAtLength(L*t), b=p.getPointAtLength(Math.min(L,L*t+.5)), c=p.getPointAtLength(Math.max(0,L*t-.5));
+          var dx=b.x-c.x, dy=b.y-c.y, d=Math.hypot(dx,dy)||1, w=W*(.25+.75*ease(t))/2; left.push([a.x-dy/d*w,a.y+dx/d*w]); right.push([a.x+dy/d*w,a.y-dx/d*w]);}
+        var poly=left.concat(right.reverse()).map(function(q){return q[0].toFixed(2)+','+q[1].toFixed(2);}).join(' ');
+        o='<polygon points="'+poly+'" fill="'+col+'" opacity="'+(ring?.10:.17)+'"/>'
+         +'<path d="'+p.getAttribute('d')+'" fill="none" stroke="'+col+'" stroke-width="'+(.12*MM)+'" opacity=".35"'+(ring?' stroke-dasharray="'+(.8*MM)+' '+(.5*MM)+'"':'')+'/>';
+      } else if(GAIN_LSTYLE==='thread'){   // a hand-stitched thread: a gentle wave, stitches, a small knot where it starts
+        var step=.5*MM, n=Math.max(2,Math.round(L/step)), q=[];
+        for(var k=0;k<=n;k++){var t=k/n, a=p.getPointAtLength(L*t), b=p.getPointAtLength(Math.min(L,L*t+.5)), c=p.getPointAtLength(Math.max(0,L*t-.5));
+          var dx=b.x-c.x, dy=b.y-c.y, d=Math.hypot(dx,dy)||1, env=Math.sin(Math.PI*t), off=.45*MM*env*Math.sin(L*t/(3.2*MM)*2*Math.PI);
+          q.push((a.x-dy/d*off).toFixed(2)+','+(a.y+dx/d*off).toFixed(2));}
+        var s0=p.getPointAtLength(0);
+        o='<polyline points="'+q.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+(.24*MM)+'" stroke-linecap="round" stroke-dasharray="'+(ring?.5:1.1)*MM+' '+(.55*MM)+'" opacity=".6"/>'
+         +'<circle cx="'+s0.x+'" cy="'+s0.y+'" r="'+(.55*MM)+'" fill="none" stroke="'+col+'" stroke-width="'+(.2*MM)+'" opacity=".6"/>';
+      } else {   // dots: one per example, growing from the figure to the table
+        var big=N>80?.7:1;
+        for(var k=0;k<N;k++){
+          var t=N>1?k/(N-1):1, e=ease(t), pt=p.getPointAtLength(L*t);
+          o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.08+.3*e)*big*MM).toFixed(2)+'" fill="'+(ring&&e>.5?'#fff':col)+'" stroke="'+col+'" stroke-width="'+(ring&&e>.5?.12*MM:0)+'" opacity="'+(.22+.45*e).toFixed(2)+'"/>';
+        }
       }
       var g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.innerHTML=o; p.replaceWith(g);
     });
