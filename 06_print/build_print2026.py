@@ -2112,6 +2112,8 @@ def nice_step(vmax, n=5):
 def legend(items, x, y, W):
     o, cx = [], x
     for lab_, col, kind in items:
+        if cx > x and cx + 10 + len(lab_) * 3.3 > x + W:   # 3 Dec 2026: wrap before an item would run past the edge
+            cx = x; y += 11
         if kind == "dot":
             o.append(f'<circle cx="{cx + 4}" cy="{y}" r="3.6" fill="{col}"/>')
         else:
@@ -2119,8 +2121,6 @@ def legend(items, x, y, W):
                      f'<circle cx="{cx + 4}" cy="{y}" r="1.2" fill="{col}"/>')
         o.append(f'<text x="{cx + 10}" y="{y + 2.4}" font-size="6.6" fill="{col}">{esc(lab_)}</text>')
         cx += 16 + len(lab_) * 3.45
-        if cx > x + W - 40:
-            cx = x; y += 11
     return "".join(o), y
 
 
@@ -2143,6 +2143,8 @@ def svg_pills(groups, legend_items, W=300, H=215):
     nb = max(len(b) for _, b in groups)
     bw = min(16, gw * 0.7 / nb)
     for gi, (xl, bars) in enumerate(groups):
+        if STORY_ON and xl == str(G.get("L")):   # 3 Dec 2026: the 2026 group sits on the pink of the table's 2026 column
+            o.append(f'<rect x="{30 + gi * gw + 3:.1f}" y="{y0 - 16:.1f}" width="{gw - 6:.1f}" height="{y1 - y0 + 28:.1f}" rx="5" fill="#f3cccc" fill-opacity=".3"/>')
         gx = 30 + gi * gw + (gw - nb * bw - (nb - 1) * 3) / 2
         for bi, (ov, us, light, dark) in enumerate(bars):
             x = gx + bi * (bw + 3)
@@ -4572,11 +4574,11 @@ function draw(){
     if(!items.length)return;
     var vmax=Math.max.apply(null,items.map(function(i){return i.v;}))||1;
     items.forEach(function(it){
-      var col=it.c[2], ring=it.c[3]==='ring', d=(3.0+1.5*Math.sqrt(it.v/vmax))*MM;
+      var col=it.c[2], ring=it.c[3]==='ring', d=Math.max(it.v>=100?4.4:0,2.8+1.2*Math.sqrt(it.v/vmax))*MM;
       var rgb=col.match(/\w\w/g).map(function(x){return parseInt(x,16);}), lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
       it.td.classList.add('lk');
-      it.td.innerHTML='<span class="bub" style="width:'+d+'px;height:'+d+'px;font-size:'+(it.v>=100?6.2:6.8)+'pt;'+(ring?
-        'background:#fff;color:'+col+';border:.35mm dashed '+col:'background:'+col+';border:.3mm solid #fff;color:'+(lum>.62?'#1d2c5b':'#fff'))+'">'+it.v+'</span>';
+      it.td.innerHTML='<span class="bub" style="width:'+d+'px;height:'+d+'px;font-size:'+(it.v>=100?5.6:6.2)+'pt;font-weight:600;letter-spacing:'+(it.v>=100?'-.1mm':'0')+';'+(ring?
+        'background:#fff;color:'+col+';border:.22mm dashed '+col:'background:'+col+';opacity:.88;border:.2mm solid #fff;color:'+(lum>.62?'#1d2c5b':'#fff'))+'">'+it.v+'</span>';
     });
     var sr=sec.getBoundingClientRect(), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('class','links'); sec.classList.add('lnk'); svg.setAttribute('width',sr.width); svg.setAttribute('height',sr.height);
@@ -4586,12 +4588,12 @@ function draw(){
     var lanes={}; [1,-1].forEach(function(sd){
       var ls=els.filter(function(e){return e&&e.getAttribute('data-side')==String(sd);}).sort(function(a,b){return a.getBoundingClientRect().top-b.getBoundingClientRect().top;});
       var edge=sd>0?Math.max.apply(null,ls.map(function(e){return e.getBoundingClientRect().right;})):Math.min.apply(null,ls.map(function(e){return e.getBoundingClientRect().left;}));
-      ls.forEach(function(e,j){lanes[e.getAttribute('data-k')]=edge+sd*(1.4+(ls.length-1-j)*.7)*MM;});
+      ls.forEach(function(e,j){lanes[e.getAttribute('data-k')]=edge+sd*(1.2+(ls.length-1-j)*.5)*MM;});
     });
     items.forEach(function(it,i){
       var el=els[i]; if(!el)return;
       var er=el.getBoundingClientRect(), b=it.td.querySelector('.bub').getBoundingClientRect(), td=it.td.getBoundingClientRect();
-      var cx=td.left-sr.left+(.7+(n-1-i)*.6)*MM, ry=b.top+b.height/2-sr.top, bx=b.left-sr.left-.3*MM, r=1.1*MM, dd, sx, sy;
+      var cx=td.left-sr.left+(.7+(n-1-i)*.45)*MM, ry=b.top+b.height/2-sr.top, bx=b.left-sr.left-.3*MM, r=1.1*MM, dd, sx, sy;
       var yb=tr0.top-sr.top-2.2*MM-i*.5*MM;
       if(el.getAttribute('data-side')){
         var sd=+el.getAttribute('data-side'), lx=lanes[el.getAttribute('data-k')]-sr.left;
@@ -4604,10 +4606,10 @@ function draw(){
         dd='M'+sx+','+sy+' L'+sx+','+ya+' C'+sx+','+(ya+k)+' '+cx+','+(yb-k)+' '+cx+','+yb;
       }
       dd+=' L'+cx+','+(ry-r)+' Q'+cx+','+ry+' '+(cx+r)+','+ry+' L'+bx+','+ry;
-      var dash=it.c[3]==='ring'?' stroke-dasharray="'+(1.2*MM)+' '+(.7*MM)+'"':'';
-      halo+='<path d="'+dd+'" fill="none" stroke="#fff" stroke-width="'+(.75*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>';
-      ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.32*MM)+'" stroke-linecap="round" stroke-linejoin="round"'+dash+'/>'
-          +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.65*MM)+'" fill="'+it.c[2]+'"/>';
+      var dash=it.c[3]==='ring'?' stroke-dasharray="'+(.9*MM)+' '+(.6*MM)+'"':'';
+      halo+='<path d="'+dd+'" fill="none" stroke="#fff" stroke-width="'+(.5*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>';
+      ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.2*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"'+dash+'/>'
+          +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.4*MM)+'" fill="'+it.c[2]+'" opacity=".8"/>';
     });
     svg.innerHTML=halo+ink; sec.appendChild(svg);
   });
