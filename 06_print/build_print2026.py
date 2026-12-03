@@ -4617,9 +4617,13 @@ function draw(){
           +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.45*MM)+'" fill="'+it.c[2]+'" opacity=".45"/>';
     });
     svg.innerHTML=halo+ink; sec.appendChild(svg);
-    svg.querySelectorAll('path.cnt').forEach(function(p){   // one dot per example, evenly along the line
-      var L=p.getTotalLength(), N=Math.max(+p.getAttribute('data-n'),1), g=N>1?L/(N-1):L+1;
-      p.setAttribute('stroke-dasharray','0.001 '+(g-0.001));
+    svg.querySelectorAll('path.cnt').forEach(function(p){   // one dot per example, growing from the ring to the table
+      var L=p.getTotalLength(), N=Math.max(+p.getAttribute('data-n'),1), col=p.getAttribute('stroke'), o='';
+      for(var k=0;k<N;k++){
+        var t=N>1?k/(N-1):1, e=t*t*(3-2*t), pt=p.getPointAtLength(L*t);
+        o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.1+.32*e)*MM).toFixed(2)+'" fill="'+col+'" opacity="'+(.22+.4*e).toFixed(2)+'"/>';
+      }
+      var g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.innerHTML=o; p.replaceWith(g);
     });
   });
 }
