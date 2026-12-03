@@ -4547,7 +4547,9 @@ def link_js():
                    ("All institution-led", f"{L}|1|o", I_DARK, "ring"), ("Institution-led examples using", f"{L}|1|u", I_DARK, "fill")],
            "1.2": [("IRRS", "o|IRRS", "#1d2c5b", "fill"), ("IRIS", "o|IRIS", "#0f4fae", "fill"), ("IROSS", "o|IROSS", "#5a7cf2", "fill"),
                    ("Mixed", "o|Mixed", "#9aa1ad", "fill")]}
-    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";</script>" + LINK_JS
+    # 3 Dec 2026 (Filip: "less distracting on 1.2, more artsy, can they illustrate something"): on 1.2 each line is a
+    # string of dots, one dot per example, so the line itself counts the examples it carries (48 IRRS dots, 6 IROSS ...)
+    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";var GAIN_DOTS={\"1.2\":1};</script>" + LINK_JS
 
 
 LINK_JS = r"""<style>
@@ -4610,10 +4612,15 @@ function draw(){
       }
       dd+=' L'+cx+','+(ry-r)+' Q'+cx+','+ry+' '+(cx+r)+','+ry+' L'+bx+','+ry;
       var dash=it.c[3]==='ring'?' stroke-dasharray="'+(.9*MM)+' '+(.6*MM)+'"':'';
-      ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.3*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".38"'+dash+'/>'
+      if(GAIN_DOTS[m[1]])ink+='<path class="cnt" data-n="'+it.v+'" d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.55*MM)+'" stroke-linecap="round" opacity=".5"/>';
+      else ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.3*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".38"'+dash+'/>'
           +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.45*MM)+'" fill="'+it.c[2]+'" opacity=".45"/>';
     });
     svg.innerHTML=halo+ink; sec.appendChild(svg);
+    svg.querySelectorAll('path.cnt').forEach(function(p){   // one dot per example, evenly along the line
+      var L=p.getTotalLength(), N=Math.max(+p.getAttribute('data-n'),1), g=N>1?L/(N-1):L+1;
+      p.setAttribute('stroke-dasharray','0.001 '+(g-0.001));
+    });
   });
 }
 if(document.readyState==='complete')draw(); else window.addEventListener('load',draw);
