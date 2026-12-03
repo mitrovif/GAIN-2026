@@ -2149,18 +2149,28 @@ def svg_pills(groups, legend_items, W=300, H=215):
         for bi, (ov, us, light, dark) in enumerate(bars):
             x = gx + bi * (bw + 3)
             cxm = x + bw / 2
+            lk = STORY_ON and xl == str(G.get("L"))   # 3 Dec 2026: the 2026 numbers carry the same dot as the table cells they link to
+            sd = -1 if bi == 0 else 1
+            def ldot(tx, ty, txt, fs, ring):
+                cx_ = tx + sd * (len(txt) * fs * 0.29 + 3.2)
+                o.append(f'<circle data-k="{xl}|{bi}|{"o" if ring else "u"}" data-side="{sd}" cx="{cx_:.1f}" cy="{ty - fs * 0.34:.1f}" r="1.9" '
+                         + (f'fill="#fff" stroke="{dark}" stroke-width="0.7"/>' if ring else f'fill="{dark}"/>'))
             if ov is not None:
                 yt = yv(ov)
-                o.append(f'<rect data-k="{xl}|{bi}|o" x="{x:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{max(y1 - yt, 0.5):.1f}" rx="{bw / 2:.1f}" fill="{light}" fill-opacity="0.75" stroke="{dark}" stroke-width="0.5" stroke-dasharray="1.4 1.2"/>')
+                o.append(f'<rect data-kp="{xl}|{bi}|o" x="{x:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{max(y1 - yt, 0.5):.1f}" rx="{bw / 2:.1f}" fill="{light}" fill-opacity="0.75" stroke="{dark}" stroke-width="0.5" stroke-dasharray="1.4 1.2"/>')
                 o.append(f'<text x="{cxm:.1f}" y="{yt - 3:.1f}" font-size="6.6" font-weight="600" fill="{dark}" text-anchor="middle">{B.n(ov)}</text>')
+                if lk:
+                    ldot(cxm, yt - 3, B.n(ov), 6.6, True)
             if us is not None:
                 yu = yv(us)
-                o.append(f'<circle data-k="{xl}|{bi}|u" cx="{cxm:.1f}" cy="{yu:.1f}" r="{bw * 0.45:.1f}" fill="{dark}" fill-opacity="0.35"/>'
+                o.append(f'<circle data-kp="{xl}|{bi}|u" cx="{cxm:.1f}" cy="{yu:.1f}" r="{bw * 0.45:.1f}" fill="{dark}" fill-opacity="0.35"/>'
                          f'<circle cx="{cxm:.1f}" cy="{yu:.1f}" r="1.5" fill="{dark}"/>')
                 if ov is None or abs(yv(ov) - yu) > 14:
                     o.append(f'<text x="{cxm:.1f}" y="{yu + bw * 0.45 + 7:.1f}" font-size="6.4" fill="{dark}" text-anchor="middle">{B.n(us)}</text>')
                 else:
                     o.append(f'<text x="{cxm:.1f}" y="{min(yu + bw * 0.45 + 7, y1 - 2):.1f}" font-size="6.4" fill="{dark}" text-anchor="middle">{B.n(us)}</text>')
+                if lk:
+                    ldot(cxm, (yu + bw * 0.45 + 7) if (ov is None or abs(yv(ov) - yu) > 14) else min(yu + bw * 0.45 + 7, y1 - 2), B.n(us), 6.4, False)
         for li, line in enumerate(wrapw(xl, 12)[:2]):
             o.append(f'<text x="{30 + gi * gw + gw / 2:.1f}" y="{y1 + 9 + li * 7.5:.1f}" font-size="6.6" fill="#4b5468" text-anchor="middle">{esc(line)}</text>')
     o.append("</svg>")
@@ -4593,7 +4603,8 @@ function draw(){
     var lanes={}; [1,-1].forEach(function(sd){
       var ls=els.filter(function(e){return e&&e.getAttribute('data-side')==String(sd);}).sort(function(a,b){return a.getBoundingClientRect().top-b.getBoundingClientRect().top;});
       var edge=sd>0?Math.max.apply(null,ls.map(function(e){return e.getBoundingClientRect().right;})):Math.min.apply(null,ls.map(function(e){return e.getBoundingClientRect().left;}));
-      ls.forEach(function(e,j){lanes[e.getAttribute('data-k')]=edge+sd*(1.2+(ls.length-1-j)*.5)*MM;});
+      var dt=ls.length&&ls[0].tagName.toLowerCase()==='circle';
+      ls.forEach(function(e,j){lanes[e.getAttribute('data-k')]=edge+sd*((dt?.75:1.2)+(ls.length-1-j)*(dt?.4:.5))*MM;});
     });
     items.forEach(function(it,i){
       var el=els[i]; if(!el)return;
@@ -4602,7 +4613,8 @@ function draw(){
       var yb=tr0.top-sr.top-2.2*MM-i*.5*MM;
       if(el.getAttribute('data-side')){
         var sd=+el.getAttribute('data-side'), lx=lanes[el.getAttribute('data-k')]-sr.left;
-        sx=(sd>0?er.right+.7*MM:er.left-.7*MM)-sr.left; sy=er.top+er.height*.55-sr.top;
+        var dot=el.tagName.toLowerCase()==='circle', gap=(dot?.15:.7)*MM;
+        sx=(sd>0?er.right+gap:er.left-gap)-sr.left; sy=er.top+er.height*(dot?.5:.55)-sr.top;
         var ya=Math.max(sy+3*MM,cr.bottom-sr.top+1*MM), k=(yb-ya)*.55;
         dd='M'+sx+','+sy+' L'+(lx-sd*r)+','+sy+' Q'+lx+','+sy+' '+lx+','+(sy+r)+' L'+lx+','+ya+' C'+lx+','+(ya+k)+' '+cx+','+(yb-k)+' '+cx+','+yb;
       } else {
@@ -4635,10 +4647,10 @@ function draw(){
         o='<polyline points="'+q.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+(.24*MM)+'" stroke-linecap="round" stroke-dasharray="'+(ring?.5:1.1)*MM+' '+(.55*MM)+'" opacity=".6"/>'
          +'<circle cx="'+s0.x+'" cy="'+s0.y+'" r="'+(.55*MM)+'" fill="none" stroke="'+col+'" stroke-width="'+(.2*MM)+'" opacity=".6"/>';
       } else {   // dots: one per example, growing from the figure to the table
-        var big=N>80?.7:1;
+        var big=N>80?.8:1;   // 3 Dec 2026 (Filip: subtler lines and dots): smaller, paler dots
         for(var k=0;k<N;k++){
-          var t=N>1?k/(N-1):1, e=ease(t), pt=p.getPointAtLength(L*t);
-          o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.08+.3*e)*big*MM).toFixed(2)+'" fill="'+(ring&&e>.5?'#fff':col)+'" stroke="'+col+'" stroke-width="'+(ring&&e>.5?.12*MM:0)+'" opacity="'+(.22+.45*e).toFixed(2)+'"/>';
+          var t=N>1?k/(N-1):1, e=.35+.65*ease(t), pt=p.getPointAtLength(L*t);   // both ends tie into a dot, so the line is visible from the start
+          o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.07+.16*e)*big*MM).toFixed(2)+'" fill="'+col+'" opacity="'+((ring?.12:.16)+(ring?.2:.28)*e).toFixed(2)+'"/>';
         }
       }
       var g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.innerHTML=o; p.replaceWith(g);
