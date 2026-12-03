@@ -4551,8 +4551,10 @@ def link_js():
 
 
 LINK_JS = r"""<style>
-.bub{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;line-height:1;box-sizing:border-box}
+.bub{font-weight:700}
+.bdot{display:inline-block;width:1.7mm;height:1.7mm;border-radius:50%;box-sizing:border-box;margin-right:1.1mm;vertical-align:.1mm}
 td.num.cur.lk{text-align:right}
+svg.links path,svg.links circle{mix-blend-mode:multiply}
 section.lnk table.gt th{position:relative;z-index:5}
 svg.links{position:absolute;left:0;top:0;pointer-events:none;z-index:4;overflow:visible}
 </style><script>
@@ -4574,11 +4576,12 @@ function draw(){
     if(!items.length)return;
     var vmax=Math.max.apply(null,items.map(function(i){return i.v;}))||1;
     items.forEach(function(it){
-      var col=it.c[2], ring=it.c[3]==='ring', d=Math.max(it.v>=100?4.4:0,2.8+1.2*Math.sqrt(it.v/vmax))*MM;
+      // 3 Dec 2026 (Filip: "you can't see the numbers well"): the number stays full size; a soft tint of the figure's colour sits behind it
+      var col=it.c[2], ring=it.c[3]==='ring';
       var rgb=col.match(/\w\w/g).map(function(x){return parseInt(x,16);}), lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
+      var tint='rgba('+rgb.join(',')+',.16)', ink=lum>.55?'#4b5468':col;
       it.td.classList.add('lk');
-      it.td.innerHTML='<span class="bub" style="width:'+d+'px;height:'+d+'px;font-size:'+(it.v>=100?5.6:6.2)+'pt;font-weight:600;letter-spacing:'+(it.v>=100?'-.1mm':'0')+';'+(ring?
-        'background:#fff;color:'+col+';border:.22mm dashed '+col:'background:'+col+';opacity:.88;border:.2mm solid #fff;color:'+(lum>.62?'#1d2c5b':'#fff'))+'">'+it.v+'</span>';
+      it.td.innerHTML='<span class="bdot" style="'+(ring?'background:#fff;border:.25mm solid '+col:'background:'+col)+'"></span><span class="bub" style="color:'+ink+'">'+it.v+'</span>';
     });
     var sr=sec.getBoundingClientRect(), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('class','links'); sec.classList.add('lnk'); svg.setAttribute('width',sr.width); svg.setAttribute('height',sr.height);
@@ -4592,8 +4595,8 @@ function draw(){
     });
     items.forEach(function(it,i){
       var el=els[i]; if(!el)return;
-      var er=el.getBoundingClientRect(), b=it.td.querySelector('.bub').getBoundingClientRect(), td=it.td.getBoundingClientRect();
-      var cx=td.left-sr.left+(.7+(n-1-i)*.45)*MM, ry=b.top+b.height/2-sr.top, bx=b.left-sr.left-.3*MM, r=1.1*MM, dd, sx, sy;
+      var er=el.getBoundingClientRect(), b=it.td.querySelector('.bdot').getBoundingClientRect(), td=it.td.getBoundingClientRect();
+      var cx=td.left-sr.left+(.7+(n-1-i)*.45)*MM, ry=b.top+b.height/2-sr.top, bx=b.left-sr.left-.2*MM, r=Math.min(2.6*MM,(bx-cx)*.9), dd, sx, sy;
       var yb=tr0.top-sr.top-2.2*MM-i*.5*MM;
       if(el.getAttribute('data-side')){
         var sd=+el.getAttribute('data-side'), lx=lanes[el.getAttribute('data-k')]-sr.left;
@@ -4607,9 +4610,8 @@ function draw(){
       }
       dd+=' L'+cx+','+(ry-r)+' Q'+cx+','+ry+' '+(cx+r)+','+ry+' L'+bx+','+ry;
       var dash=it.c[3]==='ring'?' stroke-dasharray="'+(.9*MM)+' '+(.6*MM)+'"':'';
-      halo+='<path d="'+dd+'" fill="none" stroke="#fff" stroke-width="'+(.5*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>';
-      ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.2*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"'+dash+'/>'
-          +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.4*MM)+'" fill="'+it.c[2]+'" opacity=".8"/>';
+      ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.3*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".38"'+dash+'/>'
+          +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.45*MM)+'" fill="'+it.c[2]+'" opacity=".45"/>';
     });
     svg.innerHTML=halo+ink; sec.appendChild(svg);
   });
