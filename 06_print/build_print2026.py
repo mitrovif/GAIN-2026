@@ -2149,11 +2149,11 @@ def svg_pills(groups, legend_items, W=300, H=215):
             cxm = x + bw / 2
             if ov is not None:
                 yt = yv(ov)
-                o.append(f'<rect x="{x:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{max(y1 - yt, 0.5):.1f}" rx="{bw / 2:.1f}" fill="{light}" fill-opacity="0.75" stroke="{dark}" stroke-width="0.5" stroke-dasharray="1.4 1.2"/>')
+                o.append(f'<rect data-k="{xl}|{bi}|o" x="{x:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{max(y1 - yt, 0.5):.1f}" rx="{bw / 2:.1f}" fill="{light}" fill-opacity="0.75" stroke="{dark}" stroke-width="0.5" stroke-dasharray="1.4 1.2"/>')
                 o.append(f'<text x="{cxm:.1f}" y="{yt - 3:.1f}" font-size="6.6" font-weight="600" fill="{dark}" text-anchor="middle">{B.n(ov)}</text>')
             if us is not None:
                 yu = yv(us)
-                o.append(f'<circle cx="{cxm:.1f}" cy="{yu:.1f}" r="{bw * 0.45:.1f}" fill="{dark}" fill-opacity="0.35"/>'
+                o.append(f'<circle data-k="{xl}|{bi}|u" cx="{cxm:.1f}" cy="{yu:.1f}" r="{bw * 0.45:.1f}" fill="{dark}" fill-opacity="0.35"/>'
                          f'<circle cx="{cxm:.1f}" cy="{yu:.1f}" r="1.5" fill="{dark}"/>')
                 if ov is None or abs(yv(ov) - yu) > 14:
                     o.append(f'<text x="{cxm:.1f}" y="{yu + bw * 0.45 + 7:.1f}" font-size="6.4" fill="{dark}" text-anchor="middle">{B.n(us)}</text>')
@@ -2245,12 +2245,12 @@ def svg_donut(outer, inner, W=300, H=210, compact=False):
             anc = "start" if side == 1 else "end"
             tx_ = ex + side * 2
             o.append(f'<text x="{tx_:.1f}" y="{y + 1:.1f}" font-size="12" font-weight="800" fill="{col}" text-anchor="{anc}">{int(v)}</text>'
-                     f'<text x="{tx_:.1f}" y="{y + 9:.1f}" font-size="6.6" font-weight="600" fill="#222" text-anchor="{anc}">{esc(lab_)}</text>')
+                     f'<text data-k="o|{esc(lab_)}" data-side="{side}" x="{tx_:.1f}" y="{y + 9:.1f}" font-size="6.6" font-weight="600" fill="#222" text-anchor="{anc}">{esc(lab_)}</text>')
     # inner legend, bottom
-    x = 4
-    o.append(f'<text x="{x}" y="{H - 14}" font-size="6.2" fill="#555">Inner ring: examples using the Recommendations, by lead</text>')
+    x = 4; ly = 20 if (STORY_ON and not compact) else H   # 3 Dec 2026: legend at the top when lines run from the ring to the table
+    o.append(f'<text x="{x}" y="{ly - 14}" font-size="6.2" fill="#555">Inner ring: examples using the Recommendations, by lead</text>')
     for lab_, v, col in inner:
-        o.append(f'<rect x="{x}" y="{H - 9}" width="6" height="6" rx="1.5" fill="{col}"/><text x="{x + 8}" y="{H - 4}" font-size="6.6" fill="#222"><tspan font-weight="700" fill="{col}">{int(v)}</tspan> {esc(lab_)}</text>')
+        o.append(f'<rect x="{x}" y="{ly - 9}" width="6" height="6" rx="1.5" fill="{col}"/><text x="{x + 8}" y="{ly - 4}" font-size="6.6" fill="#222"><tspan font-weight="700" fill="{col}">{int(v)}</tspan> {esc(lab_)}</text>')
         x += 22 + len(lab_) * 3.3
     o.append("</svg>")
     return "".join(o), H
@@ -4536,6 +4536,88 @@ JS = r"""<script>
 </script>"""
 
 
+def link_js():
+    """2 Dec 2026 (Filip: "bubbles of examples, an elegant connection between the 2026 table values and the 2026 values
+    in the graphs"): on Tables 1.1 and 1.2 the 2026 cells that the figure shows become bubbles in the figure's colours,
+    and a thin line runs from each 2026 mark in the figure down a channel at the left of the 2026 column into its bubble."""
+    L = str(G["L"])
+    cfg = {"1.1": [("Country-led examples using", f"{L}|0|u", C_DARK, "fill"), ("All country-led", f"{L}|0|o", C_DARK, "ring"),
+                   ("All institution-led", f"{L}|1|o", I_DARK, "ring"), ("Institution-led examples using", f"{L}|1|u", I_DARK, "fill")],
+           "1.2": [("IRRS", "o|IRRS", "#1d2c5b", "fill"), ("IRIS", "o|IRIS", "#0f4fae", "fill"), ("IROSS", "o|IROSS", "#5a7cf2", "fill"),
+                   ("Mixed", "o|Mixed", "#9aa1ad", "fill")]}
+    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";</script>" + LINK_JS
+
+
+LINK_JS = r"""<style>
+.bub{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;line-height:1;box-sizing:border-box}
+td.num.cur.lk{text-align:right}
+section.lnk table.gt th{position:relative;z-index:5}
+svg.links{position:absolute;left:0;top:0;pointer-events:none;z-index:4;overflow:visible}
+</style><script>
+(function(){
+function draw(){
+  var MM=96/25.4;
+  document.querySelectorAll('svg.links').forEach(function(e){e.remove();});
+  document.querySelectorAll('h2.ttl').forEach(function(h){
+    var m=h.textContent.match(/^Table (\d+\.\d+):/); if(!m||!GAIN_LINKS[m[1]])return;
+    var cfg=GAIN_LINKS[m[1]], sec=h.closest('section'), tb=sec.querySelector('table.gt'), ch=sec.querySelector('.chart svg');
+    if(!tb||!ch)return;
+    var grp='', items=[];
+    tb.querySelectorAll('tbody tr').forEach(function(tr){
+      var g=tr.querySelector('td.grp'); if(g)grp=g.textContent.trim();
+      if(!/^all examples/i.test(grp))return;
+      var labs=tr.querySelectorAll('td.lab:not(.grp)'), lab=labs.length?labs[labs.length-1].textContent.trim():'', cur=tr.querySelector('td.cur');
+      cfg.forEach(function(c){ if(cur&&lab.toLowerCase().indexOf(c[0].toLowerCase())===0&&!items.some(function(i){return i.c===c;}))items.push({c:c,td:cur,v:parseFloat(cur.textContent)||0}); });
+    });
+    if(!items.length)return;
+    var vmax=Math.max.apply(null,items.map(function(i){return i.v;}))||1;
+    items.forEach(function(it){
+      var col=it.c[2], ring=it.c[3]==='ring', d=(3.0+1.5*Math.sqrt(it.v/vmax))*MM;
+      var rgb=col.match(/\w\w/g).map(function(x){return parseInt(x,16);}), lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
+      it.td.classList.add('lk');
+      it.td.innerHTML='<span class="bub" style="width:'+d+'px;height:'+d+'px;font-size:'+(it.v>=100?6.2:6.8)+'pt;'+(ring?
+        'background:#fff;color:'+col+';border:.35mm dashed '+col:'background:'+col+';border:.3mm solid #fff;color:'+(lum>.62?'#1d2c5b':'#fff'))+'">'+it.v+'</span>';
+    });
+    var sr=sec.getBoundingClientRect(), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','links'); sec.classList.add('lnk'); svg.setAttribute('width',sr.width); svg.setAttribute('height',sr.height);
+    var cr=ch.getBoundingClientRect(), tr0=tb.getBoundingClientRect(), n=items.length, halo='', ink='';
+    // labels beside a ring: each line leaves its label sideways into a lane clear of the other labels, then drops
+    var els=items.map(function(it){return ch.querySelector('[data-k="'+it.c[1]+'"]');});
+    var lanes={}; [1,-1].forEach(function(sd){
+      var ls=els.filter(function(e){return e&&e.getAttribute('data-side')==String(sd);}).sort(function(a,b){return a.getBoundingClientRect().top-b.getBoundingClientRect().top;});
+      var edge=sd>0?Math.max.apply(null,ls.map(function(e){return e.getBoundingClientRect().right;})):Math.min.apply(null,ls.map(function(e){return e.getBoundingClientRect().left;}));
+      ls.forEach(function(e,j){lanes[e.getAttribute('data-k')]=edge+sd*(1.4+(ls.length-1-j)*.7)*MM;});
+    });
+    items.forEach(function(it,i){
+      var el=els[i]; if(!el)return;
+      var er=el.getBoundingClientRect(), b=it.td.querySelector('.bub').getBoundingClientRect(), td=it.td.getBoundingClientRect();
+      var cx=td.left-sr.left+(.7+(n-1-i)*.6)*MM, ry=b.top+b.height/2-sr.top, bx=b.left-sr.left-.3*MM, r=1.1*MM, dd, sx, sy;
+      var yb=tr0.top-sr.top-2.2*MM-i*.5*MM;
+      if(el.getAttribute('data-side')){
+        var sd=+el.getAttribute('data-side'), lx=lanes[el.getAttribute('data-k')]-sr.left;
+        sx=(sd>0?er.right+.7*MM:er.left-.7*MM)-sr.left; sy=er.top+er.height*.55-sr.top;
+        var ya=Math.max(sy+3*MM,cr.bottom-sr.top+1*MM), k=(yb-ya)*.55;
+        dd='M'+sx+','+sy+' L'+(lx-sd*r)+','+sy+' Q'+lx+','+sy+' '+lx+','+(sy+r)+' L'+lx+','+ya+' C'+lx+','+(ya+k)+' '+cx+','+(yb-k)+' '+cx+','+yb;
+      } else {
+        sx=er.left+er.width/2-sr.left+(it.c[3]==='ring'?-.55:.55)*MM; sy=cr.bottom-.6*MM-sr.top;
+        var ya=Math.max(sy+1.5*MM,Math.min(sy+6*MM,tr0.top-sr.top-9*MM)), k=(yb-ya)*.55;
+        dd='M'+sx+','+sy+' L'+sx+','+ya+' C'+sx+','+(ya+k)+' '+cx+','+(yb-k)+' '+cx+','+yb;
+      }
+      dd+=' L'+cx+','+(ry-r)+' Q'+cx+','+ry+' '+(cx+r)+','+ry+' L'+bx+','+ry;
+      var dash=it.c[3]==='ring'?' stroke-dasharray="'+(1.2*MM)+' '+(.7*MM)+'"':'';
+      halo+='<path d="'+dd+'" fill="none" stroke="#fff" stroke-width="'+(.75*MM)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>';
+      ink+='<path d="'+dd+'" fill="none" stroke="'+it.c[2]+'" stroke-width="'+(.32*MM)+'" stroke-linecap="round" stroke-linejoin="round"'+dash+'/>'
+          +'<circle cx="'+sx+'" cy="'+sy+'" r="'+(.65*MM)+'" fill="'+it.c[2]+'"/>';
+    });
+    svg.innerHTML=halo+ink; sec.appendChild(svg);
+  });
+}
+if(document.readyState==='complete')draw(); else window.addEventListener('load',draw);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+})();
+</script>"""
+
+
 # ============================================================================
 # 10. Main
 # ============================================================================
@@ -4891,7 +4973,7 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
 <title>GAIN Tables {L}</title><style>{CSS}</style></head><body>
 <label class="toolbar"><input type="checkbox" id="dmtoggle" checked> Show draft marks</label>
 {''.join(out)}
-{JS}
+{JS}{link_js() if STORY_ON else ""}
 </body></html>"""
     doc = ren_ids(doc)   # 1 Dec 2026 (Filip): Table 1.4.a is called Table 1.4
     dest = os.path.join(tdir, "print.html")
