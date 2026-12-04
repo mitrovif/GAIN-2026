@@ -2257,7 +2257,10 @@ def svg_donut(outer, inner, W=300, H=210, compact=False):
             anc = "start" if side == 1 else "end"
             tx_ = ex + side * 2
             o.append(f'<text x="{tx_:.1f}" y="{y + 1:.1f}" font-size="12" font-weight="800" fill="{col}" text-anchor="{anc}">{int(v)}</text>'
-                     f'<text data-k="o|{esc(lab_)}" data-side="{side}" x="{tx_:.1f}" y="{y + 9:.1f}" font-size="6.6" font-weight="600" fill="#222" text-anchor="{anc}">{esc(lab_)}</text>')
+                     f'<text {"" if STORY_ON and not compact else f'data-k="o|{esc(lab_)}" data-side="{side}" '}x="{tx_:.1f}" y="{y + 9:.1f}" font-size="6.6" font-weight="600" fill="#222" text-anchor="{anc}">{esc(lab_)}</text>')
+            if STORY_ON and not compact:   # 4 Dec 2026 (Filip: "dots, like 1.1"): the number carries the same dot as its table cell; the line leaves from it
+                dx_ = tx_ + side * (len(str(int(v))) * 7.0 + 6.5)
+                o.append(f'<circle data-k="o|{esc(lab_)}" data-side="{side}" cx="{dx_:.1f}" cy="{y - 3.2:.1f}" r="2.4" fill="{col}"/>')
     # inner legend, bottom
     x = 4; ly = 20 if (STORY_ON and not compact) else H   # 3 Dec 2026: legend at the top when lines run from the ring to the table
     o.append(f'<text x="{x}" y="{ly - 14}" font-size="6.2" fill="#555">Inner ring: examples using the Recommendations, by lead</text>')
