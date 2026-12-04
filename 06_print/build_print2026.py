@@ -4650,10 +4650,10 @@ function draw(){
         o='<polyline points="'+q.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+(.24*MM)+'" stroke-linecap="round" stroke-dasharray="'+(ring?.5:1.1)*MM+' '+(.55*MM)+'" opacity=".6"/>'
          +'<circle cx="'+s0.x+'" cy="'+s0.y+'" r="'+(.55*MM)+'" fill="none" stroke="'+col+'" stroke-width="'+(.2*MM)+'" opacity=".6"/>';
       } else {   // dots: one per example, growing from the figure to the table
-        var big=N>80?.8:1;   // 3 Dec 2026 (Filip: subtler lines and dots): smaller, paler dots
+        var big=N>80?.7:1;   // 4 Dec 2026 (Filip: "I don't see the dots well, go back to version 2"): the growing dots of option A again, tied to the number dots at both ends
         for(var k=0;k<N;k++){
-          var t=N>1?k/(N-1):1, e=.35+.65*ease(t), pt=p.getPointAtLength(L*t);   // both ends tie into a dot, so the line is visible from the start
-          o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.07+.16*e)*big*MM).toFixed(2)+'" fill="'+col+'" opacity="'+((ring?.12:.16)+(ring?.2:.28)*e).toFixed(2)+'"/>';
+          var t=N>1?k/(N-1):1, e=.25+.75*ease(t), pt=p.getPointAtLength(L*t);   // both ends tie into a dot, so the line is visible from the start
+          o+='<circle cx="'+pt.x.toFixed(2)+'" cy="'+pt.y.toFixed(2)+'" r="'+((.08+.3*e)*big*MM).toFixed(2)+'" fill="'+(ring&&e>.6?'#fff':col)+'" stroke="'+col+'" stroke-width="'+(ring&&e>.6?.12*MM:0)+'" opacity="'+(.22+.45*e).toFixed(2)+'"/>';
         }
       }
       var g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.innerHTML=o; p.replaceWith(g);
