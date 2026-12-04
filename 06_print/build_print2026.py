@@ -2885,8 +2885,9 @@ def _fig_5_2(t, mx):   # strip: one dot per example, linked to the organization'
     W = 178; o = []; y = 4
     o.append(SF.kicker(0, y, "GAIN examples of organizations with a GRF pledge on statistical inclusion: one dot per example"))
     lg, y = SF.legend(0, y + 5, [("Country-led, linked to the pledge", "dot", SF.CR), ("Institution-led, linked", "dot", SF.IT), ("Not linked", "ring", SF.NAVY), ("Don't know or no response", "ring", SF.GR)], W)
-    o.append(lg); x = 0
-    for yr in [c for c in t.cols if c != "Total"]:
+    yrs_ = [c for c in t.cols if c != "Total"]
+    o.append(lg); x = W - 60 * len(yrs_) + 6 if STORY_ON else 0   # 4 Dec 2026: on the right, near the year columns it links to
+    for yr in yrs_:
         def v(g, rx):
             r = next((r for r in rows(t, g) if re.search(rx, lab(r), re.I)), None)
             return int(V(t, r, yr)) if r else 0
@@ -4426,6 +4427,7 @@ svg.waves.bottom { top: auto; bottom: 0; width: 40mm; height: 24mm; }
 .strip { margin-top: 4mm; }
 .strip svg { display: block; width: 178mm; height: auto; }
 .txt1m { display: grid; grid-template-columns: 46mm 126mm; column-gap: 6mm; align-items: start; }
+.txt1m.r { grid-template-columns: 126mm 46mm; }
 .txt1m .mini svg { display: block; width: 46mm; height: auto; margin-top: 1mm; }
 .key { font-size: 9.6pt; line-height: 1.42; font-weight: 700; color: #111; margin: 0 0 3.2mm; }
 .body p { font-size: 9pt; line-height: 1.45; margin: 0 0 2.6mm; color: #1f2230; }
@@ -4948,7 +4950,10 @@ on Forced Displacement (JDC) <span class="ph">[to confirm]</span>.</p></div>""",
                     else:
                         txt = f'<div class="txt1 gen">{keyh}<div class="body">' + "".join(f"<p>{rich(p)}</p>" for p in t._paras) + "</div></div>"
                         if getattr(t, "_mini", ("", 0))[0]:
-                            txt = f'<div class="txt1m"><div class="mini">{t._mini[0]}</div>' + txt.replace('class="txt1 gen"', 'class="gen"', 1) + '</div>'
+                            if STORY_ON:   # 4 Dec 2026 (Filip: long links from a left-hand figure distract): figure on the right, above the 2026 column
+                                txt = '<div class="txt1m r">' + txt.replace('class="txt1 gen"', 'class="gen"', 1) + f'<div class="mini">{t._mini[0]}</div></div>'
+                            else:
+                                txt = f'<div class="txt1m"><div class="mini">{t._mini[0]}</div>' + txt.replace('class="txt1 gen"', 'class="gen"', 1) + '</div>'
                     wv = waves() if (t.id in first_of_sec and no == "1") else ""
                     strip = f'<div class="strip">{t._strip[0]}</div>' if getattr(t, "_strip", ("", 0))[0] else ""
                     inner.append(f'<div class="bandwrap">{wv}{sec}{head}{txt}{strip}</div>')
