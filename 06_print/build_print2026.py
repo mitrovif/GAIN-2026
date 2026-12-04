@@ -2855,7 +2855,8 @@ def _fig_2_7(t, mx):   # strip (shown as 2.8): one chart showing how each challe
             o.append(f'<path d="M{ax:.2f},{cy - .9:.2f} L{X(v):.2f},{cy:.2f} L{ax:.2f},{cy + .9:.2f}" fill="none" stroke="{c_line}" stroke-width=".4"/>')
         o.append(SF.dot(X(p), cy, 1.05, fill=SF.GR) + SF.dot(X(v), cy, 1.25, fill=SF.CR if k < 2 or up else SF.NAVY))
         dv = v - p
-        o.append(SF.T(W, cy + .9, (f"+{dv}" if dv > 0 else str(dv) if dv < 0 else "0"), 2.6, 700, SF.CR if dv > 0 else SF.MUT, "end"))
+        ck = next((w for w in ("clarity", "guidance", "technical", "organizational", "training", "peer") if w in nm.lower()), "x")
+        o.append(_lk(SF.T(W, cy + .9, (f"+{dv}" if dv > 0 else str(dv) if dv < 0 else "0"), 2.6, 700, SF.CR if dv > 0 else SF.MUT, "end"), "c|" + ck, 1))
         y += 5.6
     return "".join(o), y + 5, W
 
@@ -2893,7 +2894,7 @@ def _fig_5_2(t, mx):   # strip: one dot per example, linked to the organization'
                  + [(None, SF.NAVY)] * v(["overall"], "^not linked") + [(None, SF.GR)] * v(["overall"], "don't know"))
         d, h = SF.dotrow(x, y + 2, specs, 20, 2.6, 1.05)
         o.append(SF.T(x, y, yr.replace("*", " (published)"), 2.6, 700, SF.NAVY) + d
-                 + SF.T(x, y + 4 + h, f"{v(['overall'], '^linked')} of {len(specs)} linked", 2.4, 400, SF.INK))
+                 + _lk(SF.T(x, y + 4 + h, f"{v(['overall'], '^linked')} of {len(specs)} linked", 2.4, 400, SF.INK), "l|" + yr.replace("*", "")))
         x += 60
         last = y + 6 + h
     return "".join(o), last + 1, W
@@ -2968,7 +2969,7 @@ def _fig_1_5(t, mx):   # col: a pale globe per region with its countries coloure
                     o.append(SF.T(bx + v * u / 2 - .12, by + bh - .75, str(v), 1.75, 700, "#fff", "middle"))
                 bx += v * u
         o.append(SF.T(bx + .9, by + bh - .55, str(len(cs)), 2.6, 700, SF.NAVY))
-        o.append(SF.T(x, cy + 4.6, f"{n26} reporting in {L}" + (f" · {nnew} new" if nnew else ""), 1.85, 700 if nnew else 400, SF.CR if nnew else SF.MUT))
+        o.append(_lk(SF.T(x, cy + 4.6, f"{n26} reporting in {L}" + (f" · {nnew} new" if nnew else ""), 1.85, 700 if nnew else 400, SF.CR if nnew else SF.MUT), f"r|{g}", 1, "svg"))
         y += 2 * R + 2.6
     return "".join(o), y, W
 
@@ -3041,7 +3042,7 @@ def _fig_2_8g(t, mx):   # col (shown as 2.9): line-art globe per region, ringed 
             o.append(_globe_wire(cx, cy, R, *REGION_VIEW[g], f"w{i}", zoom.get(g, 1)))
         o.append(_ring(cx, cy, R + 1.2, [(v[0], SF.CR), (v[1], SF.NAVY), (v[2], SF.GR)], 1.15, .45))
         o.append(SF.T(cx, cy + R + 4.6, g, 1.7, 700, SF.NAVY, "middle"))
-        o.append(SF.T(cx, cy + R + 7.6, f"{v[0]} of {sum(v)}", 2.3, 700, SF.CR, "middle"))
+        o.append(_lk(SF.T(cx, cy + R + 7.6, f"{v[0]} of {sum(v)}", 2.3, 700, SF.CR, "middle"), f"p|{g}"))
         if c3 == 2 or i == len(order) - 1:
             y += 2 * R + 11
     return "".join(o), y, W
@@ -3222,7 +3223,7 @@ def _fig_2_3b(t, mx):   # strip: cards by lead (left) and known use against all 
                  f'<rect x="{x + 1.4:.1f}" y="{base - hc - hi:.1f}" width="{cw - 2.8:.1f}" height="{hi:.1f}" fill="{SF.IT}"/>')
         o.append(SF.T(x + cw / 2, base - h - 1.4, f"{cy_ + iy_}/{tot}", 2.1, 700, SF.NAVY, "middle"))
         nm = lab(r).replace("**", "").replace("*", "").replace("Administrative data", "Admin. data").replace("Data integration", "Integration").replace("Tools and Other", "Tools")
-        o.append(SF.T(x + cw / 2, base + 3.2, nm, 1.9, 400, SF.INK, "middle"))
+        o.append(_lk(SF.T(x + cw / 2, base + 3.2, nm, 1.9, 400, SF.INK, "middle"), "s|" + lab(r).split()[0].lower()))
     return "".join(o), max(base + 5, 60), W
 
 
@@ -3248,7 +3249,8 @@ def _fig_4_2b(t, mx):   # strip: flow from seeing EGRISS publications to an impa
     for nm, v in it:
         nm = nm.replace("Increased general knowledge of statistics on refugees, IDPs and stateless persons", "Increased general knowledge of the statistics")
         p = v / yv
-        o.append(SF.T(x0, yy + 2, nm, 2.1, 400, SF.INK) + SF.T(W, yy + 2, f"{round(100 * p)}%", 2.3, 700, SF.NAVY, "end"))
+        ik = next((w for w in ("knowledge", "collection", "training", "integration", "dissemination") if w in nm.lower()), "x")
+        o.append(SF.T(x0, yy + 2, nm, 2.1, 400, SF.INK) + _lk(SF.T(W, yy + 2, f"{round(100 * p)}%", 2.3, 700, SF.NAVY, "end"), "i|" + ik, 1))
         o.append(f'<rect x="{x0}" y="{yy + 3}" width="68" height="1.8" rx=".9" fill="#eef1f6"/><rect x="{x0}" y="{yy + 3}" width="{68 * p:.1f}" height="1.8" rx=".9" fill="{SF.IT}"/>')
         yy += 7
     return "".join(o), max(top + Hs + 10, yy) + 1, W
@@ -3311,7 +3313,7 @@ def _fig_1_6g(t, mx):   # strip on the Table 1.6 page: a globe per region and on
             px = x0 + (k % per) * d + r_; py = cy - rows_n * d / 2 + (k // per) * d + r_
             o.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="{r_}" fill="{SF.CR if yr == L else "#6f9ddc"}"/>')
         n26 = sum(1 for v in ys if v == L)
-        o.append(SF.T(x0 + wcap + 1.5, cy + 1.2, str(n), 3.6, 700, SF.NAVY) + SF.T(x0 + wcap + 1.5 + len(str(n)) * 2.3 + 1, cy + 1, f"{n26} in {L}", 2.1, 400, SF.CR))
+        o.append(SF.T(x0 + wcap + 1.5, cy + 1.2, str(n), 3.6, 700, SF.NAVY) + _lk(SF.T(x0 + wcap + 1.5 + len(str(n)) * 2.3 + 1, cy + 1, f"{n26} in {L}", 2.1, 400, SF.CR), f"r|{g}", 1))
         y += hh + 2.0
     # 2 Dec 2026 (Filip): no key figures down the right
     return "".join(o), y + 1, W
@@ -3387,10 +3389,16 @@ def _fig_2_2b(t, mx):   # col: boards from above, 2 x 2 (country-led and institu
         for c_i, (v, mode, col, rim, c2, lab1) in enumerate(((only, "apart", a1, a2, a3, "apart"), (nat, "together", t1, t2, t3, "together"))):
             x = c_i * (S + 4.6)
             o.append(_board_top(x + 1.2, y + 1.2, S, v, mode, col, rim, f"{k}"))
-            o.append(SF.T(x + 1.2, y + S + 6.6, str(v), 4.6, 700, c2) + SF.T(x + 1.2 + len(str(v)) * 2.7 + 1, y + S + 6.2, lab1, 2.0, 400, SF.INK))
+            o.append(_lk(SF.T(x + 1.2, y + S + 6.6, str(v), 4.6, 700, c2), f"{nm}|{mode}", -1 if c_i == 0 else 1, "svg") + SF.T(x + 1.2 + len(str(v)) * 2.7 + 1, y + S + 6.2, lab1, 2.0, 400, SF.INK))
             k += 1
         y += S + 10
     return "".join(o), y - 2, W
+
+
+def _lk(el, k, side=None, lane=None):
+    """4 Dec 2026: mark a figure element as the start of a link to its table cell (see link_js)."""
+    a = f' data-k="{esc(k)}"' + (f' data-side="{side}"' if side else "") + (f' data-lane="{lane}"' if lane else "")
+    return re.sub(r"^<(\w+)", lambda m: "<" + m.group(1) + a, el, count=1)
 
 
 STORY = {"2.2": ("col", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip", _fig_1_6g), "2.7": ("strip", _fig_2_7), "4.2": ("strip", _fig_4_2b),
@@ -4556,13 +4564,29 @@ def link_js():
     in the graphs"): on Tables 1.1 and 1.2 the 2026 cells that the figure shows become bubbles in the figure's colours,
     and a thin line runs from each 2026 mark in the figure down a channel at the left of the 2026 column into its bubble."""
     L = str(G["L"])
-    cfg = {"1.1": [("Country-led examples using", f"{L}|0|u", C_DARK, "fill"), ("All country-led", f"{L}|0|o", C_DARK, "ring"),
-                   ("All institution-led", f"{L}|1|o", I_DARK, "ring"), ("Institution-led examples using", f"{L}|1|u", I_DARK, "fill")],
-           "1.2": [("IRRS", "o|IRRS", "#1d2c5b", "fill"), ("IRIS", "o|IRIS", "#0f4fae", "fill"), ("IROSS", "o|IROSS", "#5a7cf2", "fill"),
-                   ("Mixed", "o|Mixed", "#9aa1ad", "fill")]}
-    # 3 Dec 2026 (Filip: "less distracting on 1.2, more artsy, can they illustrate something"): on 1.2 each line is a
-    # string of dots, one dot per example, so the line itself counts the examples it carries (48 IRRS dots, 6 IROSS ...)
-    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";var GAIN_LSTYLE=\"" + os.environ.get("GAIN_LINK_STYLE", "dots") + "\";</script>" + LINK_JS
+    # each link: [row path (regex on "sub-header | groups | row label"), cell ('cur' = first 2026 cell, 'curL' = last, or the
+    # index of the number cell), figure element (data-k), colour, 'fill' or 'ring']
+    A = r"^All examples \| "
+    cfg = {"1.1": [(A + "Country-led examples using", "cur", f"{L}|0|u", C_DARK, "fill"), (A + "All country-led", "cur", f"{L}|0|o", C_DARK, "ring"),
+                   (A + "All institution-led", "cur", f"{L}|1|o", I_DARK, "ring"), (A + "Institution-led examples using", "cur", f"{L}|1|u", I_DARK, "fill")],
+           "1.2": [(A + "IRRS$", "cur", "o|IRRS", "#1d2c5b", "fill"), (A + "IRIS$", "cur", "o|IRIS", "#0f4fae", "fill"), (A + "IROSS$", "cur", "o|IROSS", "#5a7cf2", "fill"),
+                   (A + "Mixed$", "cur", "o|Mixed", "#9aa1ad", "fill")]}
+    # 4 Dec 2026 (Filip: "fit the other illustrations agreed to pages and connect them with tables in this or similar manner")
+    cfg["1.5"] = [(rf"^Countries reporting in the year \| {g}$", "cur", f"r|{g}", SF.NAVY, "fill") for g in ("Africa", "Americas", "Asia and Oceania", "Europe", "Middle East")]
+    cfg["1.6"] = [(rf"^Country-led examples using the Recommendations \| {g}$", "cur", f"r|{g}", SF.CR, "fill") for g in ("Africa", "Americas", "Asia and Oceania", "Europe", "Middle East")]
+    cfg["2.2"] = [(r"^Country-led examples \| Using the Recommendations \| Refugees", "cur", "Country-led|apart", "#e07a77", "fill"),
+                  (r"^Country-led examples \| Using the Recommendations \| National", "cur", "Country-led|together", "#d9534f", "fill"),
+                  (r"^Institution-led examples \| Using the Recommendations \| Refugees", "cur", "Institution-led|apart", "#4fb0b5", "fill"),
+                  (r"^Institution-led examples \| Using the Recommendations \| National", "cur", "Institution-led|together", "#2f969c", "fill")]
+    cfg["2.3"] = [(rf"^By main data source or tool \| {w}", 6, "s|" + w.lower(), SF.NAVY, "fill") for w in ("Survey", "Census", "Administrative", "Data", "Tools")]
+    sh = (("8", "2.7"), ("9", "2.8")) if LEGACY else (("7", "2.7"), ("8", "2.8"))   # Tables 2.7 and 2.8 are shown as 2.8 and 2.9
+    cfg["2." + sh[0][0]] = [(rf"^Types of challenge faced \| (Lack of )?{w}", "curL", "c|" + w.split()[-1].lower(), SF.CR, "fill")
+                            for w in ("clarity", "further guidance", "technical", "organizational", "training", "peer")]
+    cfg["2." + sh[1][0]] = [(rf"by region \| With partnerships \| {g}$", "cur", f"p|{g}", SF.CR, "fill") for g in ("Africa", "Americas", "Asia and Oceania", "Europe", "Middle East")]
+    cfg["4.2"] = [(rf"^Type of impact reported \| \w+ (\w+ )?{w}", "cur", "i|" + w, SF.IT, "fill") for w in ("general knowledge", "data collection", "training", "data integration", "effective dissemination")]
+    cfg["4.2"] = [(c[0], c[1], "i|" + c[2][2:].split()[-1], c[3], c[4]) for c in cfg["4.2"]]
+    cfg["5.2"] = [(A + "Linked", 0, "l|2024", SF.NAVY, "fill"), (A + "Linked", "cur", f"l|{L}", SF.NAVY, "fill")]
+    return "<script>var GAIN_LINKS=" + json.dumps(cfg) + ";var GAIN_LSTYLE=\"" + os.environ.get("GAIN_LINK_STYLE", "ribbon") + "\";</script>" + LINK_JS
 
 
 LINK_JS = r"""<style>
@@ -4579,20 +4603,26 @@ function draw(){
   document.querySelectorAll('svg.links').forEach(function(e){e.remove();});
   document.querySelectorAll('h2.ttl').forEach(function(h){
     var m=h.textContent.match(/^Table (\d+\.\d+):/); if(!m||!GAIN_LINKS[m[1]])return;
-    var cfg=GAIN_LINKS[m[1]], sec=h.closest('section'), tb=sec.querySelector('table.gt'), ch=sec.querySelector('.chart svg');
-    if(!tb||!ch)return;
-    var grp='', items=[];
-    tb.querySelectorAll('tbody tr').forEach(function(tr){
-      var g=tr.querySelector('td.grp'); if(g)grp=g.textContent.trim();
-      if(!/^all examples/i.test(grp))return;
-      var labs=tr.querySelectorAll('td.lab:not(.grp)'), lab=labs.length?labs[labs.length-1].textContent.trim():'', cur=tr.querySelector('td.cur');
-      cfg.forEach(function(c){ if(cur&&lab.toLowerCase().indexOf(c[0].toLowerCase())===0&&!items.some(function(i){return i.c===c;}))items.push({c:c,td:cur,v:parseFloat(cur.textContent)||0}); });
+    var cfg=GAIN_LINKS[m[1]], sec=h.closest('section'), tb=sec.querySelector('table.gt');
+    if(!tb)return;
+    var items=[], lev=[], sub='';
+    tb.querySelectorAll('tbody tr').forEach(function(tr){   // each row's path: sub-header | groups (rowspans) | label
+      var tds=tr.children;
+      if(tds.length===1&&tds[0].colSpan>1){sub=tds[0].textContent.trim();lev=[];return;}
+      lev=lev.filter(function(l){return l.n>0;}); var labs=[];
+      Array.prototype.forEach.call(tds,function(td){ if(!td.classList.contains('lab'))return; var t=td.textContent.trim(); if(td.classList.contains('grp'))lev.push({t:t,n:td.rowSpan||1}); else labs.push(t); });
+      var path=[sub].concat(lev.map(function(l){return l.t;}),labs).filter(Boolean).join(' | ');
+      var nums=tr.querySelectorAll('td.num'), curs=tr.querySelectorAll('td.num.cur');
+      cfg.forEach(function(c){ if(items.some(function(i){return i.c===c;})||!new RegExp(c[0],'i').test(path))return;
+        var cell=c[1]==='cur'?curs[0]:c[1]==='curL'?curs[curs.length-1]:nums[c[1]];
+        if(cell&&sec.querySelector('[data-k="'+c[2]+'"]'))items.push({c:c,td:cell,v:parseFloat(cell.textContent)||0}); });
+      lev.forEach(function(l){l.n--;});
     });
     if(!items.length)return;
     var vmax=Math.max.apply(null,items.map(function(i){return i.v;}))||1;
     items.forEach(function(it){
       // 3 Dec 2026 (Filip: "you can't see the numbers well"): the number stays full size; a soft tint of the figure's colour sits behind it
-      var col=it.c[2], ring=it.c[3]==='ring';
+      var col=it.c[3], ring=it.c[4]==='ring';
       var rgb=col.match(/\w\w/g).map(function(x){return parseInt(x,16);}), lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
       var tint='rgba('+rgb.join(',')+',.16)', ink=lum>.55?'#4b5468':col;
       it.td.classList.add('lk');
@@ -4600,34 +4630,36 @@ function draw(){
     });
     var sr=sec.getBoundingClientRect(), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('class','links'); sec.classList.add('lnk'); svg.setAttribute('width',sr.width); svg.setAttribute('height',sr.height);
-    var cr=ch.getBoundingClientRect(), tr0=tb.getBoundingClientRect(), n=items.length, halo='', ink='';
+    var osvg=function(e){var s0=e.closest('svg'),p0;while(s0&&s0.parentElement&&(p0=s0.parentElement.closest('svg')))s0=p0;return s0;};
+    var tr0=tb.getBoundingClientRect(), n=items.length, halo='', ink='';
     // labels beside a ring: each line leaves its label sideways into a lane clear of the other labels, then drops
-    var els=items.map(function(it){return ch.querySelector('[data-k="'+it.c[1]+'"]');});
+    var els=items.map(function(it){return sec.querySelector('[data-k="'+it.c[2]+'"]');});
     var lanes={}; [1,-1].forEach(function(sd){
       var ls=els.filter(function(e){return e&&e.getAttribute('data-side')==String(sd);}).sort(function(a,b){return a.getBoundingClientRect().top-b.getBoundingClientRect().top;});
-      var edge=sd>0?Math.max.apply(null,ls.map(function(e){return e.getBoundingClientRect().right;})):Math.min.apply(null,ls.map(function(e){return e.getBoundingClientRect().left;}));
+      var rc=function(e){return e.getAttribute('data-lane')==='svg'?osvg(e).getBoundingClientRect():e.getBoundingClientRect();};
+      var edge=sd>0?Math.max.apply(null,ls.map(function(e){return rc(e).right;})):Math.min.apply(null,ls.map(function(e){return rc(e).left;}));
       var dt=ls.length&&ls[0].tagName.toLowerCase()==='circle';
       ls.forEach(function(e,j){lanes[e.getAttribute('data-k')]=edge+sd*((dt?.75:1.2)+(ls.length-1-j)*(dt?.4:.5))*MM;});
     });
     items.forEach(function(it,i){
       var el=els[i]; if(!el)return;
-      var er=el.getBoundingClientRect(), b=it.td.querySelector('.bdot').getBoundingClientRect(), td=it.td.getBoundingClientRect();
+      var cr=osvg(el).getBoundingClientRect(), er=el.getBoundingClientRect(), b=it.td.querySelector('.bdot').getBoundingClientRect(), td=it.td.getBoundingClientRect();
       var cx=td.left-sr.left+(.7+(n-1-i)*.45)*MM, ry=b.top+b.height/2-sr.top, bx=b.left-sr.left-.2*MM, r=Math.min(2.6*MM,(bx-cx)*.9), dd, sx, sy;
       var yb=tr0.top-sr.top-2.2*MM-i*.5*MM;
       if(el.getAttribute('data-side')){
         var sd=+el.getAttribute('data-side'), lx=lanes[el.getAttribute('data-k')]-sr.left;
         var dot=el.tagName.toLowerCase()==='circle', gap=(dot?.15:.7)*MM;
         sx=(sd>0?er.right+gap:er.left-gap)-sr.left; sy=er.top+er.height*(dot?.5:.55)-sr.top;
-        var ya=Math.max(sy+3*MM,cr.bottom-sr.top+1*MM), k=(yb-ya)*.55;
+        var ya=Math.min(Math.max(sy+3*MM,yb-6*MM),yb-1*MM), k=(yb-ya)*.55;   // 4 Dec 2026: drop in the lane, sweep across only just above the table, clear of the text
         dd='M'+sx+','+sy+' L'+(lx-sd*r)+','+sy+' Q'+lx+','+sy+' '+lx+','+(sy+r)+' L'+lx+','+ya+' C'+lx+','+(ya+k)+' '+cx+','+(yb-k)+' '+cx+','+yb;
       } else {
-        sx=er.left+er.width/2-sr.left+(it.c[3]==='ring'?-.55:.55)*MM; sy=cr.bottom-.6*MM-sr.top;
-        var ya=Math.max(sy+1.5*MM,Math.min(sy+6*MM,tr0.top-sr.top-9*MM)), k=(yb-ya)*.55;
+        sx=er.left+er.width/2-sr.left; sy=er.bottom+.3*MM-sr.top;   // straight down from under the label
+        var ya=Math.min(Math.max(sy+1.5*MM,yb-6*MM),yb-1*MM), k=(yb-ya)*.55;
         dd='M'+sx+','+sy+' L'+sx+','+ya+' C'+sx+','+(ya+k)+' '+cx+','+(yb-k)+' '+cx+','+yb;
       }
       dd+=' L'+cx+','+(ry-r)+' Q'+cx+','+ry+' '+(cx+r)+','+ry+' L'+bx+','+ry;
-      var dash=it.c[3]==='ring'?' stroke-dasharray="'+(.9*MM)+' '+(.6*MM)+'"':'';
-      ink+='<path class="cnt" data-n="'+it.v+'" data-ring="'+(it.c[3]==='ring'?1:0)+'" d="'+dd+'" fill="none" stroke="'+it.c[2]+'"/>';
+      var dash=it.c[4]==='ring'?' stroke-dasharray="'+(.9*MM)+' '+(.6*MM)+'"':'';
+      ink+='<path class="cnt" data-n="'+it.v+'" data-ring="'+(it.c[4]==='ring'?1:0)+'" d="'+dd+'" fill="none" stroke="'+it.c[3]+'"/>';
     });
     svg.innerHTML=halo+ink; sec.appendChild(svg);
     // 3 Dec 2026: three styles for Filip to choose from (GAIN_LINK_STYLE): dots, ribbon, thread
