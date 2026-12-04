@@ -4625,7 +4625,7 @@ function draw(){
       var col=it.c[3], ring=it.c[4]==='ring';
       var rgb=col.match(/\w\w/g).map(function(x){return parseInt(x,16);}), lum=(.299*rgb[0]+.587*rgb[1]+.114*rgb[2])/255;
       var tint='rgba('+rgb.join(',')+',.16)', ink=lum>.55?'#4b5468':col;
-      it.td.classList.add('lk');
+      it.td.classList.add('lk'); it.td.style.textAlign='left'; it.td.style.paddingLeft=(1.3+items.length*.45).toFixed(2)+'mm';   // 4 Dec 2026 (Filip): dot and number at the left of the cell, next to where the ribbon comes in
       it.td.innerHTML='<span class="bdot" style="'+(ring?'background:#fff;border:.25mm solid '+col:'background:'+col)+'"></span><span class="bub" style="color:'+ink+'">'+it.v+'</span>';
     });
     var sr=sec.getBoundingClientRect(), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
