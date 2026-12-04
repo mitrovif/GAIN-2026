@@ -3407,7 +3407,7 @@ STORY = {"2.2": ("col", _fig_2_2b), "2.3": ("strip", _fig_2_3b), "1.6": ("strip"
 # room left on each page today (mm, measured on the 2 Dec 2026 print): a strip may use this minus a margin
 STORY_ROOM = {"1.6": 81, "2.2": 50, "2.3": 70, "2.7": 68, "4.2": 119, "5.2": 122, "2.8": 68}
 
-STORY_ON = os.environ.get("GAIN_STORY", "0") == "1"   # story-style figures (mock-up)
+STORY_ON = os.environ.get("GAIN_STORY", "1") == "1"   # 4 Dec 2026: Filip added the story figures and ribbons to the main print (GAIN_STORY=0 builds without)
 MINI_ON = os.environ.get("GAIN_MINI", "0") == "1"   # off in the print until Filip decides; GAIN_MINI=1 builds the mock-up
 MINI_ROOM = {"4.2": 26}   # mm the chart may run below the text where the page has room to spare (4.2: about 120 mm free)
 
